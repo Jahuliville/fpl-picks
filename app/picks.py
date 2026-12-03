@@ -85,6 +85,15 @@ def upcoming(long: pd.DataFrame, next_gw: int, horizon: int) -> pd.DataFrame:
     return agg
 
 
+def team_fixture_list(long: pd.DataFrame, next_gw: int, horizon: int) -> dict[int, list[tuple[str, float, int]]]:
+    """team_id -> [(label, fdr, gameweek), ...] for the next `horizon` gameweeks."""
+    window = long[(long["gameweek"] >= next_gw) & (long["gameweek"] < next_gw + horizon) & ~long["finished"]]
+    return {
+        tid: list(zip(g["label"], g["fdr"], g["gameweek"]))
+        for tid, g in window.sort_values("gameweek").groupby("team_id")
+    }
+
+
 def fdr_grid(long: pd.DataFrame, teams: pd.DataFrame, next_gw: int, horizon: int):
     """Team × gameweek grids of labels and FDR (doubles joined with '+', FDR averaged)."""
     window = long[(long["gameweek"] >= next_gw) & (long["gameweek"] < next_gw + horizon)]
