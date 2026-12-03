@@ -70,7 +70,11 @@ def drop_nested(df: pd.DataFrame) -> pd.DataFrame:
 
 def coerce_numeric(df: pd.DataFrame) -> pd.DataFrame:
     """The API returns many numerics as strings (form, xG, ICT...). Convert where lossless."""
-    for c in df.select_dtypes(include="object").columns:
+    text_cols = [
+        c for c in df.columns
+        if pd.api.types.is_object_dtype(df[c]) or pd.api.types.is_string_dtype(df[c])
+    ]
+    for c in text_cols:
         converted = pd.to_numeric(df[c], errors="coerce")
         if converted.notna().sum() == df[c].notna().sum():
             df[c] = converted
