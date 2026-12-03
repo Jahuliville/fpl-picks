@@ -1,11 +1,34 @@
 """FPL Picks: Streamlit app. Run locally with:  streamlit run app/streamlit_app.py"""
 
+import hmac
+
 import pandas as pd
 import streamlit as st
 
 import picks
 
 st.set_page_config(page_title="FPL Picks", layout="wide")
+
+
+def check_password() -> bool:
+    """Simple password gate. Skipped when no password is configured (e.g. running locally)."""
+    try:
+        expected = st.secrets["app_password"]
+    except Exception:
+        return True
+    if st.session_state.get("authed"):
+        return True
+    pwd = st.text_input("Password", type="password")
+    if pwd:
+        if hmac.compare_digest(pwd, expected):
+            st.session_state["authed"] = True
+            st.rerun()
+        st.error("Incorrect password")
+    return False
+
+
+if not check_password():
+    st.stop()
 
 
 @st.cache_data(ttl=3600)
