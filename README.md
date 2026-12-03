@@ -23,7 +23,8 @@ fpl-picks/
 ├── .github/workflows/extract.yml   # daily 05:17 UTC + manual trigger
 ├── extract/fpl_extract.py          # API → Parquet
 ├── data/                           # output tables
-├── app/streamlit_app.py            # UI (to do)
+├── app/streamlit_app.py            # UI: Picks, Player, Fixtures tabs
+├── app/picks.py                    # scoring logic (no Streamlit dependency)
 └── requirements.txt
 ```
 
@@ -72,6 +73,26 @@ A run makes about 700 API calls (one per player for history). Expect 1–2 minut
 ## Roadmap
 
 1. [x] Extract script → Parquet
-2. [ ] GitHub repo (private) + Actions workflow on a schedule
-3. [ ] Streamlit app: player rankings, fixture difficulty, form vs price
-4. [ ] Pick-scoring model (form, xGI, upcoming fixture difficulty, minutes security)
+2. [x] GitHub repo (private) + Actions workflow on a schedule
+3. [x] Streamlit app v1: picks table, player detail, FDR grid
+4. [ ] Deploy to Streamlit Community Cloud (private)
+5. [ ] Tune pick score; add captaincy view, transfer planner
+
+## Pick score (v1)
+
+Each component is a percentile **within position** (0–1), weighted and scaled to 0–100:
+
+| Component | Weight | Measure |
+|---|---|---|
+| Form | 35% | points per gameweek over the last N finished GWs |
+| xGI | 25% | xGI per 90 over the same window |
+| Fixtures | 25% | (fixtures in horizon / horizon) × (6 − avg FDR), rewarding doubles and penalising blanks |
+| Minutes | 15% | minutes ÷ (90 × N), capped at 1 |
+
+Players not fully available (status ≠ a, or chance of playing < 75%) have their score halved. Weights live in `app/picks.py` → `WEIGHTS`.
+
+## Run the app locally
+
+```bash
+streamlit run app/streamlit_app.py
+```
