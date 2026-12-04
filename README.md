@@ -85,7 +85,8 @@ Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS 
 | Picks | Top players per position by pick score, easiest fixture runs, full sortable table |
 | My Squad | Your 15 (2/5/5/3, max 3 per club, budget default £100.0m), value and bank, single-transfer suggestions per position |
 | Player | Player finder: filter by name, position, team, max price, min goals, min assists, min FPL form, min score, available only; sort by score, form, pts/GW, goals, assists, bonus, def con, xGI/90 or price. Results as player cards (24 at a time, Show more) with Add to My Squad. Expander for one player's points and xGI by gameweek |
-| Fixtures | Fixture difficulty grid with league positions, and the Premier League table |
+| Fixtures | Fixture difficulty grid with league positions, cup & European games, blanks & doubles, and the Premier League table |
+| Chips | Chip planner: chips left per half, recommended GW for each, and a GW-by-GW table for your squad |
 
 **Flags**: red = injured, suspended or unavailable (0% chance); yellow = doubtful (25/50/75%). Hover the flag for the FPL news, chance of playing, and, when the news gives a date ("Expected back 20 Dec", "Suspended until 3 Jan"), the expected return gameweek and games likely missed (worked out from GW deadlines in `gameweeks`). `availability()` in `app/picks.py`.
 
@@ -129,6 +130,15 @@ Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour =
 4. Each recommendation is a **comparison card**: OUT and IN stat-strip cards side by side (score, FPL form, pts/GW, xGI/90 with ▲/▼ differences on the IN side; last N points; next 3 fixtures), with *Why sell* and *Why buy*. Each is a standalone single transfer ("bank after" assumes only that one). **Try this swap in My Squad** applies it in the app only (squad and bank), so you can review before doing it in FPL. Players with a reason to sell but no qualifying replacement go on a **Watch list**. If nothing qualifies, the app says to save the transfer.
 
 Thresholds are constants at the top of the squad section in `app/picks.py` (`SELL`, `MIN_XP_GAIN`, `MIN_XP_GAIN_PCT`, `MIN_BASE_GAIN`, `MIN_WINS`, `MARGINS`, `MAX_WORSE`, `FDR_MULT`, `BLEND`, `GOAL_PTS`, `CS_PTS`, `DC_THRESHOLD`, `RETURN_PTS`, `ALTERNATIVES`, `MAX_SUGGESTIONS` = None for no cap, `BENCH_FODDER_PRICE`). Prices are current prices, not FPL selling prices.
+
+## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
+
+- **Two chip sets**: first half GW1–19 (must be used by the GW19 deadline), second half GW20–38 (`HALF_SPLIT`). Chips played are read from FPL (`entry/<ID>/history/` → `chips`) when a team ID is imported; others can be ticked (saved in the URL as `chips=`).
+- **Expected points per player per GW** = underlying pts/GW (`xp_base`) × that GW's fixture factor (sum of 1.25 − 0.13 × (FDR − 1) per fixture; confirmed blanks/doubles from FPL; predicted ones weighted by their chance).
+- Each GW's **best XI** (1 GK, 3+ DEF, 2+ MID, 1+ FWD) and **bench** from your current 15.
+- **Bench Boost** = bench points; **Triple Captain** = best captain's points; **Free Hit** = how far your XI falls short of a normal (median) week, only when 2+ of your players blank and it's 4+ points short (`FH_MIN_BLANKING`, `FH_MIN_SHORTFALL`), otherwise *Hold*; **Wildcard** = straight away if recommended transfers ≥ free transfers + 2, otherwise the week before your best Bench Boost week.
+- **One chip per GW**: Wildcard first if a rebuild is due, then Free Hit, Bench Boost, Triple Captain; a clash moves to the next-best week. Each recommendation shows a runner-up. First-half chips still unused trigger an expiry warning.
+- Uses your current squad: re-check after transfers.
 
 ## Troubleshooting
 

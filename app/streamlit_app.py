@@ -748,7 +748,9 @@ def squad_now() -> list[int]:
     return [pid for pos in picks.SQUAD_SLOTS for pid in st.session_state[f"sq_{pos}"]]
 
 
-tab_picks, tab_squad, tab_player, tab_fixtures = st.tabs(["Picks", "My Squad", "Player", "Fixtures"])
+bd = picks.blank_double_outlook(data["fixtures"], data["gameweeks"], data["teams"], data.get("cup_fixtures"), next_gw)
+
+tab_picks, tab_squad, tab_player, tab_fixtures, tab_chips = st.tabs(["Picks", "My Squad", "Player", "Fixtures", "Chips"])
 
 # ------------------------------------------------------------------ picks
 with tab_picks:
@@ -930,7 +932,6 @@ with tab_fixtures:
             errs = "; ".join(f"{k}: {', '.join(v)}" for k, v in (rc.get("cup_errors") or {}).items())
             html(f'<p class="sr-note">Last extract: {escape(per)}' + (f'<br>Issues: {escape(errs)}' if errs else "") + '</p>')
     with c_grid:
-        bd = picks.blank_double_outlook(data["fixtures"], data["gameweeks"], data["teams"], data.get("cup_fixtures"), next_gw)
         html(blank_double_html(bd))
     with c_table:
         html(
@@ -1106,4 +1107,96 @@ with tab_squad:
                     f'{candidates_html(f.candidates if isinstance(f.candidates, list) else [], by_id_row(f.out_id))}</div></div>'
                     for f in flagged.itertuples()
                 )
+            )
+
+
+# ------------------------------------------------------------------ chips
+with tab_chips:
+    html('<div class="sr-cond sr-h2">Chip planner</div>')
+    real_ids = squad_now() if not st.session_state["trial"] else [
+        pid for p_ in picks.SQUAD_SLOTS for pid in st.session_state["snapshot"][f"sq_{p_}"]]
+    squad_c = table[table["player_id"].isin(real_ids)]
+    if len(squad_c) < 15:
+        st.info("Add or import your 15 players in My Squad first; the chip planner uses your squad.")
+    else:
+        # chips played: from FPL (if a team ID is imported) plus manual ticks
+        played = []
+        if st.session_state.get("fpl_id"):
+            try:
+                played = get_fpl_team(st.session_state["fpl_id"], current_gw)["chips"]
+            except Exception:
+                st.caption("Couldn't fetch your chips from FPL; tick any you've used below.")
+        if "chips_used" not in st.session_state:
+            st.session_state["chips_used"] = set(x for x in st.query_params.get("chips", "").split(",") if x)
+        avail0 = picks.chips_available(played)
+        html('<p class="sr-note">Two sets of chips: the first must be used by the GW'
+             f'{picks.HALF_SPLIT} deadline, the second from GW{picks.HALF_SPLIT + 1}. '
+             + ("Chips you've played are read from FPL; tick any others you've used." if st.session_state.get("fpl_id")
+                else "Tick the chips you've already used (or import your team ID in My Squad to read them from FPL).") + '</p>')
+        cols = st.columns(2)
+        for h, col in zip((1, 2), cols):
+            with col:
+                html(f'<div class="sr-cond" style="font-size:22px">{"First" if h == 1 else "Second"} half '
+                     f'<span class="sr-rank">GW{1 if h == 1 else picks.HALF_SPLIT + 1}–{picks.HALF_SPLIT if h == 1 else 38}</span></div>')
+                for c_key, c_name in picks.CHIPS.items():
+                    state = avail0[(c_key, h)]
+                    if state.startswith("used GW"):
+                        st.checkbox(f"{c_name} ({state}, from FPL)", value=True, disabled=True, key=f"chip_{c_key}{h}_fpl")
+                    else:
+                        ticked = st.checkbox(f"{c_name} used", value=f"{c_key}{h}" in st.session_state["chips_used"],
+                                             key=f"chip_{c_key}{h}")
+                        (st.session_state["chips_used"].add if ticked else st.session_state["chips_used"].discard)(f"{c_key}{h}")
+        st.query_params["chips"] = ",".join(sorted(st.session_state["chips_used"]))
+        avail = picks.chips_available(played, st.session_state["chips_used"])
+
+        plan = picks.chip_plan(squad_c, long, bd, next_gw)
+        sugg_c, _ = picks.transfer_suggestions(table, real_ids, float(st.session_state.get("bank", 0.0)), n, horizon, min_minutes=min_minutes)
+        needed = int((sugg_c["kind"] == "needed").sum()) if len(sugg_c) else 0
+        recs = picks.best_chip_weeks(plan, avail, needed, int(st.session_state.get("ft", 1)))
+
+        # first-half expiry warning
+        left_h1 = [picks.CHIPS[c] for (c, h), v in avail.items() if h == 1 and v == "available"]
+        if left_h1 and next_gw <= picks.HALF_SPLIT:
+            st.warning(f"First-half chips still to play: {', '.join(left_h1)}. They expire after GW{picks.HALF_SPLIT} "
+                       f"({picks.HALF_SPLIT - next_gw + 1} gameweek{'s' if picks.HALF_SPLIT - next_gw else ''} left).")
+
+        html('<div class="sr-cond sr-h2" style="margin-top:18px">Recommended weeks</div>')
+        if not recs:
+            html('<p class="sr-why">All chips have been used.</p>')
+        rc = st.columns(2, gap="large")
+        for i, r in enumerate(recs):
+            with rc[i % 2]:
+                when = f"GW{r['gw']}" if r["gw"] else "Hold"
+                val = f" · ≈{r['value']:.1f} pts" if r.get("value") else ""
+                ru = f'<div class="sr-meta">Runner-up: {escape(r["runner_up"])}</div>' if r.get("runner_up") else ""
+                html(
+                    f'<div class="sr-rec" style="margin:8px 0"><div class="sr-rec-head">'
+                    f'<span class="sr-tag" style="background:{INK};color:#F4F1EA !important">{"1ST" if r["half"] == 1 else "2ND"} HALF</span>'
+                    f'<span class="sr-cond" style="font-size:24px">{escape(picks.CHIPS[r["chip"]])}</span>'
+                    f'<span class="sr-cond" style="font-size:24px;color:{ACCENT}">{when}</span><span class="sr-meta">{val}</span></div>'
+                    f'<div class="sr-why" style="margin-top:6px">{escape(r["why"])}</div>{ru}</div>'
+                )
+
+        # GW table
+        if not plan.empty:
+            best = {(r["chip"], r["gw"]) for r in recs if r["gw"]}
+            def cell(v, chip, gw):
+                on = (chip, gw) in best
+                return f'<td style="{"background:#F2B705;font-weight:800" if on else ""}">{v:.1f}</td>'
+            body = "".join(
+                f'<tr><td><strong>GW{r.gameweek}</strong></td><td>{r.xi_pts:.1f}</td>{cell(r.bb_value, "bboost", r.gameweek)}'
+                f'<td>{escape(r.captain)}</td>{cell(r.tc_value, "3xc", r.gameweek)}{cell(r.fh_value, "freehit", r.gameweek)}'
+                f'<td>{r.blanking or "–"}</td><td>{r.doubling or "–"}</td></tr>'
+                for r in plan.itertuples()
+            )
+            html(
+                '<div class="sr-cond sr-h2" style="margin-top:22px">Gameweek by gameweek (your squad)</div>'
+                '<div class="sr-grid-wrap"><table class="sr-tbl sr-cand"><thead><tr><th>GW</th><th>XI pts</th><th>Bench (BB)</th>'
+                '<th>Captain</th><th>Capt pts (TC)</th><th>XI shortfall (FH)</th><th>Blanking</th><th>Doubling</th></tr></thead>'
+                f'<tbody>{body}</tbody></table></div>'
+                '<p class="sr-note">Expected points for your current 15: each player\'s underlying pts/GW × that GW\'s fixtures '
+                '(difficulty, confirmed blanks/doubles, predicted ones weighted by their chance). Bench Boost = bench points; '
+                'Triple Captain = captain points; Free Hit = how far your XI falls short of a normal week because of blanks. '
+                'Wildcard: before your best Bench Boost week, or now if you need far more transfers than you have free. '
+                'Highlighted = recommended. Recalculates as your squad, fixtures and cup results change.</p>'
             )

@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Step 4: chip planner** (Chips tab): chips left per half (from FPL or ticked), recommended GW per chip with reason and runner-up (one chip per GW), first-half expiry warning, GW-by-GW XI/bench/captain/blank/double table for your squad. *(2026-12-04)*
 - [x] **Fix: app crash in Blanks & doubles** (TypeError on NA): cup matches against non-PL clubs have blank team ids; `cup_status()` now compares them NA-safely. Tests now use the real nullable id type. *(2026-12-04)*
 - [x] **Step 3: blank & double predictor** (Fixtures tab): confirmed blanks/doubles and unscheduled fixtures from FPL; predicted blanks from the Carabao final and FA Cup QF/SF weekends with each club's chance from its cup progress; predicted doubles in the forecast replay slots; your squad's exposure per GW. *(2026-12-04)*
 - [x] **Fix: Haaland (£15.6m) hidden**: both max-price sliders (Filters and Player finder) were capped at £15.5m; now £20m, or higher automatically if any player costs more. *(2026-12-04)*
@@ -44,6 +45,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] Chips tab: chips you've played are read correctly from FPL; recommended weeks look sensible for your squad.
 - [ ] Blanks & doubles: the Carabao final lands in the GW forecasters call BGW30 and the FA Cup semis in BGW33; if not, check the PL fixtures that weekend.
 - [ ] UCL games appear in the app (GW14 column, MIDWEEK lines, ROTATION RISK flags).
 - [ ] Import works from Streamlit Cloud (FPL can block some cloud servers; if so, the app shows an error and manual entry still works).
@@ -57,7 +59,6 @@ Maintained alongside the code. Newest decisions at the top of each section.
 ## Next ideas
 
 - [ ] Decide whether midweek games should lower projected points (rotation risk), once we've seen how it plays out.
-- [ ] **Step 4: chip planner tab**: GW-by-GW blanks/doubles, your affected players, suggested FH/BB/TC/WC windows per half-season chip set.
 - [ ] Run the extract more often on matchdays (e.g. every 4 hours) so scores appear sooner. Needs a one-line change to `.github/workflows/extract.yml`.
 - [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.
 - [ ] Two-transfer planner, including −4 point hits.
