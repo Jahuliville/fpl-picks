@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Red/yellow flags** with hover tooltip: issue, chance of playing, expected return GW and games likely missed (parsed from FPL news). Replaces the DOUBT label. *(2026-12-04)*
+- [x] **Exact form in My Squad**: FPL form, pts/GW, points in each of the last N GWs, minutes. *(2026-12-04)*
 - [x] **Form fix (e.g. Rice at 1.8 pts/GW not flagged)**: percentiles now against regular starters only; poor form = under 3.0 pts/GW or bottom 35%; form-based sells need a replacement 1.5+ pts/GW better; candidates with most positives (form + fixtures) preferred; replacements no longer clash between suggestions; low form shown in red. *(2026-12-04)*
 - [x] **My Squad layout**: vertical list per position with ✕ remove buttons and a search-to-add box. Replaces the multiselect chips, which hid earlier entries. The separate "Your squad" section is merged into this list. *(2026-12-04)*
 - [x] **Bank-based budget**: enter money in the bank and transfers are checked as incoming ≤ outgoing + bank, so a squad worth over £100m (e.g. £101.9m + £0.6m) works. Bank is saved in the URL too. *(2026-12-04)*
@@ -19,6 +21,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] Flag tooltips show on hover in the deployed app, and return GWs match the FPL site.
 - [ ] My Squad: squad survives a page refresh via the bookmarked URL.
 - [ ] Recommended transfers and reasons look sensible against your real squad; tune thresholds if too many or too few.
 - [ ] League table matches the official table (it's calculated, not fetched).

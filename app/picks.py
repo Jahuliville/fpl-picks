@@ -6,6 +6,7 @@ Kept free of Streamlit so it can be tested or reused (e.g. in a notebook).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -310,6 +311,85 @@ def transfer_suggestions(
     return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason"])
 
 
+# --------------------------------------------------------------------------- availability & recent points
+
+MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+RETURN_DATE = re.compile(r"(?:expected back|until|return(?:ing)? on)\s+(\d{1,2})\s+([A-Za-z]{3})", re.IGNORECASE)
+
+
+def _return_date(news: str, base: pd.Timestamp) -> pd.Timestamp | None:
+    """Parse 'Expected back 20 Dec' / 'Suspended until 3 Jan' into a date on/after `base`."""
+    m = RETURN_DATE.search(news or "")
+    if not m or m.group(2).lower() not in MONTHS:
+        return None
+    day, month = int(m.group(1)), MONTHS[m.group(2).lower()]
+    try:
+        d = pd.Timestamp(year=base.year, month=month, day=day, tz="UTC")
+    except ValueError:
+        return None
+    if d < base - pd.Timedelta(days=14):  # e.g. news in Dec saying "back 5 Jan"
+        d = d.replace(year=base.year + 1)
+    return d
+
+
+def availability(p, gameweeks: pd.DataFrame, next_gw: int, now: pd.Timestamp | None = None) -> dict:
+    """FPL-style flag for a player row: {'flag': 'red'|'yellow'|None, 'tooltip': str}.
+
+    Red: injured, suspended, unavailable or 0% chance. Yellow: doubtful (25/50/75% chance).
+    The tooltip has the news, chance of playing, games likely missed and the expected return GW when
+    the news gives a date.
+    """
+    now = now or pd.Timestamp.now(tz="UTC")
+    status = getattr(p, "status", "a")
+    chance = getattr(p, "chance_of_playing_next_round", None)
+    chance = None if chance is None or pd.isna(chance) else int(chance)
+    news = getattr(p, "news", "") or ""
+    news = news if isinstance(news, str) else ""
+
+    if status in ("i", "s", "u", "n") or chance == 0:
+        flag = "red"
+    elif status == "d" or (chance is not None and chance < 100):
+        flag = "yellow"
+    else:
+        return {"flag": None, "tooltip": ""}
+
+    parts = [STATUS_TEXT.get(status, "Flagged")]
+    if news:
+        parts.append(news)
+    if chance is not None:
+        parts.append(f"{chance}% chance of playing next round")
+
+    added = getattr(p, "news_added", None)
+    base = pd.Timestamp(added) if added is not None and not pd.isna(added) else now
+    base = base.tz_localize("UTC") if base.tzinfo is None else base
+    back = _return_date(news, base)
+    if back is not None:
+        dl = gameweeks.dropna(subset=["deadline_time"])
+        later = dl[pd.to_datetime(dl["deadline_time"], utc=True) >= back]
+        if len(later):
+            back_gw = int(later["gameweek"].min())
+            missed = max(0, back_gw - next_gw)
+            parts.append(
+                f"expected back GW{back_gw} ({back:%d %b})"
+                + (f", likely misses {missed} GW{'s' if missed != 1 else ''}" if missed else ", should be fit for next GW")
+            )
+        else:
+            parts.append(f"expected back {back:%d %b} (after the final GW)")
+    elif flag == "red":
+        parts.append("return date unknown")
+    return {"flag": flag, "tooltip": " · ".join(parts)}
+
+
+def recent_points(history: pd.DataFrame, last_finished: int, n: int) -> dict[int, list[tuple[int, int | None]]]:
+    """player_id -> [(gameweek, points or None if no fixture/not yet at club), ...] for the last n finished GWs."""
+    gws = list(range(max(1, last_finished - n + 1), last_finished + 1))
+    h = history[history["gameweek"].isin(gws)].groupby(["player_id", "gameweek"])["total_points"].sum()
+    out: dict[int, list] = {}
+    for (pid, gw), pts in h.items():
+        out.setdefault(pid, {})[gw] = int(pts)
+    return {pid: [(gw, d.get(gw)) for gw in gws] for pid, d in out.items()}
+
+
 def pct_vs_regulars(df: pd.DataFrame, col: str) -> pd.Series:
     """Share of regular starters in the same position with a value <= this one (0-1)."""
     out = pd.Series(0.0, index=df.index)
@@ -332,8 +412,10 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
 
     df = (
         players[[
-            "player_id", "web_name", "team_id", "position", "price", "status",
-            "chance_of_playing_next_round", "news", "total_points",
+            c for c in [
+                "player_id", "web_name", "team_id", "position", "price", "status",
+                "chance_of_playing_next_round", "news", "news_added", "form", "total_points",
+            ] if c in players.columns
         ]]
         .merge(teams[["team_id", "short_name"]].rename(columns={"short_name": "team"}), on="team_id")
         .merge(form, on="player_id", how="left")

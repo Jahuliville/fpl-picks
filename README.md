@@ -83,6 +83,10 @@ Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS 
 | Player | One player's score, price, points/xGI by gameweek and next fixtures |
 | Fixtures | Fixture difficulty grid with league positions, and the Premier League table |
 
+**Flags**: red = injured, suspended or unavailable (0% chance); yellow = doubtful (25/50/75%). Hover the flag for the FPL news, chance of playing, and, when the news gives a date ("Expected back 20 Dec", "Suspended until 3 Jan"), the expected return gameweek and games likely missed (worked out from GW deadlines in `gameweeks`). `availability()` in `app/picks.py`.
+
+**Form in squad rows**: FPL's own form (average points per match over the last 30 days), our pts/GW over the form window (red when poor), and the exact points in each of the last N finished gameweeks (green 6+, red 2 or fewer, – = no game; hover for the GW), plus minutes.
+
 Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour = FDR 1 (easy) to 5 (hard).
 
 **League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.

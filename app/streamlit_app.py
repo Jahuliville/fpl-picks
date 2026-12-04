@@ -40,7 +40,6 @@ CSS = f"""
 .sr-line {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; }}
 .sr-name {{ font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .sr-meta {{ font-size: 12px; color: {MUTED} !important; }}
-.sr-flag {{ font-size: 11px; font-weight: 600; color: #FFFFFF !important; background: #A3172B; border-radius: 3px; padding: 1px 5px; margin-left: 6px; }}
 .sr-dots {{ display: flex; gap: 2px; flex: none; }}
 .sr-dot {{ display: inline-block; width: 14px; height: 14px; border-radius: 3px; }}
 .sr-grid {{ display: grid; gap: 4px; min-width: 640px; }}
@@ -59,6 +58,9 @@ CSS = f"""
 .sr-stat {{ display: flex; flex-wrap: wrap; gap: 36px; margin: 6px 0 10px; }}
 .sr-stat-v {{ font-size: 44px; line-height: 1; }}
 .sr-why {{ font-size: 13px; line-height: 1.45; }}
+.sr-flagicon {{ display: inline-flex; vertical-align: -2px; margin-right: 5px; cursor: help; }}
+.sr-pts {{ display: flex; gap: 3px; }}
+.sr-pt {{ display: inline-block; min-width: 20px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; font-size: 11px; font-weight: 700; }}
 .stTabs [data-baseweb="tab-list"] {{ gap: 8px; }}
 .stTabs [data-baseweb="tab"] {{ border: 2px solid {INK}; border-radius: 0; height: 44px; padding: 0 20px; background: transparent; }}
 .stTabs [data-baseweb="tab"] p {{ font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }}
@@ -135,15 +137,54 @@ def form_html(p) -> str:
     return f"{p.pts_per_gw:.1f} pts/gw"
 
 
-def player_row(p, fixtures) -> str:
+FLAG_COLOURS = {"red": "#C8102E", "yellow": "#F2B705"}
+
+
+def flag_html(p) -> str:
+    """FPL-style red/yellow flag; hover shows the news, chance and expected return."""
+    info = picks.availability(p, data["gameweeks"], next_gw)
+    if not info["flag"]:
+        return ""
+    colour = FLAG_COLOURS[info["flag"]]
+    tip = escape(info["tooltip"], quote=True)
+    return (
+        f'<span class="sr-flagicon" title="{tip}" aria-label="{tip}" role="img">'
+        f'<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">'
+        f'<path d="M5 21V4" stroke="{INK}" stroke-width="2" stroke-linecap="round"/>'
+        f'<path d="M6 4h12l-3 4.5L18 13H6z" fill="{colour}" stroke="{INK}" stroke-width="1.2" stroke-linejoin="round"/>'
+        f'</svg></span>'
+    )
+
+
+def last_points_html(pid: int) -> str:
+    """Exact points in each of the last N finished GWs."""
+    cells = []
+    for gw, pts in recent.get(pid, []):
+        if pts is None:
+            cells.append(f'<span class="sr-pt" style="background:#EAE4D6;color:{MUTED}" title="GW{gw}: no game">–</span>')
+        else:
+            bg, fg = ("#1B7A3D", "#FFFFFF") if pts >= 6 else ("#F2C9C1", INK) if pts <= 2 else ("#EAE4D6", INK)
+            cells.append(f'<span class="sr-pt" style="background:{bg};color:{fg}" title="GW{gw}: {pts} pts">{pts}</span>')
+    return f'<span class="sr-pts">{"".join(cells)}</span>'
+
+
+def player_row(p, fixtures, detail: bool = False) -> str:
     colour = ACCENT if p.score >= 80 else INK
-    flag = "" if p.available else '<span class="sr-flag">DOUBT</span>'
+    fpl_form = getattr(p, "form", None)
+    fpl_form = "" if fpl_form is None or pd.isna(fpl_form) else f'<span title="FPL form: average points per match over the last 30 days">FPL form {float(fpl_form):.1f}</span> · '
+    extra = ""
+    if detail:
+        extra = (
+            f'<div class="sr-line"><span class="sr-meta">Last {n} GWs</span>{last_points_html(p.player_id)}'
+            f'<span class="sr-meta">{p.mins:.0f} mins</span></div>'
+        )
     return (
         f'<div class="sr-row">'
         f'<span class="sr-cond sr-score" style="color:{colour}">{p.score:.0f}</span>'
         f'<div class="sr-body">'
-        f'<div class="sr-line"><span class="sr-name">{escape(p.web_name)}{flag}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
-        f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {form_html(p)} · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
+        f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
+        f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {fpl_form}{form_html(p)} · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
+        f'{extra}'
         f'</div></div>'
     )
 
@@ -225,6 +266,7 @@ with f2:
 
 table = picks.pick_table(data, n, horizon)
 fx_by_team = picks.team_fixture_list(long, next_gw, horizon)
+recent = picks.recent_points(data["player_gw_history"], last_finished, n)
 
 f = table[table["price"] <= max_price]
 f = f[f["minutes_share"] >= min_minutes]
@@ -400,7 +442,7 @@ with tab_squad:
                 p = table[table["player_id"] == pid].iloc[0]
                 r1, r2 = st.columns([6, 1], vertical_alignment="center", gap="small")
                 with r1:
-                    html(player_row(p, fx_by_team.get(p.team_id, [])))
+                    html(player_row(p, fx_by_team.get(p.team_id, []), detail=True))
                 with r2:
                     st.button("✕", key=f"rm_{pos}_{pid}", on_click=remove_player, args=(pos, pid),
                               help=f"Remove {p.web_name}")
