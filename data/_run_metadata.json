@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-04T15:57:19+00:00",
+  "run_utc": "2026-12-04T16:30:10+00:00",
   "current_gameweek": 13,
   "row_counts": {
     "players": 677,
@@ -11,7 +11,15 @@
     "cup_fixtures_pl": 104,
     "cup_rounds": 34,
     "cup_espn_clubs": 20,
-    "cup_unmatched_clubs": 0
+    "cup_unmatched_clubs": 0,
+    "cup_by_competition": {
+      "FA Cup": 0,
+      "Carabao Cup": 34,
+      "Champions League": 40,
+      "Europa League": 24,
+      "Conference League": 6
+    },
+    "cup_errors": {}
   },
-  "duration_s": 29.9
+  "duration_s": 28.2
 }
