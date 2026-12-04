@@ -694,3 +694,67 @@ def underlying_points(df: pd.DataFrame) -> pd.Series:
     chance = df["chance_of_playing_next_round"].where(~df["available"])
     play = play * (chance.fillna(100) / 100).where(~df["available"], 1)
     return (base * play).round(2)
+
+
+# --------------------------------------------------------------------------- FPL team import
+
+FPL_API = "https://fantasy.premierleague.com/api"
+MAX_FREE_TRANSFERS = 5
+FT_KEEPING_CHIPS = {"wildcard", "freehit"}  # transfers in these GWs don't use free transfers
+
+
+def fetch_json(path: str, timeout: int = 15):
+    import requests  # local import keeps the module light for tests
+    r = requests.get(f"{FPL_API}/{path}", timeout=timeout,
+                     headers={"User-Agent": "Mozilla/5.0 (personal fpl-picks project)"})
+    r.raise_for_status()
+    return r.json()
+
+
+def fetch_fpl_team(team_id: int, gw: int, fetch=None) -> dict:
+    """A manager's public squad for gameweek `gw`, plus bank, team value and season history.
+
+    Public endpoints only, so no login. Picks reflect the team for `gw` (transfers made for a later
+    deadline aren't public until it passes). If a Free Hit was played in `gw`, the previous GW's
+    squad is used, since the Free Hit team reverts.
+    """
+    fetch = fetch or globals()["fetch_json"]
+    entry = fetch(f"entry/{team_id}/")
+    picks_ = fetch(f"entry/{team_id}/event/{gw}/picks/")
+    used_gw = gw
+    if picks_.get("active_chip") == "freehit" and gw > 1:
+        used_gw = gw - 1
+        picks_ = fetch(f"entry/{team_id}/event/{used_gw}/picks/")
+    eh = picks_.get("entry_history") or {}
+    history = fetch(f"entry/{team_id}/history/")
+    return {
+        "team_id": int(team_id),
+        "team_name": entry.get("name", ""),
+        "manager": f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip(),
+        "gw": used_gw,
+        "player_ids": [int(p["element"]) for p in picks_.get("picks", [])],
+        "bank": round((eh.get("bank") or 0) / 10, 1),
+        "value": round((eh.get("value") or 0) / 10, 1),
+        "history": history.get("current", []),
+        "chips": history.get("chips", []),
+    }
+
+
+def roll_free_transfers(ft: int, ft_gw: int, to_gw: int, history: list | None = None,
+                        chips: list | None = None) -> int:
+    """Free transfers for `to_gw`, given `ft` free transfers for `ft_gw`.
+
+    Each gameweek: free transfers used = transfers made that GW (none in a Wildcard/Free Hit week),
+    then +1 for the next GW, capped at MAX_FREE_TRANSFERS. Without history no transfers are assumed.
+    """
+    made = {h["event"]: int(h.get("event_transfers", 0)) for h in (history or [])}
+    chip_gws = {c["event"] for c in (chips or []) if c.get("name") in FT_KEEPING_CHIPS}
+    for g in range(ft_gw, to_gw):
+        used = 0 if g in chip_gws else made.get(g, 0)
+        ft = min(MAX_FREE_TRANSFERS, max(ft - used, 0) + 1)
+    return int(max(0, min(ft, MAX_FREE_TRANSFERS)))
+
+
+def hit_cost(planned: int, free: int) -> int:
+    """Points deducted for transfers beyond the free ones (4 each)."""
+    return 4 * max(0, planned - free)

@@ -4,6 +4,9 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Import squad from FPL team ID**: players and bank from FPL's public API; ID saved in the URL. *(2026-12-04)*
+- [x] **Revert / keep trial swaps**: TRYING banner, ↩ Revert to my squad, ✓ Keep as my squad; URL always holds the real squad. *(2026-12-04)*
+- [x] **Free transfers & planned transfers**: FT input (rolls +1 per GW, max 5, minus real transfers via FPL history; WC/FH weeks free); stats show free, planned and points hit; try buttons say "2 of 3 free" or "−4 hit". *(2026-12-04)*
 - [x] **Explain missing players** (Barnes absent from King's options): Top candidates table now includes the strongest ineligible players with the exact reason (bank shortfall, 3-per-club, flag, starts); watch list shows the same table. *(2026-12-04)*
 - [x] **Start-based minutes** (Rudoni over Barnes for King): likelihood of playing = share of GWs with 60+ mins (1–59 = half) instead of minutes ÷ 90, which penalised 70-minute regulars like Barnes ~25%. *(2026-12-04)*
 - [x] **Recommendations per position** (GK, DEF, MID, FWD): needed first, else an optional upgrade for the weakest projected starter, else "No transfer worth making"; **Top candidates checked** table on each card shows why each candidate did or didn't win. *(2026-12-04)*
@@ -33,6 +36,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] Import works from Streamlit Cloud (FPL can block some cloud servers; if so, the app shows an error and manual entry still works).
+- [ ] Free transfers roll forward correctly at the next deadline.
 - [ ] King: Barnes-type upgrades recommended, Lewis-Potter / Ayari-type sideways moves not. Tune `MARGINS` / `MIN_XP_GAIN` / `BLEND` if too strict or too loose.
 - [ ] Flag tooltips show on hover in the deployed app, and return GWs match the FPL site.
 - [ ] My Squad: squad survives a page refresh via the bookmarked URL.
@@ -42,8 +47,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 ## Next ideas
 
 - [ ] Run the extract more often on matchdays (e.g. every 4 hours) so scores appear sooner. Needs a one-line change to `.github/workflows/extract.yml`.
-- [ ] Import squad from FPL team ID (`entry/{id}/event/{gw}/picks/`) instead of picking by hand; also pulls real bank and selling prices.
-- [ ] Use selling prices (FPL only refunds half of any price rise) for exact budget checks.
+- [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.
 - [ ] Two-transfer planner, including −4 point hits.
 - [ ] Fixture-only ranking option (ignore form) for long-term planning.
 - [ ] Captaincy view.

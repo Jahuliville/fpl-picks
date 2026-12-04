@@ -91,7 +91,13 @@ Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour =
 
 **League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.
 
-**My Squad** lists each position vertically (score, price, fixtures), with ✕ to remove a player and a search box underneath to add one (disabled once the position is full). The squad is saved in the page URL (`?squad=<player ids>&bank=<£m>`), so bookmark the page to keep it. Enter your money **in the bank** as shown in FPL. Squad value can be over £100m: only the bank limits a transfer (incoming price ≤ outgoing price + bank).
+**Import from FPL**: enter your FPL team ID (the number in your Points page URL, `…/entry/<ID>/event/…`) and press *Import my squad*. The app fetches your 15 players and bank from FPL's public API (`entry/<ID>/`, `entry/<ID>/event/<GW>/picks/`, `entry/<ID>/history/`) for the current GW; if a Free Hit was played, the previous GW's squad is used. Transfers for a future deadline aren't public until it passes, so re-import after the deadline. Selling prices aren't public (they need a login), so budget checks use current prices.
+
+**Free transfers**: enter yours once (e.g. 3). Saved in the URL with the GW it applies to; each new GW adds 1 (max 5). With a team ID, the transfers you made in FPL each GW are taken off first (Wildcard/Free Hit weeks don't use any). Stats row shows **Free transfers · Transfers planned · Points hit** (−4 per transfer beyond the free ones).
+
+**Trying swaps**: *Try this swap* on a recommendation applies it in the app only and shows a **TRYING** banner (swaps, free transfers used, any hit). **↩ Revert to my squad** restores the squad and bank from before the first try; **✓ Keep as my squad** makes them your saved squad and takes them off your free transfers (use after doing them in FPL). The URL always keeps your real squad, never a trial.
+
+**My Squad** lists each position vertically (score, price, fixtures), with ✕ to remove a player and a search box underneath to add one (disabled once the position is full). The squad is saved in the page URL (`?squad=<player ids>&bank=<£m>&ft=<free transfers>&ftgw=<GW>&fpl_id=<ID>`), so bookmark the page to keep it. Enter your money **in the bank** as shown in FPL. Squad value can be over £100m: only the bank limits a transfer (incoming price ≤ outgoing price + bank).
 
 **Recommended transfers** (`transfer_suggestions` in `app/picks.py`) are reasoned single transfers, not one per player:
 

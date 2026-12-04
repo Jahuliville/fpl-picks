@@ -448,6 +448,91 @@ if "squad_init" not in st.session_state:
     st.session_state["squad_init"] = True
 
 
+# Trial swaps ("Try this swap") are tracked so they can be reverted; the URL always keeps the real squad.
+st.session_state.setdefault("trial", [])
+st.session_state.setdefault("snapshot", None)
+
+
+@st.cache_data(ttl=600, show_spinner="Fetching your team from FPL…")
+def get_fpl_team(team_id: int, gw: int) -> dict:
+    return picks.fetch_fpl_team(team_id, gw)
+
+
+cur = data["gameweeks"].loc[data["gameweeks"]["is_current"].astype(bool), "gameweek"] if "is_current" in data["gameweeks"] else []
+current_gw = int(cur.iloc[0]) if len(cur) else max(1, next_gw - 1)
+
+if "fpl_id" not in st.session_state:
+    q = st.query_params.get("fpl_id", "")
+    st.session_state["fpl_id"] = int(q) if str(q).isdigit() else None
+
+# Free transfers: saved with the GW they apply to; rolled forward +1 per new GW (max 5), minus the
+# transfers actually made (from FPL history) when a team ID is known.
+if "ft" not in st.session_state:
+    try:
+        ft0 = int(st.query_params.get("ft", 1))
+        ft_gw0 = int(st.query_params.get("ftgw", next_gw))
+    except ValueError:
+        ft0, ft_gw0 = 1, next_gw
+    hist_, chips_ = None, None
+    if ft_gw0 < next_gw and st.session_state["fpl_id"]:
+        try:
+            t_ = get_fpl_team(st.session_state["fpl_id"], current_gw)
+            hist_, chips_ = t_["history"], t_["chips"]
+        except Exception:
+            pass
+    st.session_state["ft"] = picks.roll_free_transfers(ft0, ft_gw0, next_gw, hist_, chips_) if ft_gw0 < next_gw else min(ft0, picks.MAX_FREE_TRANSFERS)
+
+
+def apply_swap(pos: str, out_id: int, in_id: int, cost: float, out_name: str = "", in_name: str = "") -> None:
+    """Try a recommended swap in My Squad (app only). The first one saves a snapshot to revert to."""
+    if not st.session_state["trial"]:
+        st.session_state["snapshot"] = {**{f"sq_{p}": list(st.session_state[f"sq_{p}"]) for p in picks.SQUAD_SLOTS},
+                                        "bank": st.session_state.get("bank", 0.0)}
+    st.session_state[f"sq_{pos}"] = [in_id if x == out_id else x for x in st.session_state[f"sq_{pos}"]]
+    st.session_state["bank"] = round(max(0.0, st.session_state.get("bank", 0.0) - cost), 1)
+    st.session_state["trial"] = st.session_state["trial"] + [{"out": out_name, "in": in_name, "cost": cost}]
+
+
+def revert_trial() -> None:
+    snap = st.session_state.get("snapshot")
+    if snap:
+        for k, v in snap.items():
+            st.session_state[k] = v
+    st.session_state["trial"], st.session_state["snapshot"] = [], None
+
+
+def keep_trial() -> None:
+    """Make the tried swaps the real squad (e.g. after doing them in FPL); uses free transfers."""
+    st.session_state["ft"] = max(0, st.session_state["ft"] - len(st.session_state["trial"]))
+    st.session_state["trial"], st.session_state["snapshot"] = [], None
+
+
+def import_team() -> None:
+    raw = str(st.session_state.get("fpl_id_input") or "").strip()
+    if not raw.isdigit():
+        st.session_state["import_msg"] = ("error", "Enter your numeric FPL team ID (in the URL of your Points page: …/entry/1234567/event/…).")
+        return
+    try:
+        team = get_fpl_team(int(raw), current_gw)
+    except Exception as exc:  # network, bad ID, FPL down
+        st.session_state["import_msg"] = ("error", f"Couldn't fetch team {raw} from FPL ({type(exc).__name__}). Check the ID and try again.")
+        return
+    ids = set(team["player_ids"])
+    found = 0
+    for pos in picks.SQUAD_SLOTS:
+        st.session_state[f"sq_{pos}"] = [pid for pid in table.loc[table["position"] == pos, "player_id"] if pid in ids]
+        found += len(st.session_state[f"sq_{pos}"])
+    st.session_state["bank"] = team["bank"]
+    st.session_state["fpl_id"] = int(raw)
+    st.session_state["trial"], st.session_state["snapshot"] = [], None
+    st.session_state["import_msg"] = (
+        "success",
+        f"Imported {team['team_name']} ({team['manager']}): {found}/15 players from GW{team['gw']}, "
+        f"£{team['bank']:.1f}m in the bank, team value £{team['value']:.1f}m."
+        + ("" if found == 15 else " Some players weren't in today's data; add them by hand."),
+    )
+
+
 def add_player(pos: str) -> None:
     """Add the player chosen in the My Squad search box."""
     pid = st.session_state.get(f"add_{pos}")
@@ -638,31 +723,83 @@ with tab_squad:
             st.session_state["bank"] = max(0.0, float(st.query_params.get("bank", 0.0)))
         except ValueError:
             st.session_state["bank"] = 0.0
-    bank = st.number_input(
-        "In the bank (£m)", min_value=0.0, max_value=50.0, step=0.1, key="bank",
-        help="Money left over, as shown in FPL. Transfers are affordable when the incoming player "
-             "costs no more than the outgoing player plus this.",
-    )
-    squad_ids = [pid for pos in picks.SQUAD_SLOTS for pid in st.session_state[f"sq_{pos}"]]
-    if squad_ids:
-        st.query_params["squad"] = ",".join(map(str, squad_ids))
+    st.session_state.setdefault("fpl_id_input", str(st.session_state["fpl_id"] or ""))
+
+    c_id, c_btn, c_ft, c_bank = st.columns([2, 1, 1.3, 1.3], vertical_alignment="bottom")
+    with c_id:
+        st.text_input("FPL team ID", key="fpl_id_input", placeholder="e.g. 1234567",
+                      help="The number in the URL of your FPL Points page: fantasy.premierleague.com/entry/<ID>/event/…")
+    with c_btn:
+        st.button("Import my squad", on_click=import_team, type="primary")
+    with c_ft:
+        st.number_input("Free transfers", min_value=0, max_value=picks.MAX_FREE_TRANSFERS, step=1, key="ft",
+                        help=f"Free transfers for GW{next_gw}. Goes up by 1 each new GW (max {picks.MAX_FREE_TRANSFERS}); "
+                             "with a team ID imported, transfers you made in FPL are taken off automatically.")
+    with c_bank:
+        bank = st.number_input(
+            "In the bank (£m)", min_value=0.0, max_value=50.0, step=0.1, key="bank",
+            help="Money left over, as shown in FPL. Transfers are affordable when the incoming player "
+                 "costs no more than the outgoing player plus this.",
+        )
+    msg = st.session_state.pop("import_msg", None)
+    if msg:
+        (st.success if msg[0] == "success" else st.error)(msg[1])
+
+    trial = st.session_state["trial"]
+    ft = int(st.session_state["ft"])
+    planned = len(trial)
+    hit = picks.hit_cost(planned, ft)
+
+    # URL keeps the real squad (not trial swaps), bank, free transfers and team ID
+    snap = st.session_state["snapshot"] if trial else None
+    real = {pos: (snap[f"sq_{pos}"] if snap else st.session_state[f"sq_{pos}"]) for pos in picks.SQUAD_SLOTS}
+    real_ids = [pid for pos in picks.SQUAD_SLOTS for pid in real[pos]]
+    if real_ids:
+        st.query_params["squad"] = ",".join(map(str, real_ids))
     elif "squad" in st.query_params:
         del st.query_params["squad"]
-    st.query_params["bank"] = f"{bank:.1f}"
+    st.query_params["bank"] = f"{(snap['bank'] if snap else bank):.1f}"
+    st.query_params["ft"], st.query_params["ftgw"] = str(ft), str(next_gw)
+    if st.session_state["fpl_id"]:
+        st.query_params["fpl_id"] = str(st.session_state["fpl_id"])
 
+    squad_ids = [pid for pos in picks.SQUAD_SLOTS for pid in st.session_state[f"sq_{pos}"]]
     squad = table[table["player_id"].isin(squad_ids)]
     value = float(squad["price"].sum())
+    hit_colour = "#A3172B" if hit else INK
     html(
         '<div class="sr-stat">'
         f'<div><div class="sr-meta">Players</div><div class="sr-cond sr-stat-v">{len(squad)}/15</div></div>'
         f'<div><div class="sr-meta">Squad value*</div><div class="sr-cond sr-stat-v">£{value:.1f}m</div></div>'
         f'<div><div class="sr-meta">In the bank</div><div class="sr-cond sr-stat-v">£{bank:.1f}m</div></div>'
-        f'<div><div class="sr-meta">Team value*</div><div class="sr-cond sr-stat-v">£{value + bank:.1f}m</div></div>'
+        f'<div><div class="sr-meta">Free transfers</div><div class="sr-cond sr-stat-v">{ft}</div></div>'
+        f'<div><div class="sr-meta">Transfers planned</div><div class="sr-cond sr-stat-v">{planned}</div></div>'
+        f'<div><div class="sr-meta">Points hit</div><div class="sr-cond sr-stat-v" style="color:{hit_colour}">{"−" + str(hit) if hit else "0"}</div></div>'
         f'<div><div class="sr-meta">Avg score</div><div class="sr-cond sr-stat-v">{squad["score"].mean() if len(squad) else 0:.0f}</div></div>'
         '</div>'
         '<p class="sr-note">*At current prices. FPL values your squad at selling prices (you keep only half of any rise), '
         'so its figure can be a little lower. It doesn\'t matter if it\'s over £100m: only the bank limits transfers.</p>'
     )
+
+    if trial:
+        swaps = " · ".join(f"{escape(t['out'])} → {escape(t['in'])}" for t in trial)
+        left = max(0, ft - planned)
+        html(
+            f'<div class="sr-rec" style="margin:8px 0;border-color:{ACCENT}">'
+            f'<div class="sr-line" style="justify-content:flex-start;gap:12px;flex-wrap:wrap">'
+            f'<span class="sr-tag" style="background:{ACCENT};color:#fff !important">TRYING</span>'
+            f'<span class="sr-name">{swaps}</span></div>'
+            f'<p class="sr-note" style="margin:6px 0 0">{planned} transfer{"s" if planned != 1 else ""} planned · '
+            f'{min(planned, ft)} of {ft} free used · {left} left'
+            + (f' · <strong style="color:#A3172B !important">−{hit} pts hit</strong>' if hit else "")
+            + '. This is only in the app until you make the transfers in FPL.</p></div>'
+        )
+        b1, b2, _ = st.columns([1.3, 1.3, 4])
+        with b1:
+            st.button("↩ Revert to my squad", on_click=revert_trial, type="primary")
+        with b2:
+            st.button("✓ Keep as my squad", on_click=keep_trial,
+                      help="Use after making these transfers in FPL: updates your saved squad and free transfers.")
 
     by_id = table.set_index("player_id")
     sel_cols = st.columns(4, gap="medium")
@@ -710,14 +847,12 @@ with tab_squad:
             f'and not be worse on robust form, season pts/match or the model. It must also be affordable from your £{bank:.1f}m bank '
             f'and keep max {picks.MAX_PER_TEAM} per club. The best is the largest projected gain. Injured or doubtful players come first.</p>'
         )
-        def apply_swap(pos: str, out_id: int, in_id: int, cost: float) -> None:
-            st.session_state[f"sq_{pos}"] = [in_id if x == out_id else x for x in st.session_state[f"sq_{pos}"]]
-            st.session_state["bank"] = round(max(0.0, st.session_state["bank"] - cost), 1)
-
         def show_rec(r) -> None:
             html(rec_card(r, by_id_row(r.out_id), by_id_row(r.in_id)))
-            st.button("Try this swap in My Squad", key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
-                      args=(r.position, r.out_id, r.in_id, r.cost_change))
+            nxt = planned + 1
+            label = (f"Try this swap ({nxt} of {ft} free)" if nxt <= ft else f"Try this swap (−4 hit)")
+            st.button(label, key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
+                      args=(r.position, r.out_id, r.in_id, r.cost_change, r.out_name, r.in_name))
 
         html('<p class="sr-note">One section per position. <strong>Needed</strong> = a player with a reason to sell; '
              '<strong>Optional</strong> = no one needs moving, but this upgrades your weakest projected player there. '
