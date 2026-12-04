@@ -87,7 +87,15 @@ Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour =
 
 **League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.
 
-**My Squad** is saved in the page URL (`?squad=<player ids>`), so bookmark the page to keep it. Transfer suggestions are single transfers: same position, higher score, the squad stays within budget, max 3 per club, and only available players above the minutes filter. Budget checks use current prices, not FPL selling prices.
+**My Squad** is saved in the page URL (`?squad=<player ids>&bank=<£m>`), so bookmark the page to keep it. Enter your money **in the bank** as shown in FPL. Squad value can be over £100m: only the bank limits a transfer (incoming price ≤ outgoing price + bank).
+
+**Recommended transfers** (`transfer_suggestions` in `app/picks.py`) are reasoned single transfers, not one per player:
+
+1. **Reason to sell** (any of): injured, doubtful or suspended; under 60% of minutes; form in the bottom 35% of the position; fixtures in the bottom 30%, or a blank. Backup keepers and bench picks at £4.5m or less are only flagged when unavailable.
+2. **Replacement**: same position, available, at least 60% of minutes (or the Filters minutes setting, if higher), affordable from the bank, max 3 per club, score at least 10 higher, and **at least 2 positives**: form in the top 30%, xGI/90 in the top 30% (not for keepers), fixtures in the top 30%, or 85%+ of minutes.
+3. Up to 5 shown, injured or doubtful players first, then by score gain. Each one shows *Why sell* and *Why buy*. Players with a reason to sell but no qualifying replacement go on a **Watch list**. If nothing qualifies, the app says to save the transfer.
+
+Thresholds are constants at the top of the squad section in `app/picks.py` (`SELL`, `BUY`, `MIN_GAIN`, `MIN_BUY_REASONS`, `MAX_SUGGESTIONS`, `BENCH_FODDER_PRICE`). Prices are current prices, not FPL selling prices.
 
 ## Roadmap
 

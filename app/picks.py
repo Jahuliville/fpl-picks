@@ -146,11 +146,19 @@ def standings(fixtures: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
 
 SQUAD_SLOTS = {"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}
 MAX_PER_TEAM = 3
-DEFAULT_BUDGET = 100.0
+
+# Transfer logic thresholds (percentiles are within position, 0-1)
+SELL = {"form_pct": 0.35, "fixtures_pct": 0.30, "minutes": 0.60}
+BUY = {"form_pct": 0.70, "xgi_pct": 0.70, "fixtures_pct": 0.70, "minutes": 0.85}
+MIN_GAIN = 10.0        # replacement must beat the outgoing player's score by this much
+MIN_BUY_REASONS = 2    # replacement needs at least this many positive reasons
+MAX_SUGGESTIONS = 5
+BENCH_FODDER_PRICE = 4.5  # players at or below this are treated as deliberate bench picks
+STATUS_TEXT = {"d": "Doubtful", "i": "Injured", "s": "Suspended", "u": "Unavailable", "n": "Not in squad"}
 
 
-def squad_issues(squad: pd.DataFrame, budget: float) -> list[str]:
-    """Rule breaches for a squad (rows from pick_table)."""
+def squad_issues(squad: pd.DataFrame) -> list[str]:
+    """Squad rule breaches (rows from pick_table). Budget is handled via the bank, not here."""
     issues = []
     for pos, need in SQUAD_SLOTS.items():
         have = int((squad["position"] == pos).sum())
@@ -159,44 +167,131 @@ def squad_issues(squad: pd.DataFrame, budget: float) -> list[str]:
     counts = squad["team"].value_counts()
     for team, c in counts[counts > MAX_PER_TEAM].items():
         issues.append(f"{team}: {c} players (max {MAX_PER_TEAM} per club)")
-    value = squad["price"].sum()
-    if value > budget + 1e-9:
-        issues.append(f"Squad value £{value:.1f}m is over the £{budget:.1f}m budget")
     return issues
 
 
+def _top_pct(pct: float) -> int:
+    return max(1, round((1 - pct) * 100))
+
+
+def _first_fixtures(p, k: int = 3) -> str:
+    raw = p.next_fixtures if isinstance(p.next_fixtures, str) else ""
+    fx = [f for f in raw.split(", ") if f]
+    return ", ".join(fx[:k])
+
+
+def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
+    """Why a squad player is worth moving on. Empty list = keep.
+
+    bench=True (backup keeper or a cheap bench pick): only availability counts, since low minutes
+    and modest returns are expected there.
+    """
+    r = []
+    if not p.available:
+        status = STATUS_TEXT.get(p.status, "Flagged")
+        news = p.news if isinstance(p.news, str) and p.news else ""
+        r.append(status + (f": {news}" if news else ""))
+    if bench:
+        return r
+    if p.minutes_share < SELL["minutes"]:
+        r.append(f"only {p.minutes_share:.0%} of available minutes over the last {n} GWs")
+    if p.pct_form < SELL["form_pct"]:
+        r.append(f"poor form: {p.pts_per_gw:.1f} pts/GW over the last {n}")
+    if p.n_fix == 0:
+        r.append(f"no fixtures in the next {horizon} GWs")
+    elif p.pct_fixtures < SELL["fixtures_pct"]:
+        blank = f", {horizon - int(p.n_fix)} blank" if p.n_fix < horizon else ""
+        r.append(f"tough run: avg FDR {p.avg_fdr:.1f} over the next {horizon}{blank} ({_first_fixtures(p)})")
+    return r
+
+
+def buy_reasons(p, n: int, horizon: int) -> list[str]:
+    """Positive case for bringing a player in."""
+    r = []
+    if p.pct_form >= BUY["form_pct"]:
+        r.append(f"in form: {p.pts_per_gw:.1f} pts/GW over the last {n} (top {_top_pct(p.pct_form)}% of {p.position}s)")
+    if p.pct_xgi >= BUY["xgi_pct"] and p.position != "GKP":
+        r.append(f"threat: {p.xgi_per_90:.2f} xGI/90 (top {_top_pct(p.pct_xgi)}%)")
+    if p.pct_fixtures >= BUY["fixtures_pct"] and p.n_fix > 0:
+        extra = f", includes a double" if p.n_fix > horizon else ""
+        r.append(f"good run: avg FDR {p.avg_fdr:.1f} over the next {horizon}{extra} ({_first_fixtures(p)})")
+    if p.minutes_share >= BUY["minutes"]:
+        r.append(f"nailed: {p.minutes_share:.0%} of minutes")
+    return r
+
+
 def transfer_suggestions(
-    table: pd.DataFrame, squad_ids: list[int], budget: float, min_minutes: float = 0.5, per_player: int = 3
-) -> pd.DataFrame:
-    """Single-transfer upgrades: same position, higher score, within budget and the 3-per-club rule."""
+    table: pd.DataFrame, squad_ids: list[int], bank: float, n: int, horizon: int, min_minutes: float = 0.5
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Reasoned single transfers.
+
+    Only squad players with a reason to sell are considered. A replacement must be the same position,
+    available, affordable from the bank (in price - out price <= bank), keep max 3 per club, beat the
+    outgoing score by MIN_GAIN and have at least MIN_BUY_REASONS positive reasons.
+
+    Returns (suggestions, flagged): flagged = players with sell reasons but no qualifying replacement.
+    """
     squad = table[table["player_id"].isin(squad_ids)]
-    value = squad["price"].sum()
     club_counts = squad["team_id"].value_counts()
     pool = table[
-        ~table["player_id"].isin(squad_ids) & table["available"] & (table["minutes_share"] >= min_minutes)
+        ~table["player_id"].isin(squad_ids)
+        & table["available"]
+        & (table["minutes_share"] >= max(min_minutes, SELL["minutes"]))
     ]
 
-    rows = []
+    gks = squad[squad["position"] == "GKP"].sort_values(["minutes_share", "score"], ascending=False)
+    backup_gk = set(gks["player_id"].iloc[1:])
+    bench_ids = backup_gk | set(squad.loc[(squad["position"] != "GKP") & (squad["price"] <= BENCH_FODDER_PRICE), "player_id"])
+
+    rows, flagged = [], []
     for out in squad.itertuples():
-        c = pool[pool["position"] == out.position]
-        c = c[value - out.price + c["price"] <= budget + 1e-9]
+        why_sell = sell_reasons(out, n, horizon, bench=out.player_id in bench_ids)
+        if not why_sell:
+            continue
+        c = pool[(pool["position"] == out.position) & (pool["price"] - out.price <= bank + 1e-9)]
         same_club = (c["team_id"] == out.team_id).astype(int)
         c = c[c["team_id"].map(club_counts).fillna(0) - same_club < MAX_PER_TEAM]
-        c = c[c["score"] > out.score]
-        for i in c.nlargest(per_player, "score").itertuples():
-            rows.append({
-                "position": out.position,
-                "out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
-                "out_team_id": out.team_id, "out_price": out.price, "out_score": out.score,
-                "in_id": i.player_id, "in_name": i.web_name, "in_team": i.team,
-                "in_team_id": i.team_id, "in_price": i.price, "in_score": i.score,
-                "gain": round(i.score - out.score, 1),
-                "cost_change": round(i.price - out.price, 1),
-                "bank_after": round(budget - (value - out.price + i.price), 1),
-            })
+        c = c[c["score"] >= out.score + MIN_GAIN].sort_values(["score", "price"], ascending=[False, True])
+
+        best = None
+        for cand in c.itertuples():
+            why_buy = buy_reasons(cand, n, horizon)
+            if len(why_buy) >= MIN_BUY_REASONS:
+                best = (cand, why_buy)
+                break
+        if best is None:
+            flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
+                            "position": out.position, "sell_reason": "; ".join(why_sell)})
+            continue
+
+        i, why_buy = best
+        gain = i.score - out.score
+        rows.append({
+            "position": out.position,
+            "out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
+            "out_team_id": out.team_id, "out_price": out.price, "out_score": out.score,
+            "in_id": i.player_id, "in_name": i.web_name, "in_team": i.team,
+            "in_team_id": i.team_id, "in_price": i.price, "in_score": i.score,
+            "gain": round(gain, 1),
+            "cost_change": round(i.price - out.price, 1),
+            "bank_after": round(bank - (i.price - out.price), 1),
+            "sell_reason": "; ".join(why_sell),
+            "buy_reason": "; ".join(why_buy),
+            # unavailable players are the most urgent to move
+            "priority": gain + (25 if not out.available else 0),
+        })
+
     cols = ["position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
-            "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "cost_change", "bank_after"]
-    return pd.DataFrame(rows, columns=cols).sort_values("gain", ascending=False).reset_index(drop=True)
+            "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "cost_change",
+            "bank_after", "sell_reason", "buy_reason", "priority"]
+    sugg = (
+        pd.DataFrame(rows, columns=cols)
+        .sort_values("priority", ascending=False)
+        .drop_duplicates("in_id")
+        .head(MAX_SUGGESTIONS)
+        .reset_index(drop=True)
+    )
+    return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason"])
 
 
 def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFrame:
@@ -229,6 +324,8 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
         "fixtures": by_pos["fixture_ease"].rank(pct=True),
         "minutes": by_pos["minutes_share"].rank(pct=True),
     }
+    for k, v in comps.items():
+        df[f"pct_{k}"] = v  # kept for transfer reasoning
     df["score"] = sum(WEIGHTS[k] * v for k, v in comps.items()) * 100
     df.loc[~df["available"], "score"] *= 0.5  # doubtful/injured players sink but stay visible
     df["score"] = df["score"].round(1)

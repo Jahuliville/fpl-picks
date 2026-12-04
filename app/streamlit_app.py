@@ -58,6 +58,7 @@ CSS = f"""
 .sr-out {{ color: {MUTED} !important; text-decoration: line-through; font-weight: 500; }}
 .sr-stat {{ display: flex; flex-wrap: wrap; gap: 36px; margin: 6px 0 10px; }}
 .sr-stat-v {{ font-size: 44px; line-height: 1; }}
+.sr-why {{ font-size: 13px; line-height: 1.45; }}
 .stTabs [data-baseweb="tab-list"] {{ gap: 8px; }}
 .stTabs [data-baseweb="tab"] {{ border: 2px solid {INK}; border-radius: 0; height: 44px; padding: 0 20px; background: transparent; }}
 .stTabs [data-baseweb="tab"] p {{ font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }}
@@ -181,13 +182,15 @@ def standings_html(t: pd.DataFrame) -> str:
 def transfer_row(s, fixtures) -> str:
     sign = "+" if s.cost_change >= 0 else "−"
     return (
-        f'<div class="sr-row">'
+        f'<div class="sr-row" style="align-items:flex-start">'
         f'<span class="sr-cond sr-score" style="color:{ACCENT}">+{s.gain:.0f}</span>'
         f'<div class="sr-body">'
-        f'<div class="sr-line"><span class="sr-name"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}</span>'
-        f'<span class="sr-meta">{sign}£{abs(s.cost_change):.1f}m</span></div>'
-        f'<div class="sr-line"><span class="sr-meta">{escape(s.in_team)} £{s.in_price:.1f}m · score {s.out_score:.0f} → {s.in_score:.0f} · '
-        f'bank after £{s.bank_after:.1f}m</span>{dots(fixtures)}</div>'
+        f'<div class="sr-line"><span class="sr-name"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}'
+        f' <span class="sr-meta">({escape(s.in_team)}, {s.position})</span></span>{dots(fixtures)}</div>'
+        f'<div class="sr-meta">{sign}£{abs(s.cost_change):.1f}m · bank after £{s.bank_after:.1f}m · '
+        f'score {s.out_score:.0f} → {s.in_score:.0f}</div>'
+        f'<div class="sr-why"><strong>Why sell:</strong> {escape(s.sell_reason)}</div>'
+        f'<div class="sr-why"><strong>Why buy:</strong> {escape(s.buy_reason)}</div>'
         f'</div></div>'
     )
 
@@ -338,9 +341,15 @@ with tab_squad:
             ]
         st.session_state["squad_init"] = True
 
-    budget = st.number_input(
-        "Budget (£m)", min_value=80.0, max_value=120.0, value=picks.DEFAULT_BUDGET, step=0.1,
-        help="Total the 15 players can cost. £100m at the start of the season; set it to your squad value + bank later on.",
+    if "bank" not in st.session_state:
+        try:
+            st.session_state["bank"] = max(0.0, float(st.query_params.get("bank", 0.0)))
+        except ValueError:
+            st.session_state["bank"] = 0.0
+    bank = st.number_input(
+        "In the bank (£m)", min_value=0.0, max_value=50.0, step=0.1, key="bank",
+        help="Money left over, as shown in FPL. Transfers are affordable when the incoming player "
+             "costs no more than the outgoing player plus this.",
     )
     sel_cols = st.columns(4)
     for col, (pos, need) in zip(sel_cols, picks.SQUAD_SLOTS.items()):
@@ -357,24 +366,26 @@ with tab_squad:
         st.query_params["squad"] = ",".join(map(str, squad_ids))
     elif "squad" in st.query_params:
         del st.query_params["squad"]
+    st.query_params["bank"] = f"{bank:.1f}"
 
     squad = table[table["player_id"].isin(squad_ids)]
     value = float(squad["price"].sum())
-    bank = budget - value
-    bank_colour = "#A3172B" if bank < 0 else INK
     html(
         '<div class="sr-stat">'
         f'<div><div class="sr-meta">Players</div><div class="sr-cond sr-stat-v">{len(squad)}/15</div></div>'
-        f'<div><div class="sr-meta">Squad value</div><div class="sr-cond sr-stat-v">£{value:.1f}m</div></div>'
-        f'<div><div class="sr-meta">In the bank</div><div class="sr-cond sr-stat-v" style="color:{bank_colour}">£{bank:.1f}m</div></div>'
+        f'<div><div class="sr-meta">Squad value*</div><div class="sr-cond sr-stat-v">£{value:.1f}m</div></div>'
+        f'<div><div class="sr-meta">In the bank</div><div class="sr-cond sr-stat-v">£{bank:.1f}m</div></div>'
+        f'<div><div class="sr-meta">Team value*</div><div class="sr-cond sr-stat-v">£{value + bank:.1f}m</div></div>'
         f'<div><div class="sr-meta">Avg score</div><div class="sr-cond sr-stat-v">{squad["score"].mean() if len(squad) else 0:.0f}</div></div>'
         '</div>'
+        '<p class="sr-note">*At current prices. FPL values your squad at selling prices (you keep only half of any rise), '
+        'so its figure can be a little lower. It doesn\'t matter if it\'s over £100m: only the bank limits transfers.</p>'
     )
 
-    issues = picks.squad_issues(squad, budget)
+    issues = picks.squad_issues(squad)
     if squad.empty:
-        st.info("Add your 15 players above: 2 goalkeepers, 5 defenders, 5 midfielders and 3 forwards. "
-                "Bookmark the page afterwards to keep your squad.")
+        st.info("Add your 15 players above: 2 goalkeepers, 5 defenders, 5 midfielders and 3 forwards, "
+                "plus your money in the bank. Bookmark the page afterwards to keep your squad.")
     else:
         if issues:
             st.warning(" · ".join(issues))
@@ -389,20 +400,28 @@ with tab_squad:
             with col:
                 html(f'<div class="sr-cond" style="font-size:22px;margin-top:8px">{POSITION_TITLES[pos]}</div>{rows}')
 
-        sugg = picks.transfer_suggestions(table, squad_ids, budget, min_minutes=min_minutes)
+        sugg, flagged = picks.transfer_suggestions(table, squad_ids, bank, n, horizon, min_minutes=min_minutes)
         html(
-            f'<div class="sr-cond sr-h2" style="margin-top:32px">Suggested transfers · GW{next_gw}</div>'
-            f'<p class="sr-note">One transfer at a time: same position, higher score (form, xGI, fixtures over the next {horizon}, minutes), '
-            f'keeps the squad within £{budget:.1f}m and max {picks.MAX_PER_TEAM} per club. Uses the Filters minutes setting.</p>'
+            f'<div class="sr-cond sr-h2" style="margin-top:32px">Recommended transfers · GW{next_gw}</div>'
+            f'<p class="sr-note">Only players with a reason to sell are considered: injured or doubtful, few minutes, '
+            f'poor form or a tough run of fixtures. A replacement must score at least {picks.MIN_GAIN:.0f} higher, '
+            f'have at least {picks.MIN_BUY_REASONS} clear positives, be affordable from your £{bank:.1f}m bank '
+            f'and keep max {picks.MAX_PER_TEAM} per club. Injured or doubtful players come first.</p>'
         )
-        if len(squad) < 15:
-            st.caption("Your squad isn't complete yet, so the budget check only counts the players picked so far.")
-        tr_cols = st.columns(4, gap="large")
-        for col, pos in zip(tr_cols, picks.SQUAD_SLOTS):
-            s = sugg[sugg["position"] == pos].drop_duplicates("in_id").head(3)
-            rows = "".join(transfer_row(r, fx_by_team.get(r.in_team_id, [])) for r in s.itertuples())
-            with col:
-                html(
-                    f'<div class="sr-cond" style="font-size:22px;margin-top:8px">{POSITION_TITLES[pos]}</div>'
-                    + (rows or '<p class="sr-meta">No upgrade within budget.</p>')
+        if sugg.empty:
+            html(f'<p style="font-size:15px;margin:8px 0"><strong>No transfers recommended for GW{next_gw}.</strong> '
+                 'Nothing in your squad needs moving on these numbers, so consider saving the free transfer.</p>')
+        else:
+            html("".join(transfer_row(r, fx_by_team.get(r.in_team_id, [])) for r in sugg.itertuples()))
+
+        if not flagged.empty:
+            html(
+                '<div class="sr-cond" style="font-size:22px;margin-top:24px">Watch list</div>'
+                '<p class="sr-note">Reasons to sell, but no replacement clearly better within budget yet.</p>'
+                + "".join(
+                    f'<div class="sr-row"><div class="sr-body"><span class="sr-name">{escape(f.out_name)} '
+                    f'<span class="sr-meta">({escape(f.out_team)}, {f.position})</span></span>'
+                    f'<div class="sr-why">{escape(f.sell_reason)}</div></div></div>'
+                    for f in flagged.itertuples()
                 )
+            )
