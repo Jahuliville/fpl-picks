@@ -101,6 +101,8 @@ Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS 
 - *Your squad*: players affected per GW (confirmed count, plus the expected number from predictions). When 10+ clubs share the same chance (e.g. the FA Cup hasn't started for PL clubs), one summary chip is shown.
 - Also lists each clash's GW and fixtures at risk, and the PL clubs still in each domestic cup with their chance of reaching the clash stage.
 
+**Bookings**: yellow/red card icons with season counts (`yellow_cards`, `red_cards` from FPL) next to player names, shown when a player has any. A red **1 YELLOW FROM BAN** tag (hover for details) appears when one more booking triggers a ban under the 2026/27 rules (`YELLOW_BANS` in `app/picks.py`): 5 yellows within the club's first 19 PL matches = 1-match ban; 10 by the 32nd = 2 matches; 15 by season end = 3 matches. Bans are served in the PL only. Club matches played are counted from FPL's finished fixtures. Player finder: *1 yellow from ban* toggle and sort by yellow/red cards; the full table on Picks shows both. Warning tags (ban, rotation risk, cup game) sit on their own line under the name.
+
 Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour = FDR 1 (easy) to 5 (hard).
 
 **League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.

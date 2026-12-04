@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Yellow/red cards & ban risk**: card icons with counts on player rows and cards; 1 YELLOW FROM BAN tag (5 by club game 19, 10 by 32, 15 by season end); finder toggle and sort by cards; Yellows/Reds in the full table; warning tags moved to their own line. *(2026-12-04)*
 - [x] **Step 4: chip planner** (Chips tab): chips left per half (from FPL or ticked), recommended GW per chip with reason and runner-up (one chip per GW), first-half expiry warning, GW-by-GW XI/bench/captain/blank/double table for your squad. *(2026-12-04)*
 - [x] **Fix: app crash in Blanks & doubles** (TypeError on NA): cup matches against non-PL clubs have blank team ids; `cup_status()` now compares them NA-safely. Tests now use the real nullable id type. *(2026-12-04)*
 - [x] **Step 3: blank & double predictor** (Fixtures tab): confirmed blanks/doubles and unscheduled fixtures from FPL; predicted blanks from the Carabao final and FA Cup QF/SF weekends with each club's chance from its cup progress; predicted doubles in the forecast replay slots; your squad's exposure per GW. *(2026-12-04)*

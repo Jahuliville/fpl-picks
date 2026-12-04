@@ -84,6 +84,11 @@ CSS = f"""
 .sr-bdt td {{ vertical-align: top; text-align: left !important; }}
 .sr-cupmark {{ display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; opacity: .85; margin-top: 2px; cursor: help; }}
 .sr-cuptag {{ display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid {INK}; border-radius: 3px; opacity: 1; vertical-align: 1px; }}
+.sr-tags {{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: -2px; }}
+.sr-tags .sr-rot, .sr-tags .sr-ban, .sr-tags .sr-cuptag {{ margin-left: 0; }}
+.sr-cards {{ display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-size: 11px; font-weight: 700; cursor: help; }}
+.sr-ban {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #C8102E; color: #fff !important;
+           font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
 .sr-rot {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #F2B705; color: {INK} !important;
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
 .sr-cup {{ font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
@@ -143,6 +148,7 @@ rank_by_short = dict(zip(league["short_name"], league["pos"]))
 team_id_by_short = dict(zip(data["teams"]["short_name"], data["teams"]["team_id"]))
 team_short = dict(zip(data["teams"]["team_id"], data["teams"]["short_name"]))
 UK = "Europe/London"
+games_played = picks.team_games_played(data["fixtures"])
 
 
 def by_id_row(pid: int):
@@ -219,7 +225,8 @@ def player_row(p, fixtures) -> str:
         f'<div class="sr-row">'
         f'<span class="sr-cond sr-score" style="color:{colour}">{p.score:.0f}</span>'
         f'<div class="sr-body">'
-        f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}{cup_tag(p.team_id)}{rotation_html(p)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
+        f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}{cards_html(p)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
+        f'{tags_html(p, cup=True)}'
         f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {fpl_form}{form_html(p)} · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
         f'</div></div>'
     )
@@ -239,6 +246,44 @@ def rotation_risk(p):
     games = "; ".join(g["detail"])
     return True, (f"Rotation risk: regular starter ({p.minutes_share:.0%} of last {n} GWs) and "
                   f"{escape(p.team)} play {games}. May be rested around GW{next_gw}.")
+
+
+def _card_svg(colour: str) -> str:
+    return (f'<svg width="9" height="12" viewBox="0 0 9 12" aria-hidden="true" style="vertical-align:-1px">'
+            f'<rect x="0.5" y="0.5" width="8" height="11" rx="1.5" fill="{colour}" stroke="#111" stroke-width="0.6"/></svg>')
+
+
+def cards_html(p) -> str:
+    """Yellow/red card icons with season counts (only shown when a player has any)."""
+    y, r = getattr(p, "yellow_cards", None), getattr(p, "red_cards", None)
+    out = []
+    if y is not None and pd.notna(y) and int(y) > 0:
+        out.append(f'<span class="sr-cards" title="{int(y)} yellow card{"s" if int(y) != 1 else ""} this season">'
+                   f'{_card_svg("#F2C80F")}{int(y)}</span>')
+    if r is not None and pd.notna(r) and int(r) > 0:
+        out.append(f'<span class="sr-cards" title="{int(r)} red card{"s" if int(r) != 1 else ""} this season">'
+                   f'{_card_svg("#C8102E")}{int(r)}</span>')
+    return "".join(out)
+
+
+def ban_risk(p):
+    """(one booking from a ban?, tooltip)."""
+    risk = picks.booking_risk(getattr(p, "yellow_cards", None), games_played.get(p.team_id, 0))
+    if not risk or risk["needed"] != 1:
+        return False, ""
+    return True, (f"One booking from a ban: {int(p.yellow_cards)} yellows. A {risk['threshold']}th before "
+                  f"{p.team}'s {risk['cutoff']}th PL match ({risk['games_left']} left) = {risk['ban']}-match ban.")
+
+
+def ban_html(p) -> str:
+    on, tip = ban_risk(p)
+    return f'<span class="sr-ban" title="{escape(tip, quote=True)}">1 YELLOW FROM BAN</span>' if on else ""
+
+
+def tags_html(p, cup: bool = False) -> str:
+    """Warning tags on their own line so they never get cut off by long names."""
+    t = (cup_tag(p.team_id) if cup else "") + rotation_html(p) + ban_html(p)
+    return f'<div class="sr-tags">{t}</div>' if t else ""
 
 
 def rotation_html(p) -> str:
@@ -334,8 +379,9 @@ def squad_card(p, fixtures, vs=None, show_next: int = 3, reserve: bool = False) 
 
     return (
         f'<div class="sr-card">'
-        f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}{rotation_html(p)}</span>'
+        f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}{cards_html(p)}</span>'
         f'<span class="sr-meta" style="white-space:nowrap">{escape(p.team)} · {p.position} · £{p.price:.1f}m</span></div>'
+        f'{tags_html(p)}'
         f'<div class="sr-stats4">{row1}</div>'
         f'<div class="sr-stats4 sr-stats-sub">{row2}</div>'
         f'<div class="sr-line"><span class="sr-lab">LAST {n}</span>{last_points_html(p.player_id)}</div>'
@@ -773,7 +819,7 @@ with tab_picks:
             f[f["position"].isin(positions)][[
                 "web_name", "team", "position", "price", "score", "pts_per_gw", "xgi_per_90",
                 "minutes_share", "total_points", "avg_fdr", "next_fixtures", "news",
-            ]],
+            ] + [c for c in ("yellow_cards", "red_cards") if c in f.columns]],
             hide_index=True,
             width="stretch",
             column_config={
@@ -786,6 +832,7 @@ with tab_picks:
                 "total_points": "Season pts",
                 "avg_fdr": st.column_config.NumberColumn(f"Avg FDR (N{horizon})", format="%.1f"),
                 "next_fixtures": "Next fixtures", "news": "News",
+                "yellow_cards": "Yellows", "red_cards": "Reds",
             },
         )
     html(
@@ -819,12 +866,15 @@ with tab_player:
             "Score": ("score", False), "FPL form": ("form", False), f"Pts/GW (last {n})": ("pts_per_gw", False),
             "Goals": ("goals_scored", False), "Assists": ("assists", False), "Bonus": ("bonus", False),
             "Def con": ("defensive_contribution", False), "xGI/90": ("xgi_per_90", False),
+            "Yellow cards": ("yellow_cards", False), "Red cards": ("red_cards", False),
             "Price (low first)": ("price", True), "Price (high first)": ("price", False),
         }
         sort_opts = {k: v for k, v in sort_opts.items() if v[0] in table.columns}
         sort_by = st.selectbox("Sort by", list(sort_opts), key="pf_sort")
     with g6:
         pf_avail = st.toggle("Available only", value=False, key="pf_avail")
+        pf_ban = st.toggle("1 yellow from ban", value=False, key="pf_ban",
+                           help="Players one booking away from a yellow-card suspension")
 
     r = table[table["position"].isin(pf_pos) & (table["price"] <= pf_price) & (table["score"] >= min_score)]
     if q:
@@ -839,11 +889,13 @@ with tab_player:
         r = r[r["form"].fillna(0) >= min_form]
     if pf_avail:
         r = r[r["available"]]
+    if pf_ban:
+        r = r[[ban_risk(p_)[0] for p_ in r.itertuples()]]
     col, asc = sort_opts[sort_by]
     r = r.sort_values([col, "score"], ascending=[asc, False], na_position="last")
 
     # page through results; reset when the filters change
-    sig = (q, tuple(pf_pos), tuple(pf_teams), pf_price, min_goals, min_assists, min_form, min_score, sort_by, pf_avail)
+    sig = (q, tuple(pf_pos), tuple(pf_teams), pf_price, min_goals, min_assists, min_form, min_score, sort_by, pf_avail, pf_ban)
     if st.session_state.get("pf_sig") != sig:
         st.session_state["pf_sig"], st.session_state["pf_show"] = sig, 24
     show = st.session_state["pf_show"]

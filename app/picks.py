@@ -590,7 +590,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
             c for c in [
                 "player_id", "web_name", "team_id", "position", "price", "status",
                 "chance_of_playing_next_round", "news", "news_added", "form", "total_points",
-                "minutes", "expected_goals", "expected_assists",
+                "minutes", "expected_goals", "expected_assists", "yellow_cards", "red_cards",
                 *RECENT_STATS.keys(),
             ] if c in players.columns
         ]]
@@ -1125,3 +1125,29 @@ def best_chip_weeks(plan: pd.DataFrame, available: dict, needed_transfers: int =
                          "runner_up": None if second is None else f"GW{int(second['gameweek'])} ({second[col]:.1f})",
                          "why": why})
     return recs
+
+
+# --------------------------------------------------------------------------- bookings & bans
+
+# Premier League yellow-card bans (2026/27): (yellows, counted up to and including the club's Nth
+# league match, ban length). Bans are served in the Premier League only.
+YELLOW_BANS = [(5, 19, 1), (10, 32, 2), (15, 38, 3)]
+
+
+def team_games_played(fixtures: pd.DataFrame) -> dict[int, int]:
+    """PL matches each club has finished so far."""
+    f = fixtures[fixtures["finished"].astype(bool)]
+    return pd.concat([f["team_h_id"], f["team_a_id"]]).value_counts().to_dict()
+
+
+def booking_risk(yellows, team_played: int) -> dict | None:
+    """Next yellow-card ban the player can still reach: {threshold, needed, ban, cutoff, games_left}.
+    None if no further ban is reachable this season (or yellows unknown)."""
+    if yellows is None or pd.isna(yellows):
+        return None
+    y = int(yellows)
+    for threshold, cutoff, ban in YELLOW_BANS:
+        if y < threshold and team_played < cutoff:
+            return {"threshold": threshold, "needed": threshold - y, "ban": ban,
+                    "cutoff": cutoff, "games_left": cutoff - team_played}
+    return None
