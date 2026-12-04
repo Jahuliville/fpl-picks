@@ -81,6 +81,8 @@ CSS = f"""
 .sr-cand td, .sr-cand th {{ white-space: nowrap; }}
 .sr-cupmark {{ display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; opacity: .85; margin-top: 2px; cursor: help; }}
 .sr-cuptag {{ display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid {INK}; border-radius: 3px; opacity: 1; vertical-align: 1px; }}
+.sr-rot {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #F2B705; color: {INK} !important;
+           font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
 .sr-cup {{ font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .sr-tag {{ align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 2px 8px; border-radius: 3px; }}
 .sr-chip-fx {{ display: inline-block; min-width: 50px; text-align: center; padding: 3px 4px; border-radius: 4px; font-size: 11px; font-weight: 600; }}
@@ -120,11 +122,12 @@ if not check_password():
 
 # ------------------------------------------------------------------ data
 @st.cache_data(ttl=3600)
-def get_data():
+def get_data(version: str):
+    """Cached per data version, so a new extract run (new run_utc) is picked up straight away."""
     return picks.load(), picks.load_metadata()
 
 
-data, meta = get_data()
+data, meta = get_data(picks.load_metadata().get("run_utc", ""))
 last_finished, next_gw = picks.gw_context(data["gameweeks"])
 last_played = picks.last_played_gw(data["player_gw_history"])  # may be the current GW before FPL marks it finished
 long = picks.team_fixtures_long(data["fixtures"], data["teams"])
@@ -209,10 +212,33 @@ def player_row(p, fixtures) -> str:
         f'<div class="sr-row">'
         f'<span class="sr-cond sr-score" style="color:{colour}">{p.score:.0f}</span>'
         f'<div class="sr-body">'
-        f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}{cup_tag(p.team_id)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
+        f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}{cup_tag(p.team_id)}{rotation_html(p)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
         f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {fpl_form}{form_html(p)} · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
         f'</div></div>'
     )
+
+
+ROTATION_MIN_STARTS = 0.8  # "regular starter": started 80%+ of the last N played GWs
+
+
+def rotation_risk(p):
+    """(flag?, tooltip) for a regular starter whose club plays a cup/European game before the
+    deadline after next (i.e. around GW next_gw)."""
+    if getattr(p, "minutes_share", 0) < ROTATION_MIN_STARTS:
+        return False, ""
+    g = midweek_games(p.team_id, gws=1)
+    if g is None or g.empty:
+        return False, ""
+    games = "; ".join(g["detail"])
+    return True, (f"Rotation risk: regular starter ({p.minutes_share:.0%} of last {n} GWs) and "
+                  f"{escape(p.team)} play {games}. May be rested around GW{next_gw}.")
+
+
+def rotation_html(p) -> str:
+    risk, tip = rotation_risk(p)
+    if not risk:
+        return ""
+    return f'<span class="sr-rot" title="{escape(tip, quote=True)}">ROTATION RISK</span>'
 
 
 def cup_tag(team_id: int) -> str:
@@ -301,7 +327,7 @@ def squad_card(p, fixtures, vs=None, show_next: int = 3, reserve: bool = False) 
 
     return (
         f'<div class="sr-card">'
-        f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}</span>'
+        f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}{rotation_html(p)}</span>'
         f'<span class="sr-meta" style="white-space:nowrap">{escape(p.team)} · {p.position} · £{p.price:.1f}m</span></div>'
         f'<div class="sr-stats4">{row1}</div>'
         f'<div class="sr-stats4 sr-stats-sub">{row2}</div>'
@@ -772,11 +798,17 @@ with tab_fixtures:
                 f'<tbody>{rows_}</tbody></table>'
                 '<p class="sr-note">Upcoming cup and European matches for PL clubs (ESPN). FAC = FA Cup, CC = Carabao Cup, '
                 'UCL/UEL/UECL = Champions/Europa/Conference League. "FPL window" = the GW whose deadline it falls after. '
-                'Shown as "+CC QF" etc. in the grid above and on player cards; hover for details. Information only: '
-                'not yet used in projections.</p>'
+                'Shown as "+CC QF" etc. in the grid above and on player cards (hover for details). Regular starters '
+                f'(starting {ROTATION_MIN_STARTS:.0%}+ of recent GWs) whose club plays before the GW{next_gw + 1} deadline get a '
+                'ROTATION RISK flag. Information only: not yet used in projections.</p>'
             )
         else:
-            html('<p class="sr-note" style="margin-top:20px">No cup/European fixture data yet (it comes with the next extract run).</p>')
+            html('<p class="sr-note" style="margin-top:20px">No upcoming cup/European games found for PL clubs.</p>')
+        rc = meta.get("row_counts", {})
+        if rc.get("cup_by_competition") or rc.get("cup_errors"):
+            per = " · ".join(f"{k}: {v}" for k, v in (rc.get("cup_by_competition") or {}).items())
+            errs = "; ".join(f"{k}: {', '.join(v)}" for k, v in (rc.get("cup_errors") or {}).items())
+            html(f'<p class="sr-note">Last extract: {escape(per)}' + (f'<br>Issues: {escape(errs)}' if errs else "") + '</p>')
     with c_table:
         html(
             f'<div class="sr-cond sr-h2">Premier League table</div>'

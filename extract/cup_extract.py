@@ -107,19 +107,32 @@ def pl_team_ids(session: requests.Session) -> dict[str, str]:
 
 def fetch_competition(session: requests.Session, slug: str, espn_ids: list[str]) -> tuple[list[dict], list[dict]]:
     """Round calendar plus every PL club's results and upcoming fixtures in this competition."""
+    errors: list[str] = []
     try:
         calendar = parse_calendar(get(session, f"{slug}/scoreboard"))
-    except requests.RequestException as exc:
-        log.warning("%s calendar failed: %s", slug, exc)
+    except Exception as exc:  # calendar is only used to name rounds; carry on without it
+        errors.append(f"calendar: {type(exc).__name__}: {exc}"[:200])
         calendar = []
     events: dict[str, dict] = {}
+    failed = 0
     for tid in espn_ids:
         for params in ({}, {"fixture": "true"}):
             try:
                 for e in get(session, f"{slug}/teams/{tid}/schedule", **params).get("events", []) or []:
-                    events[str(e["id"])] = e
-            except requests.RequestException:
-                continue  # club not in this competition, or a transient error
+                    if isinstance(e, dict) and e.get("id"):
+                        events[str(e["id"])] = e
+            except requests.HTTPError as exc:
+                if getattr(exc.response, "status_code", None) not in (400, 404):  # 404 = club not in it
+                    failed += 1
+                    if len(errors) < 3:
+                        errors.append(f"team {tid}: {exc}"[:200])
+            except Exception as exc:
+                failed += 1
+                if len(errors) < 3:
+                    errors.append(f"team {tid}: {type(exc).__name__}: {exc}"[:200])
+    if failed:
+        errors.append(f"{failed} schedule requests failed")
+    fetch_competition.errors = errors
     return list(events.values()), calendar
 
 
@@ -128,10 +141,11 @@ def parse_calendar(payload: dict) -> list[dict]:
     rounds = []
     for lg in payload.get("leagues", [])[:1]:
         for item in lg.get("calendar", []) or []:
-            if isinstance(item, dict):
-                for entry in item.get("entries", [item]):
-                    if isinstance(entry, dict) and entry.get("label") and entry.get("startDate"):
-                        rounds.append({"round": _clean_round(entry["label"]), "start": entry["startDate"], "end": entry.get("endDate")})
+            if not isinstance(item, dict):  # some competitions list plain dates instead of rounds
+                continue
+            for entry in (item.get("entries") or [item]):
+                if isinstance(entry, dict) and entry.get("label") and entry.get("startDate"):
+                    rounds.append({"round": _clean_round(entry["label"]), "start": entry["startDate"], "end": entry.get("endDate")})
     return rounds
 
 
@@ -181,7 +195,19 @@ def _event_round(event: dict) -> str:
 
 def parse_events(events: list[dict], competition: str, slug: str, calendar: list[dict], match_team) -> list[dict]:
     rows = []
+    bad = 0
     for e in events:
+        try:
+            rows.append(_parse_event(e, competition, slug, calendar, match_team))
+        except Exception as exc:
+            bad += 1
+            log.warning("%s: skipped event %s (%s: %s)", competition, e.get("id"), type(exc).__name__, exc)
+    parse_events.bad = bad
+    return rows
+
+
+def _parse_event(e: dict, competition: str, slug: str, calendar: list[dict], match_team) -> dict:
+    if True:
         comp = (e.get("competitions") or [{}])[0]
         sides = {c.get("homeAway"): c for c in comp.get("competitors", [])}
         home, away = sides.get("home", {}), sides.get("away", {})
@@ -189,10 +215,13 @@ def parse_events(events: list[dict], competition: str, slug: str, calendar: list
         hn = (home.get("team") or {}).get("displayName", "")
         an = (away.get("team") or {}).get("displayName", "")
         winner = hn if home.get("winner") else an if away.get("winner") else None
-        rows.append({
+        ko = pd.Timestamp(e["date"])
+        if pd.isna(ko):
+            raise ValueError("no kickoff date")
+        return {
             "competition": competition, "slug": slug, "event_id": e.get("id"),
             "round": round_label(e, calendar),
-            "kickoff_utc": pd.Timestamp(e["date"]).tz_convert("UTC") if pd.Timestamp(e["date"]).tzinfo else pd.Timestamp(e["date"], tz="UTC"),
+            "kickoff_utc": ko.tz_convert("UTC") if ko.tzinfo else ko.tz_localize("UTC"),
             "state": status.get("state"), "completed": bool(status.get("completed")),
             "status": status.get("description") or status.get("name"),
             "home_name": hn, "away_name": an,
@@ -201,8 +230,7 @@ def parse_events(events: list[dict], competition: str, slug: str, calendar: list
             "winner_name": winner,
             "home_team_id": match_team(hn) if hn else None,
             "away_team_id": match_team(an) if an else None,
-        })
-    return rows
+        }
 
 
 def add_gameweek(df: pd.DataFrame, gameweeks: pd.DataFrame) -> pd.DataFrame:
@@ -224,19 +252,31 @@ def run(teams: pd.DataFrame, gameweeks: pd.DataFrame | None = None, out_dir: Pat
     if unmatched:
         log.warning("ESPN PL clubs not matched to FPL teams: %s", unmatched)
     rows, rounds = [], []
+    by_comp, errors = {}, {}
     for slug, name in COMPETITIONS.items():
+        fetch_competition.errors = []
         try:
             events, calendar = fetch_competition(session, slug, list(espn_teams))
+            parsed = parse_events(events, name, slug, calendar, match_team)
         except Exception as exc:  # one competition failing shouldn't stop the others
             log.warning("%s failed: %s", name, exc)
+            errors[name] = [f"{type(exc).__name__}: {exc}"[:200]]
+            by_comp[name] = 0
             continue
-        rows += parse_events(events, name, slug, calendar, match_team)
+        rows += parsed
         rounds += [dict(r, competition=name) for r in calendar]
-        log.info("%-18s %4d matches, %2d rounds", name, len(events), len(calendar))
+        by_comp[name] = len(parsed)
+        errs = list(getattr(fetch_competition, "errors", [])) + (
+            [f"{parse_events.bad} events skipped"] if getattr(parse_events, "bad", 0) else [])
+        if errs:
+            errors[name] = errs
+            log.warning("%s issues: %s", name, errs)
+        log.info("%-18s %4d matches, %2d rounds", name, len(parsed), len(calendar))
 
     cols = ["competition", "slug", "event_id", "round", "kickoff_utc", "state", "completed", "status",
             "home_name", "away_name", "home_score", "away_score", "winner_name", "home_team_id", "away_team_id"]
     df = pd.DataFrame(rows, columns=cols).drop_duplicates("event_id")
+    df = df[df["kickoff_utc"].notna()]
     for c in ("home_team_id", "away_team_id"):
         df[c] = pd.to_numeric(df[c], errors="coerce").astype("Int64")
     if gameweeks is not None and len(df):
@@ -251,7 +291,8 @@ def run(teams: pd.DataFrame, gameweeks: pd.DataFrame | None = None, out_dir: Pat
     pl_rows = int((df["home_team_id"].notna() | df["away_team_id"].notna()).sum()) if len(df) else 0
     log.info("wrote cup_fixtures %d rows (%d involve PL clubs), cup_rounds %d rows", len(df), pl_rows, len(rd))
     return {"cup_fixtures": len(df), "cup_fixtures_pl": pl_rows, "cup_rounds": len(rd),
-            "cup_espn_clubs": len(espn_teams), "cup_unmatched_clubs": len(unmatched)}
+            "cup_espn_clubs": len(espn_teams), "cup_unmatched_clubs": len(unmatched),
+            "cup_by_competition": by_comp, "cup_errors": errors}
 
 
 if __name__ == "__main__":
