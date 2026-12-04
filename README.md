@@ -87,7 +87,7 @@ Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour =
 
 **League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.
 
-**My Squad** is saved in the page URL (`?squad=<player ids>&bank=<£m>`), so bookmark the page to keep it. Enter your money **in the bank** as shown in FPL. Squad value can be over £100m: only the bank limits a transfer (incoming price ≤ outgoing price + bank).
+**My Squad** lists each position vertically (score, price, fixtures), with ✕ to remove a player and a search box underneath to add one (disabled once the position is full). The squad is saved in the page URL (`?squad=<player ids>&bank=<£m>`), so bookmark the page to keep it. Enter your money **in the bank** as shown in FPL. Squad value can be over £100m: only the bank limits a transfer (incoming price ≤ outgoing price + bank).
 
 **Recommended transfers** (`transfer_suggestions` in `app/picks.py`) are reasoned single transfers, not one per player:
 

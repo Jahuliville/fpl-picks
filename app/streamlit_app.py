@@ -351,16 +351,6 @@ with tab_squad:
         help="Money left over, as shown in FPL. Transfers are affordable when the incoming player "
              "costs no more than the outgoing player plus this.",
     )
-    sel_cols = st.columns(4)
-    for col, (pos, need) in zip(sel_cols, picks.SQUAD_SLOTS.items()):
-        opts = table[table["position"] == pos].sort_values("price", ascending=False)
-        label = dict(zip(opts["player_id"], opts["web_name"] + " (" + opts["team"] + ") £" + opts["price"].map("{:.1f}".format) + "m"))
-        with col:
-            st.multiselect(
-                f"{POSITION_TITLES[pos]} ({need})", list(label), format_func=label.get,
-                max_selections=need, key=f"sq_{pos}", placeholder="Add players…",
-            )
-
     squad_ids = [pid for pos in picks.SQUAD_SLOTS for pid in st.session_state[f"sq_{pos}"]]
     if squad_ids:
         st.query_params["squad"] = ",".join(map(str, squad_ids))
@@ -382,6 +372,41 @@ with tab_squad:
         'so its figure can be a little lower. It doesn\'t matter if it\'s over £100m: only the bank limits transfers.</p>'
     )
 
+    def add_player(pos: str) -> None:
+        pid = st.session_state.get(f"add_{pos}")
+        current = st.session_state[f"sq_{pos}"]
+        if pid is not None and pid not in current and len(current) < picks.SQUAD_SLOTS[pos]:
+            st.session_state[f"sq_{pos}"] = current + [pid]
+        st.session_state[f"add_{pos}"] = None
+
+    def remove_player(pos: str, pid: int) -> None:
+        st.session_state[f"sq_{pos}"] = [x for x in st.session_state[f"sq_{pos}"] if x != pid]
+
+    by_id = table.set_index("player_id")
+    sel_cols = st.columns(4, gap="medium")
+    for col, (pos, need) in zip(sel_cols, picks.SQUAD_SLOTS.items()):
+        chosen = st.session_state[f"sq_{pos}"]
+        with col:
+            html(f'<div class="sr-cond sr-h2">{POSITION_TITLES[pos]} '
+                 f'<span class="sr-rank" style="font-size:14px">{len(chosen)}/{need}</span></div>')
+            for pid in sorted(chosen, key=lambda x: -by_id.at[x, "score"]):
+                p = table[table["player_id"] == pid].iloc[0]
+                r1, r2 = st.columns([6, 1], vertical_alignment="center", gap="small")
+                with r1:
+                    html(player_row(p, fx_by_team.get(p.team_id, [])))
+                with r2:
+                    st.button("✕", key=f"rm_{pos}_{pid}", on_click=remove_player, args=(pos, pid),
+                              help=f"Remove {p.web_name}")
+            opts = table[(table["position"] == pos) & ~table["player_id"].isin(chosen)].sort_values("price", ascending=False)
+            label = dict(zip(opts["player_id"], opts["web_name"] + " (" + opts["team"] + ") £" + opts["price"].map("{:.1f}".format) + "m"))
+            full = len(chosen) >= need
+            st.selectbox(
+                f"Add {POSITION_TITLES[pos].lower()}", list(label), format_func=label.get, index=None,
+                key=f"add_{pos}", on_change=add_player, args=(pos,), disabled=full,
+                placeholder=f"{POSITION_TITLES[pos]} full" if full else "Search to add…",
+                label_visibility="collapsed",
+            )
+
     issues = picks.squad_issues(squad)
     if squad.empty:
         st.info("Add your 15 players above: 2 goalkeepers, 5 defenders, 5 midfielders and 3 forwards, "
@@ -389,16 +414,6 @@ with tab_squad:
     else:
         if issues:
             st.warning(" · ".join(issues))
-
-        html('<div class="sr-cond sr-h2" style="margin-top:16px">Your squad</div>')
-        sq_cols = st.columns(4, gap="large")
-        for col, pos in zip(sq_cols, picks.SQUAD_SLOTS):
-            rows = "".join(
-                player_row(p, fx_by_team.get(p.team_id, []))
-                for p in squad[squad["position"] == pos].sort_values("score", ascending=False).itertuples()
-            )
-            with col:
-                html(f'<div class="sr-cond" style="font-size:22px;margin-top:8px">{POSITION_TITLES[pos]}</div>{rows}')
 
         sugg, flagged = picks.transfer_suggestions(table, squad_ids, bank, n, horizon, min_minutes=min_minutes)
         html(
