@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Step 3: blank & double predictor** (Fixtures tab): confirmed blanks/doubles and unscheduled fixtures from FPL; predicted blanks from the Carabao final and FA Cup QF/SF weekends with each club's chance from its cup progress; predicted doubles in the forecast replay slots; your squad's exposure per GW. *(2026-12-04)*
 - [x] **Fix: Haaland (£15.6m) hidden**: both max-price sliders (Filters and Player finder) were capped at £15.5m; now £20m, or higher automatically if any player costs more. *(2026-12-04)*
 - [x] **Cup data confirmed** (4 Dec 16:30 UTC run): Carabao Cup 34, Champions League 40, Europa League 24, Conference League 6, FA Cup 0 (PL clubs enter in January), no errors. The same 104 matches as the earlier run, so the Champions League was in the data before; the app's 1-hour data cache was the likely reason it didn't show. *(2026-12-04)*
 - [x] **Fix: Champions League games missing**: the extract dropped the whole competition on one parsing error; now skips only bad items and records per-competition counts and errors in `_run_metadata.json` (shown on the Fixtures tab). App data cache now refreshes on every new extract. **ROTATION RISK** flag for regular starters with a midweek game before the next-but-one deadline. *(2026-12-04)*
@@ -42,6 +43,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] Blanks & doubles: the Carabao final lands in the GW forecasters call BGW30 and the FA Cup semis in BGW33; if not, check the PL fixtures that weekend.
 - [ ] UCL games appear in the app (GW14 column, MIDWEEK lines, ROTATION RISK flags).
 - [ ] Import works from Streamlit Cloud (FPL can block some cloud servers; if so, the app shows an error and manual entry still works).
 - [ ] Free transfers roll forward correctly at the next deadline.
@@ -54,7 +56,6 @@ Maintained alongside the code. Newest decisions at the top of each section.
 ## Next ideas
 
 - [ ] Decide whether midweek games should lower projected points (rotation risk), once we've seen how it plays out.
-- [ ] **Step 3: blank/double predictor**: teams still in each cup → at risk of BGW30 (Carabao final), BGW33 (FA Cup semis), likely DGW32/35/36; confirmed FPL fixture changes take over.
 - [ ] **Step 4: chip planner tab**: GW-by-GW blanks/doubles, your affected players, suggested FH/BB/TC/WC windows per half-season chip set.
 - [ ] Run the extract more often on matchdays (e.g. every 4 hours) so scores appear sooner. Needs a one-line change to `.github/workflows/extract.yml`.
 - [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.

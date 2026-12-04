@@ -80,6 +80,8 @@ CSS = f"""
 .sr-rec-side {{ flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 10px; }}
 .sr-rec-arrow {{ align-self: center; font-size: 34px; color: {ACCENT} !important; }}
 .sr-cand td, .sr-cand th {{ white-space: nowrap; }}
+.sr-bd {{ display: inline-block; margin: 1px 3px 1px 0; padding: 1px 6px; border-radius: 3px; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: default; }}
+.sr-bdt td {{ vertical-align: top; text-align: left !important; }}
 .sr-cupmark {{ display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; opacity: .85; margin-top: 2px; cursor: help; }}
 .sr-cuptag {{ display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid {INK}; border-radius: 3px; opacity: 1; vertical-align: 1px; }}
 .sr-rot {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #F2B705; color: {INK} !important;
@@ -140,6 +142,7 @@ rank_by_id = dict(zip(league["team_id"], league["pos"]))
 rank_by_short = dict(zip(league["short_name"], league["pos"]))
 team_id_by_short = dict(zip(data["teams"]["short_name"], data["teams"]["team_id"]))
 team_short = dict(zip(data["teams"]["team_id"], data["teams"]["short_name"]))
+UK = "Europe/London"
 
 
 def by_id_row(pid: int):
@@ -363,6 +366,119 @@ def midweek_html(team_id: int) -> str:
     return (f'<div class="sr-line"><span class="sr-lab">MIDWEEK</span>'
             f'<span class="sr-cup" title="{tip}">{escape(first["short"])} v {escape(str(first["opponent"]))} ({first["venue"]}) '
             f'{first["kickoff"].tz_convert("Europe/London"):%a %d %b}{more}</span></div>')
+
+
+def blank_double_html(bd: dict) -> str:
+    """Blanks & doubles section: per-GW confirmed/predicted, your squad's exposure, cup progress."""
+    conf, pred = bd["confirmed"], bd["predicted"]
+    my = table[table["player_id"].isin(squad_now())]
+    my_by_team = my.groupby("team_id").size().to_dict()
+    deadline = pd.to_datetime(data["gameweeks"].set_index("gameweek")["deadline_time"], utc=True)
+
+    def chip(tid, text, bg, fg=INK, tip=""):
+        t = f' title="{escape(tip, quote=True)}"' if tip else ""
+        return (f'<span class="sr-bd" style="background:{bg};color:{fg} !important"{t}>'
+                f'{escape(str(team_short.get(tid, tid)))} {escape(text)}</span>')
+
+    rows = []
+    gws = sorted(set(conf["gameweek"]) | set(pred["gameweek"]) if len(pred) else set(conf["gameweek"]))
+    for gw in gws:
+        c = conf[conf["gameweek"] == gw]
+        pr = pred[pred["gameweek"] == gw] if len(pred) else pred
+        cb = "".join(chip(r.team_id, "0", "#A3172B", "#FFFFFF") for r in c[c["kind"] == "blank"].itertuples())
+        cd = "".join(chip(r.team_id, f"×{r.n_fix}", "#1B7A3D", "#FFFFFF") for r in c[c["kind"] == "double"].itertuples())
+        def chips(sub, bg):
+            """Team chips; when 10+ clubs share the same chance (e.g. FA Cup not started), one summary chip."""
+            if sub.empty:
+                return ""
+            sub = sub.sort_values("prob", ascending=False)
+            out, rest = [], sub
+            common = sub["prob"].round(3).value_counts()
+            if len(common) and common.iloc[0] >= 10:
+                pv = common.index[0]
+                same = sub[sub["prob"].round(3) == pv]
+                exp = same["prob"].sum()
+                out.append(f'<span class="sr-bd" style="background:{bg}" title="{escape(same["reason"].iloc[0], quote=True)}">'
+                           f'{len(same)} clubs {pv:.0%} each (≈{exp:.1f} expected)</span>')
+                rest = sub[sub["prob"].round(3) != pv]
+            out += [chip(r.team_id, f"{r.prob:.0%}", bg, INK, r.reason) for r in rest.itertuples()]
+            return "".join(out)
+
+        pb = chips(pr[pr["kind"] == "blank"], "#F2C9C1")
+        pdbl = chips(pr[pr["kind"] == "double"], "#CFE8D6")
+        # your squad: confirmed counts, expected counts for predictions
+        blanks_c = sum(my_by_team.get(t, 0) for t in c[c["kind"] == "blank"]["team_id"])
+        doubles_c = sum(my_by_team.get(t, 0) for t in c[c["kind"] == "double"]["team_id"])
+        blanks_p = sum(my_by_team.get(r.team_id, 0) * r.prob for r in pr[pr["kind"] == "blank"].itertuples())
+        doubles_p = sum(my_by_team.get(r.team_id, 0) * r.prob for r in pr[pr["kind"] == "double"].itertuples())
+        mine = []
+        if blanks_c or blanks_p:
+            mine.append(f"blank {blanks_c}" + (f" (+{blanks_p:.1f} likely)" if blanks_p else ""))
+        if doubles_c or doubles_p:
+            mine.append(f"double {doubles_c}" + (f" (+{doubles_p:.1f} likely)" if doubles_p else ""))
+        dl = deadline.get(gw)
+        rows.append(
+            f'<tr><td><strong>GW{gw}</strong><br><span class="sr-meta">{"" if dl is None or pd.isna(dl) else f"{dl.tz_convert(UK):%d %b}"}</span></td>'
+            f'<td>{cd or ""}{cb or ""}{"" if (cd or cb) else "<span class=sr-meta>–</span>"}</td>'
+            f'<td>{pb or "<span class=sr-meta>–</span>"}</td><td>{pdbl or "<span class=sr-meta>–</span>"}</td>'
+            f'<td>{escape(" · ".join(mine)) if mine else "<span class=sr-meta>–</span>"}</td></tr>'
+        )
+    table_html = (
+        '<table class="sr-tbl sr-bdt"><thead><tr><th>GW</th><th>Confirmed (FPL)</th><th>Predicted blanks</th>'
+        '<th>Predicted doubles</th><th>Your squad</th></tr></thead>'
+        f'<tbody>{"".join(rows) or "<tr><td colspan=5>No blanks or doubles found or predicted.</td></tr>"}</tbody></table>'
+    )
+
+    # clash events
+    ev_lines = []
+    for ev in bd["events"]:
+        if ev["gameweek"] is None:
+            ev_lines.append(f'<li><strong>{escape(ev["label"])}</strong> ({pd.Timestamp(ev["date"]):%a %d %b %Y}): '
+                            f'no PL fixtures that weekend, so no blank.</li>')
+        else:
+            n_risk = len(ev["fixtures"])
+            ev_lines.append(f'<li><strong>{escape(ev["label"])}</strong> ({pd.Timestamp(ev["date"]):%a %d %b %Y}) falls in '
+                            f'<strong>GW{ev["gameweek"]}</strong>: {n_risk} PL fixture{"s" if n_risk != 1 else ""} at risk'
+                            + (f'; postponed games expected in GW{"/".join(map(str, ev["replay_gws"]))} (published forecast)'
+                               if ev["replay_gws"] else "") + '.</li>')
+
+    # cup progress for PL clubs
+    stt = bd["cup_status"]
+    cup_lines = []
+    for comp in picks.STAGES:
+        alive = stt[(stt["competition"] == comp) & stt["alive"].astype(bool)]
+        target = next((e for e in picks.CLASH_EVENTS if e["competition"] == comp and e["stage"] in ("Final", "Semifinals")), None)
+        if alive.empty:
+            cup_lines.append(f"<li><strong>{comp}</strong>: no PL clubs left.</li>")
+            continue
+        parts = []
+        if len(alive) >= 10 and alive["stage"].nunique() == 1:  # e.g. FA Cup before PL clubs enter
+            r0 = alive.iloc[0]
+            pr_ = picks.reach_probability(r0._asdict() if hasattr(r0, "_asdict") else r0.to_dict(), target["stage"], comp) if target else 0
+            parts.append(f"all {len(alive)} ({escape(str(r0['stage']))}, {pr_:.0%} each)")
+        for r in ([] if parts else alive.sort_values(["stage_idx", "team_id"], ascending=[False, True]).itertuples()):
+            pr_ = picks.reach_probability(r._asdict(), target["stage"], comp) if target else 0
+            parts.append(f"{escape(str(team_short.get(r.team_id)))} ({escape(str(r.stage))}, {pr_:.0%})")
+        tgt = target["stage"].lower() if target else ""
+        cup_lines.append(f"<li><strong>{comp}</strong>, PL clubs still in (stage, chance of reaching the {tgt}): "
+                         + ", ".join(parts) + "</li>")
+
+    uns = bd["unscheduled"]
+    uns_html = ""
+    if len(uns):
+        lst = ", ".join(f"{team_short.get(r.team_h_id)} v {team_short.get(r.team_a_id)}" for r in uns.itertuples())
+        uns_html = f'<p class="sr-why"><strong>Postponed, date to be confirmed:</strong> {escape(lst)} (each will create a double).</p>'
+
+    return (
+        '<div class="sr-cond sr-h2" style="margin-top:28px">Blanks &amp; doubles</div>'
+        + table_html + uns_html
+        + f'<ul class="sr-why" style="margin:8px 0 0 18px">{"".join(ev_lines)}</ul>'
+        + f'<ul class="sr-why" style="margin:6px 0 0 18px">{"".join(cup_lines)}</ul>'
+        + '<p class="sr-note"><strong>Confirmed</strong> = FPL\'s own fixture list (green ×2 = double, red 0 = blank). '
+          '<strong>Predicted</strong> = chance the team\'s PL fixture is postponed because of a cup date that weekend '
+          '(remaining places ÷ teams left in its round, equal odds; hover for the reason). Predicted doubles use the published '
+          'forecast slots until FPL confirms the reschedule. "Your squad" = players affected; "likely" = expected number.</p>'
+    )
 
 
 def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
@@ -813,6 +929,9 @@ with tab_fixtures:
             per = " · ".join(f"{k}: {v}" for k, v in (rc.get("cup_by_competition") or {}).items())
             errs = "; ".join(f"{k}: {', '.join(v)}" for k, v in (rc.get("cup_errors") or {}).items())
             html(f'<p class="sr-note">Last extract: {escape(per)}' + (f'<br>Issues: {escape(errs)}' if errs else "") + '</p>')
+    with c_grid:
+        bd = picks.blank_double_outlook(data["fixtures"], data["gameweeks"], data["teams"], data.get("cup_fixtures"), next_gw)
+        html(blank_double_html(bd))
     with c_table:
         html(
             f'<div class="sr-cond sr-h2">Premier League table</div>'

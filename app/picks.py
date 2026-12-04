@@ -827,3 +827,142 @@ def team_cup_games(cup: pd.DataFrame, teams: pd.DataFrame, upcoming_only: bool =
                 "completed": done,
             })
     return pd.DataFrame(rows, columns=cols).sort_values("kickoff").reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------- blanks & doubles
+
+# Cup dates that can clash with PL weekends. A PL fixture that weekend involving a club still in
+# that round is at risk of postponement (a blank), usually replayed in a later free midweek (a double).
+# Dates: FA (thefa.com round dates 2026-27) and EFL (Carabao Cup final). "replay_gws" = where the
+# published 2026-27 forecasts (Fantasy Football Hub / Scout) expect the postponed games to go.
+CLASH_EVENTS = [
+    {"key": "cc_final", "competition": "Carabao Cup", "stage": "Final", "date": "2027-03-21",
+     "label": "Carabao Cup final", "replay_gws": [32]},
+    {"key": "fa_qf", "competition": "FA Cup", "stage": "Quarterfinals", "date": "2027-04-03",
+     "label": "FA Cup quarter-finals", "replay_gws": []},
+    {"key": "fa_sf", "competition": "FA Cup", "stage": "Semifinals", "date": "2027-04-24",
+     "label": "FA Cup semi-finals", "replay_gws": [35, 36]},
+]
+# Knockout stages in order with the number of teams in each.
+STAGES = {
+    "Carabao Cup": [("Third Round", 32), ("Fourth Round", 16), ("Quarterfinals", 8), ("Semifinals", 4), ("Final", 2)],
+    "FA Cup": [("Third Round", 64), ("Fourth Round", 32), ("Fifth Round", 16), ("Quarterfinals", 8),
+               ("Semifinals", 4), ("Final", 2)],
+}
+STAGE_ALIASES = {"sixth round": "Quarterfinals", "round of 16": "Fifth Round"}
+
+
+def _stage_index(competition: str, round_label: str) -> int | None:
+    label = (round_label or "").lower()
+    label = next((v.lower() for k, v in STAGE_ALIASES.items() if label.startswith(k)), label)
+    for i, (name, _) in enumerate(STAGES.get(competition, [])):
+        if label.startswith(name.lower()):
+            return i
+    return None
+
+
+def cup_status(cup: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
+    """For each PL club and domestic cup: alive?, current stage, and the stage's size.
+
+    From each club's own cup matches (cup_fixtures): the last match decides it. Lost a completed
+    tie (not a first leg) -> out; won -> into the next stage; not played yet -> at that stage.
+    No FA Cup matches for any PL club yet -> every club is alive at the Third Round (64 teams).
+    """
+    rows = []
+    for comp, stages in STAGES.items():
+        c = cup[cup["competition"] == comp] if cup is not None and len(cup) else pd.DataFrame()
+        any_pl = len(c) > 0
+        for t in teams.itertuples():
+            if not any_pl:
+                if comp == "FA Cup":
+                    rows.append({"team_id": t.team_id, "competition": comp, "alive": True, "stage_idx": 0,
+                                 "stage": stages[0][0], "stage_size": stages[0][1], "note": "enters in the Third Round"})
+                continue
+            m = c[(c["home_team_id"] == t.team_id) | (c["away_team_id"] == t.team_id)].sort_values("kickoff_utc")
+            if m.empty:
+                rows.append({"team_id": t.team_id, "competition": comp, "alive": False, "stage_idx": None,
+                             "stage": None, "stage_size": None, "note": "out (or not entered)"})
+                continue
+            last = m.iloc[-1]
+            idx = _stage_index(comp, last["round"])
+            first_leg = "1st" in str(last["round"]) or "L1" in str(last["round"])
+            is_home = last["home_team_id"] == t.team_id
+            my_name = last["home_name"] if is_home else last["away_name"]
+            if bool(last["completed"]) and not first_leg and last["winner_name"]:
+                won = last["winner_name"] == my_name
+                if not won:
+                    rows.append({"team_id": t.team_id, "competition": comp, "alive": False, "stage_idx": idx,
+                                 "stage": last["round"], "stage_size": None, "note": f"out in the {last['round']}"})
+                    continue
+                idx = None if idx is None else idx + 1
+            if idx is None or idx >= len(stages):
+                rows.append({"team_id": t.team_id, "competition": comp, "alive": idx is not None, "stage_idx": idx,
+                             "stage": "Winners" if idx is not None else last["round"], "stage_size": None, "note": ""})
+                continue
+            rows.append({"team_id": t.team_id, "competition": comp, "alive": True, "stage_idx": idx,
+                         "stage": stages[idx][0], "stage_size": stages[idx][1], "note": ""})
+    return pd.DataFrame(rows, columns=["team_id", "competition", "alive", "stage_idx", "stage", "stage_size", "note"])
+
+
+def reach_probability(status_row, target_stage: str, competition: str) -> float:
+    """Chance a club reaches `target_stage`: places there / teams at its current stage (equal odds)."""
+    if status_row is None or not status_row["alive"] or status_row["stage_idx"] is None:
+        return 0.0
+    stages = STAGES[competition]
+    target = next(i for i, (n, _) in enumerate(stages) if n == target_stage)
+    if status_row["stage_idx"] >= target:
+        return 1.0
+    return min(1.0, stages[target][1] / status_row["stage_size"])
+
+
+def blank_double_outlook(fixtures: pd.DataFrame, gameweeks: pd.DataFrame, teams: pd.DataFrame,
+                         cup: pd.DataFrame | None, from_gw: int) -> dict:
+    """Confirmed and predicted blanks/doubles from `from_gw` to the end of the season.
+
+    Returns {"confirmed": DataFrame(team_id, gameweek, n_fix, kind), "unscheduled": DataFrame,
+             "predicted": DataFrame(team_id, gameweek, kind, prob, reason, event),
+             "cup_status": DataFrame, "events": list of clash events with their GW and at-risk fixtures}.
+    """
+    gws = sorted(int(g) for g in gameweeks["gameweek"] if g >= from_gw)
+    f = fixtures.copy()
+    f["kickoff_time"] = pd.to_datetime(f["kickoff_time"], utc=True)
+    sched = f.dropna(subset=["gameweek"])
+    sched = sched.assign(gameweek=sched["gameweek"].astype(int))
+    per = pd.concat([
+        sched[["team_h_id", "gameweek"]].rename(columns={"team_h_id": "team_id"}),
+        sched[["team_a_id", "gameweek"]].rename(columns={"team_a_id": "team_id"}),
+    ]).groupby(["team_id", "gameweek"]).size().rename("n_fix").reset_index()
+    grid = pd.MultiIndex.from_product([teams["team_id"], gws], names=["team_id", "gameweek"]).to_frame(index=False)
+    grid = grid.merge(per, how="left", on=["team_id", "gameweek"]).fillna({"n_fix": 0})
+    grid["n_fix"] = grid["n_fix"].astype(int)
+    confirmed = grid[grid["n_fix"] != 1].assign(kind=lambda d: d["n_fix"].map(lambda k: "blank" if k == 0 else "double"))
+
+    unsched = f[f["gameweek"].isna()]
+    status = cup_status(cup, teams)
+    st_by = {(r.team_id, r.competition): r._asdict() for r in status.itertuples()}
+
+    predicted, events = [], []
+    for ev in CLASH_EVENTS:
+        day = pd.Timestamp(ev["date"], tz="UTC")
+        window = sched[(sched["kickoff_time"] >= day - pd.Timedelta(days=1)) & (sched["kickoff_time"] < day + pd.Timedelta(days=2))]
+        info = dict(ev, gameweek=int(window["gameweek"].mode().iloc[0]) if len(window) else None, fixtures=[])
+        for fx in window.itertuples():
+            ph = reach_probability(st_by.get((fx.team_h_id, ev["competition"])), ev["stage"], ev["competition"])
+            pa = reach_probability(st_by.get((fx.team_a_id, ev["competition"])), ev["stage"], ev["competition"])
+            p = 1 - (1 - ph) * (1 - pa)
+            if p <= 0:
+                continue
+            info["fixtures"].append({"home": fx.team_h_id, "away": fx.team_a_id, "gameweek": int(fx.gameweek), "prob": p})
+            for tid in (fx.team_h_id, fx.team_a_id):
+                predicted.append({"team_id": tid, "gameweek": int(fx.gameweek), "kind": "blank", "prob": p,
+                                  "reason": ev["label"], "event": ev["key"]})
+                for rg in ev["replay_gws"][:1]:  # first forecast slot
+                    if rg >= from_gw:
+                        predicted.append({"team_id": tid, "gameweek": rg, "kind": "double", "prob": p,
+                                          "reason": f"{ev['label']} postponement replayed (forecast)", "event": ev["key"]})
+        events.append(info)
+    pred = pd.DataFrame(predicted, columns=["team_id", "gameweek", "kind", "prob", "reason", "event"])
+    if len(pred):  # same team/GW/kind from several fixtures: keep the highest chance
+        pred = pred.sort_values("prob", ascending=False).drop_duplicates(["team_id", "gameweek", "kind", "event"])
+    return {"confirmed": confirmed.reset_index(drop=True), "unscheduled": unsched, "predicted": pred,
+            "cup_status": status, "events": events}

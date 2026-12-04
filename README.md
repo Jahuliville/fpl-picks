@@ -93,6 +93,13 @@ Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS 
 
 **Cup & European congestion** (information only, not used in projections yet): from `cup_fixtures`, upcoming FA Cup (FAC), Carabao Cup (CC), Champions/Europa/Conference League (UCL/UEL/UECL) games for PL clubs, with round codes (R3, R4, QF, SF, F, LP = league phase, PO = play-off, L1/L2 = legs). Shown as **+CC QF**-style markers in the fixture grid cell of the FPL GW whose deadline window contains the match; a **MIDWEEK** line on player cards and a **+UCL** tag on compact rows for games before the deadline of GW next+3 (hover for full details); and a **Cup & European games** schedule on the Fixtures tab. **ROTATION RISK** (amber) flags regular starters (started 80%+ of recent GWs) whose club plays a cup/European game before the deadline after next; hover for the match. `team_cup_games()` in `app/picks.py`.
 
+**Blanks & doubles** (Fixtures tab; `blank_double_outlook()` in `app/picks.py`):
+- *Confirmed*: from FPL's fixture list, teams with 0 (blank) or 2+ (double) fixtures in a GW, plus postponed fixtures with no date yet.
+- *Predicted blanks*: for each cup date in `CLASH_EVENTS` (Carabao Cup final Sun 21 Mar 2027; FA Cup quarter-finals Sat 3 Apr and semi-finals Sat 24 Apr 2027), the PL fixtures that weekend. If none, no clash. A fixture blanks if either club is involved; chance = places at that stage ÷ teams left in the club's current round, equal odds (`cup_status()` reads each club's cup results from `cup_fixtures`; before PL clubs enter the FA Cup, all 20 are at the Third Round, 64 teams).
+- *Predicted doubles*: the same chance, in the slot the published 2026-27 forecasts expect (`replay_gws`: GW32 after the Carabao final, GW35/36 after the FA Cup semis), until FPL confirms the reschedule.
+- *Your squad*: players affected per GW (confirmed count, plus the expected number from predictions). When 10+ clubs share the same chance (e.g. the FA Cup hasn't started for PL clubs), one summary chip is shown.
+- Also lists each clash's GW and fixtures at risk, and the PL clubs still in each domestic cup with their chance of reaching the clash stage.
+
 Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour = FDR 1 (easy) to 5 (hard).
 
 **League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.
