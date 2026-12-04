@@ -65,6 +65,13 @@ CSS = f"""
 .sr-st {{ display: flex; flex-direction: column; }}
 .sr-lab {{ font-size: 10px; font-weight: 600; letter-spacing: .08em; color: {MUTED} !important; white-space: nowrap; }}
 .sr-big {{ font-size: 26px; line-height: 1; }}
+.sr-delta {{ font-size: 11px; font-weight: 700; }}
+.sr-rec {{ border: 2px solid {INK}; padding: 14px 16px 12px; margin: 14px 0 6px; background: #FAF8F3; }}
+.sr-rec-head {{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; border-bottom: 1px solid {RULE}; padding-bottom: 8px; }}
+.sr-rec-grid {{ display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }}
+.sr-rec-side {{ flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 10px; }}
+.sr-rec-arrow {{ align-self: center; font-size: 34px; color: {ACCENT} !important; }}
+.sr-tag {{ align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 2px 8px; border-radius: 3px; }}
 .sr-chip-fx {{ display: inline-block; min-width: 50px; text-align: center; padding: 3px 4px; border-radius: 4px; font-size: 11px; font-weight: 600; }}
 .sr-pt {{ display: inline-block; min-width: 20px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; font-size: 11px; font-weight: 700; }}
 .stTabs [data-baseweb="tab-list"] {{ gap: 8px; }}
@@ -112,6 +119,11 @@ long = picks.team_fixtures_long(data["fixtures"], data["teams"])
 league = picks.standings(data["fixtures"], data["teams"])
 rank_by_id = dict(zip(league["team_id"], league["pos"]))
 rank_by_short = dict(zip(league["short_name"], league["pos"]))
+
+
+def by_id_row(pid: int):
+    """One player's row from the pick table (as a namedtuple-like Series)."""
+    return table.loc[table["player_id"] == pid].iloc[0]
 
 
 def ordinal(n: int) -> str:
@@ -200,25 +212,45 @@ def fixture_chips(fixtures, k: int = 3) -> str:
     return f'<span class="sr-pts">{"".join(out) or "<span class=sr-meta>No fixtures</span>"}</span>'
 
 
-def squad_card(p, fixtures) -> str:
-    """Stat-strip card (My Squad): name line, four labelled stats, last 5 and next 3."""
-    poor = picks.is_poor_form(p)
-    fpl_form = getattr(p, "form", None)
-    fpl_form_v = None if fpl_form is None or pd.isna(fpl_form) else float(fpl_form)
+def _fpl_form(p):
+    v = getattr(p, "form", None)
+    return None if v is None or pd.isna(v) else float(v)
 
-    def stat(label: str, value: str, colour: str = INK, tip: str = "") -> str:
+
+def squad_card(p, fixtures, vs=None) -> str:
+    """Stat-strip card (My Squad): name line, four labelled stats, last 5 and next 3.
+
+    vs: another player row; when given, each stat shows the difference against it (recommendation cards).
+    """
+    poor = picks.is_poor_form(p)
+    fpl_form_v = _fpl_form(p)
+
+    def delta(mine, theirs, fmt):
+        if vs is None or mine is None or theirs is None:
+            return ""
+        d = mine - theirs
+        if abs(d) < 1e-9:
+            return '<span class="sr-delta" style="color:#55524B">=</span>'
+        colour = "#1B7A3D" if d > 0 else "#A3172B"
+        return f'<span class="sr-delta" style="color:{colour} !important">{"▲" if d > 0 else "▼"} {abs(d):{fmt}}</span>'
+
+    def stat(label: str, value: str, colour: str = INK, tip: str = "", d: str = "") -> str:
         t = f' title="{escape(tip, quote=True)}"' if tip else ""
         return (f'<div class="sr-st"{t}><span class="sr-lab">{label}</span>'
-                f'<span class="sr-cond sr-big" style="color:{colour}">{value}</span></div>')
+                f'<span class="sr-cond sr-big" style="color:{colour}">{value}</span>{d}</div>')
 
     red = "#A3172B"
     stats = (
-        stat("SCORE", f"{p.score:.0f}", ACCENT if p.score >= 80 else INK, "Pick score 0-100 within position")
+        stat("SCORE", f"{p.score:.0f}", ACCENT if p.score >= 80 else INK, "Pick score 0-100 within position",
+             delta(p.score, getattr(vs, "score", None), ".0f"))
         + stat("FPL FORM", "–" if fpl_form_v is None else f"{fpl_form_v:.1f}",
                red if fpl_form_v is not None and fpl_form_v < picks.SELL["form_ppg"] else INK,
-               "FPL form: average points per match over the last 30 days")
-        + stat(f"PTS/GW L{n}", f"{p.pts_per_gw:.1f}", red if poor else INK, f"Points per gameweek over the last {n} finished GWs")
-        + stat("xGI/90", f"{p.xgi_per_90:.2f}", INK, f"Expected goal involvements per 90 over the last {n} GWs")
+               "FPL form: average points per match over the last 30 days",
+               delta(fpl_form_v, _fpl_form(vs) if vs is not None else None, ".1f"))
+        + stat(f"PTS/GW L{n}", f"{p.pts_per_gw:.1f}", red if poor else INK, f"Points per gameweek over the last {n} finished GWs",
+               delta(p.pts_per_gw, getattr(vs, "pts_per_gw", None), ".1f"))
+        + stat("xGI/90", f"{p.xgi_per_90:.2f}", INK, f"Expected goal involvements per 90 over the last {n} GWs",
+               delta(p.xgi_per_90, getattr(vs, "xgi_per_90", None), ".2f"))
     )
     return (
         f'<div class="sr-card">'
@@ -269,18 +301,24 @@ def standings_html(t: pd.DataFrame) -> str:
     return f'<table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
 
 
-def transfer_row(s, fixtures) -> str:
+def rec_card(s, out_p, in_p) -> str:
+    """Recommendation: OUT and IN stat-strip cards side by side, with deltas and reasons."""
     sign = "+" if s.cost_change >= 0 else "−"
     return (
-        f'<div class="sr-row" style="align-items:flex-start">'
-        f'<span class="sr-cond sr-score" style="color:{ACCENT}">+{s.gain:.0f}</span>'
-        f'<div class="sr-body">'
-        f'<div class="sr-line"><span class="sr-name"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}'
-        f' <span class="sr-meta">({escape(s.in_team)}, {s.position})</span></span>{dots(fixtures)}</div>'
-        f'<div class="sr-meta">{sign}£{abs(s.cost_change):.1f}m · bank after £{s.bank_after:.1f}m · '
-        f'score {s.out_score:.0f} → {s.in_score:.0f}</div>'
-        f'<div class="sr-why"><strong>Why sell:</strong> {escape(s.sell_reason)}</div>'
-        f'<div class="sr-why"><strong>Why buy:</strong> {escape(s.buy_reason)}</div>'
+        f'<div class="sr-rec">'
+        f'<div class="sr-rec-head">'
+        f'<span class="sr-cond" style="font-size:34px;line-height:1;color:{ACCENT}">+{s.gain:.0f}</span>'
+        f'<span class="sr-name" style="font-size:16px"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}</span>'
+        f'<span class="sr-meta">{POSITION_TITLES[s.position][:-1]} · {sign}£{abs(s.cost_change):.1f}m · bank after £{s.bank_after:.1f}m</span>'
+        f'</div>'
+        f'<div class="sr-rec-grid">'
+        f'<div class="sr-rec-side"><span class="sr-tag" style="background:#D6D0C2">OUT</span>'
+        f'{squad_card(out_p, fx_by_team.get(out_p.team_id, []))}'
+        f'<div class="sr-why"><strong>Why sell:</strong> {escape(s.sell_reason)}</div></div>'
+        f'<div class="sr-rec-arrow sr-cond" aria-hidden="true">→</div>'
+        f'<div class="sr-rec-side"><span class="sr-tag" style="background:{INK};color:#F4F1EA !important">IN</span>'
+        f'{squad_card(in_p, fx_by_team.get(in_p.team_id, []), vs=out_p)}'
+        f'<div class="sr-why"><strong>Why buy:</strong> {escape(s.buy_reason)}</div></div>'
         f'</div></div>'
     )
 
@@ -519,12 +557,22 @@ with tab_squad:
             html(f'<p style="font-size:15px;margin:8px 0"><strong>No transfers recommended for GW{next_gw}.</strong> '
                  'Nothing in your squad needs moving on these numbers, so consider saving the free transfer.</p>')
         else:
-            html("".join(transfer_row(r, fx_by_team.get(r.in_team_id, [])) for r in sugg.itertuples()))
+            def apply_swap(pos: str, out_id: int, in_id: int, cost: float) -> None:
+                st.session_state[f"sq_{pos}"] = [in_id if x == out_id else x for x in st.session_state[f"sq_{pos}"]]
+                st.session_state["bank"] = round(max(0.0, st.session_state["bank"] - cost), 1)
+
+            html(f'<p class="sr-note"><strong>{len(sugg)} recommendation{"s" if len(sugg) != 1 else ""}.</strong> '
+                 'Each is a standalone single transfer: "bank after" assumes only that one is made. '
+                 '"Try this swap" updates My Squad here only. It doesn\'t change anything in FPL.</p>')
+            for r in sugg.itertuples():
+                html(rec_card(r, by_id_row(r.out_id), by_id_row(r.in_id)))
+                st.button("Try this swap in My Squad", key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
+                          args=(r.position, r.out_id, r.in_id, r.cost_change))
 
         if not flagged.empty:
             html(
                 '<div class="sr-cond" style="font-size:22px;margin-top:24px">Watch list</div>'
-                '<p class="sr-note">Reasons to sell, but lower priority than the transfers above or no clearly better replacement within your bank.</p>'
+                '<p class="sr-note">Reasons to sell, but no clearly better replacement within your bank yet (or the best one is already recommended above).</p>'
                 + "".join(
                     f'<div class="sr-row"><div class="sr-body"><span class="sr-name">{escape(f.out_name)} '
                     f'<span class="sr-meta">({escape(f.out_team)}, {f.position})</span></span>'

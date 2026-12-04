@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Recommendation cards**: OUT vs IN stat-strip cards side by side with ▲/▼ differences, reasons, cost and bank after; "Try this swap in My Squad" button (app only). **No limit** on number of recommendations. *(2026-12-04)*
 - [x] **Stat strip cards in My Squad** (picked from 3 layouts on the design canvas): labelled Score / FPL form / Pts/GW / xGI/90, Last N points row, Next 3 fixture chips. *(2026-12-04)*
 - [x] **Red/yellow flags** with hover tooltip: issue, chance of playing, expected return GW and games likely missed (parsed from FPL news). Replaces the DOUBT label. *(2026-12-04)*
 - [x] **Exact form in My Squad**: FPL form, pts/GW, points in each of the last N GWs, minutes. *(2026-12-04)*

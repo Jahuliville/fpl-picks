@@ -97,9 +97,10 @@ Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour =
 
 1. **Reason to sell** (any of): injured, doubtful or suspended; under 60% of minutes; form under 3.0 pts/GW **or** in the bottom 35% of regular starters in the position; fixtures in the bottom 30%, or a blank. Backup keepers and bench picks at £4.5m or less are only flagged when unavailable.
 2. **Replacement**: same position, 1.5+ pts/GW better when the sell reason is form, available, at least 60% of minutes (or the Filters minutes setting, if higher), affordable from the bank, max 3 per club, score at least 10 higher, and **at least 2 positives**: form in the top 30%, xGI/90 in the top 30% (not for keepers), fixtures in the top 30%, or 85%+ of minutes.
-3. Among the 10 best-scoring candidates, the one with the most positives wins (e.g. form **and** fixtures). Each replacement is used once; if it's taken, the next best is used. Up to 5 shown, injured or doubtful players first, then by score gain. Each one shows *Why sell* and *Why buy*. Players with a reason to sell but no qualifying replacement go on a **Watch list**. If nothing qualifies, the app says to save the transfer.
+3. Among the 10 best-scoring candidates, the one with the most positives wins (e.g. form **and** fixtures). Each replacement is used once; if it's taken, the next best is used. **No cap**: every qualifying transfer is shown, injured or doubtful players first, then by score gain.
+4. Each recommendation is a **comparison card**: OUT and IN stat-strip cards side by side (score, FPL form, pts/GW, xGI/90 with ▲/▼ differences on the IN side; last N points; next 3 fixtures), with *Why sell* and *Why buy*. Each is a standalone single transfer ("bank after" assumes only that one). **Try this swap in My Squad** applies it in the app only (squad and bank), so you can review before doing it in FPL. Players with a reason to sell but no qualifying replacement go on a **Watch list**. If nothing qualifies, the app says to save the transfer.
 
-Thresholds are constants at the top of the squad section in `app/picks.py` (`SELL`, `BUY`, `MIN_GAIN`, `MIN_BUY_REASONS`, `MAX_SUGGESTIONS`, `BENCH_FODDER_PRICE`). Prices are current prices, not FPL selling prices.
+Thresholds are constants at the top of the squad section in `app/picks.py` (`SELL`, `BUY`, `MIN_GAIN`, `MIN_BUY_REASONS`, `MAX_SUGGESTIONS` = None for no cap, `BENCH_FODDER_PRICE`). Prices are current prices, not FPL selling prices.
 
 ## Roadmap
 

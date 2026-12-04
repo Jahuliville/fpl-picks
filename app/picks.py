@@ -155,7 +155,7 @@ SELL = {"form_pct": 0.35, "form_ppg": 3.0, "fixtures_pct": 0.30, "minutes": 0.60
 BUY = {"form_pct": 0.70, "xgi_pct": 0.70, "fixtures_pct": 0.70, "minutes": 0.85}
 MIN_GAIN = 10.0        # replacement must beat the outgoing player's score by this much
 MIN_BUY_REASONS = 2    # replacement needs at least this many positive reasons
-MAX_SUGGESTIONS = 5
+MAX_SUGGESTIONS = None  # no cap: every player with a reason to sell and a qualifying replacement is shown
 BENCH_FODDER_PRICE = 4.5  # players at or below this are treated as deliberate bench picks
 STATUS_TEXT = {"d": "Doubtful", "i": "Injured", "s": "Suspended", "u": "Unavailable", "n": "Not in squad"}
 
@@ -283,7 +283,7 @@ def transfer_suggestions(
     rows, used = [], set()
     for urgency, out, why_sell, options in sorted(plans, key=lambda x: x[0], reverse=True):
         pick = next(((cand, why_buy) for _, _, cand, why_buy in options if cand.player_id not in used), None)
-        if pick is None or len(rows) >= MAX_SUGGESTIONS:
+        if pick is None or (MAX_SUGGESTIONS and len(rows) >= MAX_SUGGESTIONS):
             flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
                             "position": out.position, "sell_reason": "; ".join(why_sell)})
             continue
