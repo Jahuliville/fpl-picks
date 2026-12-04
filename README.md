@@ -102,6 +102,10 @@ Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour =
 
 Thresholds are constants at the top of the squad section in `app/picks.py` (`SELL`, `BUY`, `MIN_GAIN`, `MIN_BUY_REASONS`, `MAX_SUGGESTIONS` = None for no cap, `BENCH_FODDER_PRICE`). Prices are current prices, not FPL selling prices.
 
+## Troubleshooting
+
+- **New stats or logic missing after a push** (e.g. cards showing –): Streamlit Cloud can keep an old copy of `app/picks.py` in memory. The app reloads it on every run to prevent this; if it still happens, use *Manage app → ⋮ → Reboot app*.
+
 ## Roadmap
 
 See [TODO.md](TODO.md).

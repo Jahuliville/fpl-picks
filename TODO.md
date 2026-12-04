@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Fix: goals/assists/bonus/def con showing –**. The data has them (checked `players.parquet`); Streamlit Cloud was keeping an old copy of `app/picks.py` after the push. The app now reloads `picks.py` on every run. *(2026-12-04)*
 - [x] **Card spacing fix**: shorter labels, column/row gaps, labels truncate instead of overlapping; OUT/IN rows aligned on recommendation cards. *(2026-12-04)*
 - [x] **Goals, assists, bonus, defensive contributions** on every card (season totals; last N on hover); keepers show CS, saves, bonus, conceded. *(2026-12-04)*
 - [x] **Player finder** (Player tab): filters for name, position, team, max price, min goals/assists/FPL form/score, available only; sort options; results as player cards with Add to My Squad; Show more paging; per-player charts kept in an expander. *(2026-12-04)*
@@ -26,7 +27,6 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
-- [ ] Def con shows real numbers (needs `defensive_contribution` in the FPL feed; shows – if absent).
 - [ ] Flag tooltips show on hover in the deployed app, and return GWs match the FPL site.
 - [ ] My Squad: squad survives a page refresh via the bookmarked URL.
 - [ ] Recommended transfers and reasons look sensible against your real squad; tune thresholds if too many or too few.

@@ -4,12 +4,17 @@ Run locally from the repo root:  streamlit run app/streamlit_app.py
 """
 
 import hmac
+import importlib
 from html import escape
 
 import pandas as pd
 import streamlit as st
 
 import picks
+
+# Streamlit Cloud reruns this file on each push but can keep an old copy of picks.py in memory,
+# so new logic/columns silently go missing. Reload it every run (it's small and fast).
+picks = importlib.reload(picks)
 
 st.set_page_config(page_title="FPL Picks · Scout Report", layout="wide")
 
