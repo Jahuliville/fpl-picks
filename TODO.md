@@ -37,7 +37,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
-- [ ] First real cup extract run: check `_run_metadata.json` for `cup_fixtures` / `cup_fixtures_pl` counts and that all PL clubs in cups are matched.
+- [ ] Cup extract re-run after the fix (first run returned 0: ESPN rejects date ranges; now per-club schedules). Check `cup_fixtures` > 0, `cup_espn_clubs` = 20, `cup_unmatched_clubs` = 0.
 - [ ] Import works from Streamlit Cloud (FPL can block some cloud servers; if so, the app shows an error and manual entry still works).
 - [ ] Free transfers roll forward correctly at the next deadline.
 - [ ] King: Barnes-type upgrades recommended, Lewis-Potter / Ayari-type sideways moves not. Tune `MARGINS` / `MIN_XP_GAIN` / `BLEND` if too strict or too loose.

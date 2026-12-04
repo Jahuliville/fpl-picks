@@ -8,10 +8,13 @@ season, matches teams to the 20 FPL clubs and writes:
                                 status, FPL team ids (null if not a PL club)
     data/cup_rounds.parquet     one row per competition round: label and date window
 
-Notes on the feed (checked Dec 2026): it is unofficial and can change. Long date ranges are
-rejected, so it is fetched a month at a time (falling back to a week at a time). Match statuses
-can lag, so "still in the competition" should be judged from later-round appearances, not only
-from the status field.
+How it fetches (checked Dec 2026; the feed is unofficial and can change):
+  * the scoreboard rejects date ranges, so it isn't used for fixtures; the default scoreboard
+    (no dates) gives each competition's round calendar,
+  * eng.1/teams gives ESPN's ids for the 20 PL clubs,
+  * for each club and competition: teams/{id}/schedule (results, with correct statuses and
+    winners) and teams/{id}/schedule?fixture=true (upcoming fixtures). Clubs not in a competition
+    return nothing or an error, which is skipped. About 200 requests in all.
 
 Run on its own:  python extract/cup_extract.py
 It is also called from fpl_extract.py; a failure here never stops the FPL extract.
@@ -22,13 +25,12 @@ from __future__ import annotations
 import difflib
 import logging
 import re
-from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
 import requests
 
-ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard"
+ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 COMPETITIONS = {
     "eng.fa": "FA Cup",
     "eng.league_cup": "Carabao Cup",
@@ -85,48 +87,39 @@ def build_team_matcher(teams: pd.DataFrame):
     return match
 
 
-def season_bounds(today: date | None = None) -> tuple[date, date]:
-    """Aug 1 to May 31 of the current season."""
-    today = today or datetime.now(timezone.utc).date()
-    start_year = today.year if today.month >= 7 else today.year - 1
-    return date(start_year, 8, 1), date(start_year + 1, 5, 31)
-
-
-def month_windows(start: date, end: date):
-    d = start
-    while d <= end:
-        nxt = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
-        yield d, min(nxt - timedelta(days=1), end)
-        d = nxt
-
-
-def get(session: requests.Session, slug: str, d1: date, d2: date) -> dict:
-    r = session.get(ESPN.format(slug=slug), params={"dates": f"{d1:%Y%m%d}-{d2:%Y%m%d}", "limit": 500}, timeout=30)
+def get(session: requests.Session, path: str, **params) -> dict:
+    r = session.get(f"{ESPN_BASE}/{path}", params=params or None, timeout=30)
     r.raise_for_status()
     return r.json()
 
 
-def fetch_competition(session: requests.Session, slug: str, start: date, end: date) -> tuple[list[dict], list[dict]]:
-    """All events in [start, end] plus the round calendar. Month windows, falling back to weeks."""
+def pl_team_ids(session: requests.Session) -> dict[str, str]:
+    """ESPN team id -> display name for the Premier League clubs."""
+    data = get(session, "eng.1/teams")
+    out = {}
+    for sport in data.get("sports", []):
+        for lg in sport.get("leagues", []):
+            for t in lg.get("teams", []):
+                team = t.get("team", t)
+                out[str(team["id"])] = team.get("displayName", "")
+    return out
+
+
+def fetch_competition(session: requests.Session, slug: str, espn_ids: list[str]) -> tuple[list[dict], list[dict]]:
+    """Round calendar plus every PL club's results and upcoming fixtures in this competition."""
+    try:
+        calendar = parse_calendar(get(session, f"{slug}/scoreboard"))
+    except requests.RequestException as exc:
+        log.warning("%s calendar failed: %s", slug, exc)
+        calendar = []
     events: dict[str, dict] = {}
-    calendar: list[dict] = []
-    for d1, d2 in month_windows(start, end):
-        chunks = [(d1, d2)]
-        try:
-            payloads = [get(session, slug, d1, d2)]
-        except requests.RequestException:
-            chunks = [(d1 + timedelta(days=i), min(d1 + timedelta(days=i + 6), d2)) for i in range(0, (d2 - d1).days + 1, 7)]
-            payloads = []
-            for a, b in chunks:
-                try:
-                    payloads.append(get(session, slug, a, b))
-                except requests.RequestException as exc:
-                    log.warning("%s %s-%s failed: %s", slug, a, b, exc)
-        for p in payloads:
-            for e in p.get("events", []):
-                events[e["id"]] = e
-            if not calendar:
-                calendar = parse_calendar(p)
+    for tid in espn_ids:
+        for params in ({}, {"fixture": "true"}):
+            try:
+                for e in get(session, f"{slug}/teams/{tid}/schedule", **params).get("events", []) or []:
+                    events[str(e["id"])] = e
+            except requests.RequestException:
+                continue  # club not in this competition, or a transient error
     return list(events.values()), calendar
 
 
@@ -138,18 +131,51 @@ def parse_calendar(payload: dict) -> list[dict]:
             if isinstance(item, dict):
                 for entry in item.get("entries", [item]):
                     if isinstance(entry, dict) and entry.get("label") and entry.get("startDate"):
-                        rounds.append({"round": entry["label"], "start": entry["startDate"], "end": entry.get("endDate")})
+                        rounds.append({"round": _clean_round(entry["label"]), "start": entry["startDate"], "end": entry.get("endDate")})
     return rounds
 
 
+def _clean_round(label: str) -> str:
+    """Consistent round names: 'Quarterfinal'/'Quarter-final' -> 'Quarterfinals', etc."""
+    s = re.sub(r"[-_]", " ", label or "").strip().title()
+    s = re.sub(r"(\d)(St|Nd|Rd|Th)\b", lambda m: m.group(1) + m.group(2).lower(), s)  # "2Nd" -> "2nd"
+    s = re.sub(r"^(Quarter|Semi) ?Finals?$", lambda m: f"{m.group(1)}finals", s, flags=re.IGNORECASE)
+    s = re.sub(r"^(Quarter|Semi) ?Final(s)? (.*)$", lambda m: f"{m.group(1)}finals {m.group(3)}", s, flags=re.IGNORECASE)
+    return s
+
+
 def round_label(event: dict, calendar: list[dict]) -> str:
-    slug = (event.get("season") or {}).get("slug") or ""
-    if slug:
-        return slug.replace("-", " ").title()
+    return _clean_round(_round_raw(event, calendar))
+
+
+def _round_raw(event: dict, calendar: list[dict]) -> str:
+    own = _event_round(event)
+    if own:
+        return own
     when = pd.Timestamp(event["date"])
     for r in calendar:
-        if pd.Timestamp(r["start"]) <= when <= pd.Timestamp(r["end"] or r["start"]):
+        start, end = pd.Timestamp(r["start"]), pd.Timestamp(r["end"] or r["start"])
+        when_ = when if when.tzinfo else when.tz_localize("UTC")
+        if start <= when_ <= end:
             return r["round"]
+    return ""
+
+
+def _score(v):
+    if isinstance(v, dict):
+        v = v.get("value", v.get("displayValue"))
+    return pd.to_numeric(v, errors="coerce")
+
+
+def _event_round(event: dict) -> str:
+    """Round name from the event itself when the feed provides one (season slug or notes)."""
+    slug = (event.get("season") or {}).get("slug") or ""
+    if slug and not slug.isdigit():
+        return slug.replace("-", " ").title()
+    comp = (event.get("competitions") or [{}])[0]
+    for note in comp.get("notes", []) or []:
+        if note.get("headline"):
+            return note["headline"]
     return ""
 
 
@@ -170,8 +196,8 @@ def parse_events(events: list[dict], competition: str, slug: str, calendar: list
             "state": status.get("state"), "completed": bool(status.get("completed")),
             "status": status.get("description") or status.get("name"),
             "home_name": hn, "away_name": an,
-            "home_score": pd.to_numeric(home.get("score"), errors="coerce"),
-            "away_score": pd.to_numeric(away.get("score"), errors="coerce"),
+            "home_score": _score(home.get("score")),
+            "away_score": _score(away.get("score")),
             "winner_name": winner,
             "home_team_id": match_team(hn) if hn else None,
             "away_team_id": match_team(an) if an else None,
@@ -189,15 +215,18 @@ def add_gameweek(df: pd.DataFrame, gameweeks: pd.DataFrame) -> pd.DataFrame:
 
 
 def run(teams: pd.DataFrame, gameweeks: pd.DataFrame | None = None, out_dir: Path = OUT_DIR,
-        session: requests.Session | None = None, today: date | None = None) -> dict:
+        session: requests.Session | None = None) -> dict:
     session = session or requests.Session()
     session.headers.setdefault("User-Agent", "Mozilla/5.0 (personal fpl-picks project)")
-    start, end = season_bounds(today)
     match_team = build_team_matcher(teams)
+    espn_teams = pl_team_ids(session)
+    unmatched = [n for n in espn_teams.values() if match_team(n) is None]
+    if unmatched:
+        log.warning("ESPN PL clubs not matched to FPL teams: %s", unmatched)
     rows, rounds = [], []
     for slug, name in COMPETITIONS.items():
         try:
-            events, calendar = fetch_competition(session, slug, start, end)
+            events, calendar = fetch_competition(session, slug, list(espn_teams))
         except Exception as exc:  # one competition failing shouldn't stop the others
             log.warning("%s failed: %s", name, exc)
             continue
@@ -221,7 +250,8 @@ def run(teams: pd.DataFrame, gameweeks: pd.DataFrame | None = None, out_dir: Pat
     rd.to_parquet(out_dir / "cup_rounds.parquet", index=False)
     pl_rows = int((df["home_team_id"].notna() | df["away_team_id"].notna()).sum()) if len(df) else 0
     log.info("wrote cup_fixtures %d rows (%d involve PL clubs), cup_rounds %d rows", len(df), pl_rows, len(rd))
-    return {"cup_fixtures": len(df), "cup_fixtures_pl": pl_rows, "cup_rounds": len(rd)}
+    return {"cup_fixtures": len(df), "cup_fixtures_pl": pl_rows, "cup_rounds": len(rd),
+            "cup_espn_clubs": len(espn_teams), "cup_unmatched_clubs": len(unmatched)}
 
 
 if __name__ == "__main__":
