@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Stat strip cards in My Squad** (picked from 3 layouts on the design canvas): labelled Score / FPL form / Pts/GW / xGI/90, Last N points row, Next 3 fixture chips. *(2026-12-04)*
 - [x] **Red/yellow flags** with hover tooltip: issue, chance of playing, expected return GW and games likely missed (parsed from FPL news). Replaces the DOUBT label. *(2026-12-04)*
 - [x] **Exact form in My Squad**: FPL form, pts/GW, points in each of the last N GWs, minutes. *(2026-12-04)*
 - [x] **Form fix (e.g. Rice at 1.8 pts/GW not flagged)**: percentiles now against regular starters only; poor form = under 3.0 pts/GW or bottom 35%; form-based sells need a replacement 1.5+ pts/GW better; candidates with most positives (form + fixtures) preferred; replacements no longer clash between suggestions; low form shown in red. *(2026-12-04)*

@@ -85,7 +85,7 @@ Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS 
 
 **Flags**: red = injured, suspended or unavailable (0% chance); yellow = doubtful (25/50/75%). Hover the flag for the FPL news, chance of playing, and, when the news gives a date ("Expected back 20 Dec", "Suspended until 3 Jan"), the expected return gameweek and games likely missed (worked out from GW deadlines in `gameweeks`). `availability()` in `app/picks.py`.
 
-**Form in squad rows**: FPL's own form (average points per match over the last 30 days), our pts/GW over the form window (red when poor), and the exact points in each of the last N finished gameweeks (green 6+, red 2 or fewer, – = no game; hover for the GW), plus minutes.
+**My Squad cards (Stat strip design)**: name, flag, team and price; four labelled stats (**Score · FPL form · Pts/GW · xGI/90**, FPL form and pts/GW in red when under 3.0 / poor); **Last N** exact points per GW (green 6+, red 2 or fewer, – = no game); **Next 3** fixture chips with full labels (`bou (A)`) coloured by FDR, hover for league position. FPL form = FPL's average points per match over the last 30 days. Picks-tab rows stay compact.
 
 Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour = FDR 1 (easy) to 5 (hard).
 

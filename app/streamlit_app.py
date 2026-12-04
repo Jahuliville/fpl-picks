@@ -60,6 +60,12 @@ CSS = f"""
 .sr-why {{ font-size: 13px; line-height: 1.45; }}
 .sr-flagicon {{ display: inline-flex; vertical-align: -2px; margin-right: 5px; cursor: help; }}
 .sr-pts {{ display: flex; gap: 3px; }}
+.sr-card {{ display: flex; flex-direction: column; gap: 8px; padding: 10px 0 12px; border-bottom: 1px solid {RULE}; }}
+.sr-stats4 {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }}
+.sr-st {{ display: flex; flex-direction: column; }}
+.sr-lab {{ font-size: 10px; font-weight: 600; letter-spacing: .08em; color: {MUTED} !important; white-space: nowrap; }}
+.sr-big {{ font-size: 26px; line-height: 1; }}
+.sr-chip-fx {{ display: inline-block; min-width: 50px; text-align: center; padding: 3px 4px; border-radius: 4px; font-size: 11px; font-weight: 600; }}
 .sr-pt {{ display: inline-block; min-width: 20px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; font-size: 11px; font-weight: 700; }}
 .stTabs [data-baseweb="tab-list"] {{ gap: 8px; }}
 .stTabs [data-baseweb="tab"] {{ border: 2px solid {INK}; border-radius: 0; height: 44px; padding: 0 20px; background: transparent; }}
@@ -168,24 +174,60 @@ def last_points_html(pid: int) -> str:
     return f'<span class="sr-pts">{"".join(cells)}</span>'
 
 
-def player_row(p, fixtures, detail: bool = False) -> str:
+def player_row(p, fixtures) -> str:
+    """Compact row (Picks tab)."""
     colour = ACCENT if p.score >= 80 else INK
     fpl_form = getattr(p, "form", None)
     fpl_form = "" if fpl_form is None or pd.isna(fpl_form) else f'<span title="FPL form: average points per match over the last 30 days">FPL form {float(fpl_form):.1f}</span> · '
-    extra = ""
-    if detail:
-        extra = (
-            f'<div class="sr-line"><span class="sr-meta">Last {n} GWs</span>{last_points_html(p.player_id)}'
-            f'<span class="sr-meta">{p.mins:.0f} mins</span></div>'
-        )
     return (
         f'<div class="sr-row">'
         f'<span class="sr-cond sr-score" style="color:{colour}">{p.score:.0f}</span>'
         f'<div class="sr-body">'
         f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
         f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {fpl_form}{form_html(p)} · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
-        f'{extra}'
         f'</div></div>'
+    )
+
+
+def fixture_chips(fixtures, k: int = 3) -> str:
+    """Next k fixtures as labelled FDR chips, e.g. 'bou (A)'."""
+    out = []
+    for label, fdr, gw, opp_id in fixtures[:k]:
+        bg, fg = FDR_COLOURS[int(round(fdr))]
+        rank = ordinal(rank_by_id[opp_id]) if opp_id in rank_by_id else "?"
+        out.append(f'<span class="sr-chip-fx" style="background:{bg};color:{fg}" '
+                   f'title="GW{gw} {escape(label)} · {rank} in table · FDR {fdr:.0f}">{escape(label)}</span>')
+    return f'<span class="sr-pts">{"".join(out) or "<span class=sr-meta>No fixtures</span>"}</span>'
+
+
+def squad_card(p, fixtures) -> str:
+    """Stat-strip card (My Squad): name line, four labelled stats, last 5 and next 3."""
+    poor = picks.is_poor_form(p)
+    fpl_form = getattr(p, "form", None)
+    fpl_form_v = None if fpl_form is None or pd.isna(fpl_form) else float(fpl_form)
+
+    def stat(label: str, value: str, colour: str = INK, tip: str = "") -> str:
+        t = f' title="{escape(tip, quote=True)}"' if tip else ""
+        return (f'<div class="sr-st"{t}><span class="sr-lab">{label}</span>'
+                f'<span class="sr-cond sr-big" style="color:{colour}">{value}</span></div>')
+
+    red = "#A3172B"
+    stats = (
+        stat("SCORE", f"{p.score:.0f}", ACCENT if p.score >= 80 else INK, "Pick score 0-100 within position")
+        + stat("FPL FORM", "–" if fpl_form_v is None else f"{fpl_form_v:.1f}",
+               red if fpl_form_v is not None and fpl_form_v < picks.SELL["form_ppg"] else INK,
+               "FPL form: average points per match over the last 30 days")
+        + stat(f"PTS/GW L{n}", f"{p.pts_per_gw:.1f}", red if poor else INK, f"Points per gameweek over the last {n} finished GWs")
+        + stat("xGI/90", f"{p.xgi_per_90:.2f}", INK, f"Expected goal involvements per 90 over the last {n} GWs")
+    )
+    return (
+        f'<div class="sr-card">'
+        f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}</span>'
+        f'<span class="sr-meta">{escape(p.team)} · £{p.price:.1f}m</span></div>'
+        f'<div class="sr-stats4">{stats}</div>'
+        f'<div class="sr-line"><span class="sr-lab">LAST {n}</span>{last_points_html(p.player_id)}</div>'
+        f'<div class="sr-line"><span class="sr-lab">NEXT 3</span>{fixture_chips(fixtures)}</div>'
+        f'</div>'
     )
 
 
@@ -440,9 +482,9 @@ with tab_squad:
                  f'<span class="sr-rank" style="font-size:14px">{len(chosen)}/{need}</span></div>')
             for pid in sorted(chosen, key=lambda x: -by_id.at[x, "score"]):
                 p = table[table["player_id"] == pid].iloc[0]
-                r1, r2 = st.columns([6, 1], vertical_alignment="center", gap="small")
+                r1, r2 = st.columns([6, 1], vertical_alignment="top", gap="small")
                 with r1:
-                    html(player_row(p, fx_by_team.get(p.team_id, []), detail=True))
+                    html(squad_card(p, fx_by_team.get(p.team_id, [])))
                 with r2:
                     st.button("✕", key=f"rm_{pos}_{pid}", on_click=remove_player, args=(pos, pid),
                               help=f"Remove {p.web_name}")
