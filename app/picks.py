@@ -38,15 +38,25 @@ def gw_context(gameweeks: pd.DataFrame) -> tuple[int, int]:
     return last_finished, next_gw
 
 
+# Per-player counting stats: API column -> short name. Season totals come from `players`
+# (same column names); last-N sums from history as l_<short>. Missing columns are skipped.
+RECENT_STATS = {
+    "goals_scored": "goals", "assists": "assists", "bonus": "bonus",
+    "defensive_contribution": "defcon", "clean_sheets": "cs", "saves": "saves", "goals_conceded": "gc",
+}
+
+
 def recent_form(history: pd.DataFrame, last_finished: int, n: int) -> pd.DataFrame:
     """Aggregate the last n finished gameweeks per player."""
     gws = range(last_finished - n + 1, last_finished + 1)
     h = history[history["gameweek"].isin(gws)]
+    extra = {f"l_{short}": (col, "sum") for col, short in RECENT_STATS.items() if col in h.columns}
     agg = h.groupby("player_id").agg(
         pts=("total_points", "sum"),
         mins=("minutes", "sum"),
         xgi=("expected_goal_involvements", "sum"),
         apps=("minutes", lambda s: int((s > 0).sum())),
+        **extra,
     )
     agg["pts_per_gw"] = agg["pts"] / n
     agg["xgi_per_90"] = (agg["xgi"] / agg["mins"].where(agg["mins"] > 0) * 90).fillna(0)
@@ -415,6 +425,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
             c for c in [
                 "player_id", "web_name", "team_id", "position", "price", "status",
                 "chance_of_playing_next_round", "news", "news_added", "form", "total_points",
+                *RECENT_STATS.keys(),
             ] if c in players.columns
         ]]
         .merge(teams[["team_id", "short_name"]].rename(columns={"short_name": "team"}), on="team_id")
@@ -422,6 +433,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
         .merge(fx, on="team_id", how="left")
     )
     num = ["pts", "mins", "xgi", "apps", "pts_per_gw", "xgi_per_90", "minutes_share", "n_fix", "fixture_ease"]
+    num += [c for c in df.columns if c.startswith("l_")]
     df[num] = df[num].fillna(0)
 
     chance = df["chance_of_playing_next_round"]

@@ -80,12 +80,12 @@ Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS 
 |---|---|
 | Picks | Top players per position by pick score, easiest fixture runs, full sortable table |
 | My Squad | Your 15 (2/5/5/3, max 3 per club, budget default £100.0m), value and bank, single-transfer suggestions per position |
-| Player | One player's score, price, points/xGI by gameweek and next fixtures |
+| Player | Player finder: filter by name, position, team, max price, min goals, min assists, min FPL form, min score, available only; sort by score, form, pts/GW, goals, assists, bonus, def con, xGI/90 or price. Results as player cards (24 at a time, Show more) with Add to My Squad. Expander for one player's points and xGI by gameweek |
 | Fixtures | Fixture difficulty grid with league positions, and the Premier League table |
 
 **Flags**: red = injured, suspended or unavailable (0% chance); yellow = doubtful (25/50/75%). Hover the flag for the FPL news, chance of playing, and, when the news gives a date ("Expected back 20 Dec", "Suspended until 3 Jan"), the expected return gameweek and games likely missed (worked out from GW deadlines in `gameweeks`). `availability()` in `app/picks.py`.
 
-**My Squad cards (Stat strip design)**: name, flag, team and price; four labelled stats (**Score · FPL form · Pts/GW · xGI/90**, FPL form and pts/GW in red when under 3.0 / poor); **Last N** exact points per GW (green 6+, red 2 or fewer, – = no game); **Next 3** fixture chips with full labels (`bou (A)`) coloured by FDR, hover for league position. FPL form = FPL's average points per match over the last 30 days. Picks-tab rows stay compact.
+**Player cards (Stat strip design)**, used in My Squad, recommendations and the Player finder: name, flag, team, position and price; row 1 **Score · Form (FPL) · Pts/GW · xGI/90** (form and pts/GW red when poor); row 2 season totals **Goals · Assists · Bonus · Def con** (keepers: **CS · Saves · Bonus · Conceded**), hover for the last-N figure; shows – if the API doesn't supply a stat (e.g. `defensive_contribution`); **Last N** exact points per GW (green 6+, red 2 or fewer, – = no game); **Next 3** fixture chips with full labels (`bou (A)`) coloured by FDR, hover for league position. FPL form = FPL's average points per match over the last 30 days. Picks-tab rows stay compact.
 
 Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour = FDR 1 (easy) to 5 (hard).
 

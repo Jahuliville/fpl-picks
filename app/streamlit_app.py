@@ -60,12 +60,14 @@ CSS = f"""
 .sr-why {{ font-size: 13px; line-height: 1.45; }}
 .sr-flagicon {{ display: inline-flex; vertical-align: -2px; margin-right: 5px; cursor: help; }}
 .sr-pts {{ display: flex; gap: 3px; }}
-.sr-card {{ display: flex; flex-direction: column; gap: 8px; padding: 10px 0 12px; border-bottom: 1px solid {RULE}; }}
-.sr-stats4 {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }}
-.sr-st {{ display: flex; flex-direction: column; }}
-.sr-lab {{ font-size: 10px; font-weight: 600; letter-spacing: .08em; color: {MUTED} !important; white-space: nowrap; }}
-.sr-big {{ font-size: 26px; line-height: 1; }}
-.sr-delta {{ font-size: 11px; font-weight: 700; }}
+.sr-card {{ display: flex; flex-direction: column; gap: 10px; padding: 12px 0 14px; border-bottom: 1px solid {RULE}; }}
+.sr-stats4 {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 12px; row-gap: 8px; }}
+.sr-stats-sub {{ padding-top: 8px; border-top: 1px dashed {RULE}; }}
+.sr-st {{ display: flex; flex-direction: column; gap: 3px; min-width: 0; }}
+.sr-lab {{ font-size: 9.5px; font-weight: 600; letter-spacing: .04em; line-height: 1.2; color: {MUTED} !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+.sr-big {{ font-size: 24px; line-height: 1; }}
+.sr-mid {{ font-size: 19px; line-height: 1; }}
+.sr-delta {{ font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; }}
 .sr-rec {{ border: 2px solid {INK}; padding: 14px 16px 12px; margin: 14px 0 6px; background: #FAF8F3; }}
 .sr-rec-head {{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; border-bottom: 1px solid {RULE}; padding-bottom: 8px; }}
 .sr-rec-grid {{ display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }}
@@ -217,48 +219,74 @@ def _fpl_form(p):
     return None if v is None or pd.isna(v) else float(v)
 
 
-def squad_card(p, fixtures, vs=None) -> str:
-    """Stat-strip card (My Squad): name line, four labelled stats, last 5 and next 3.
+# Second stat row: (label, season column, last-N column, tooltip). Keepers get keeper stats.
+COUNT_STATS = {
+    "outfield": [("GOALS", "goals_scored", "l_goals", "Goals scored"), ("ASSISTS", "assists", "l_assists", "Assists"),
+                 ("BONUS", "bonus", "l_bonus", "Bonus points"),
+                 ("DEF CON", "defensive_contribution", "l_defcon", "Defensive contributions (CBIT, plus recoveries for MID/FWD)")],
+    "GKP": [("CS", "clean_sheets", "l_cs", "Clean sheets"), ("SAVES", "saves", "l_saves", "Saves"),
+            ("BONUS", "bonus", "l_bonus", "Bonus points"), ("CONCEDED", "goals_conceded", "l_gc", "Goals conceded")],
+}
+
+
+def _num(p, col):
+    v = getattr(p, col, None) if p is not None else None
+    return None if v is None or pd.isna(v) else float(v)
+
+
+def squad_card(p, fixtures, vs=None, show_next: int = 3, reserve: bool = False) -> str:
+    """Stat-strip card: name line, form stats, season counting stats, last N and next fixtures.
 
     vs: another player row; when given, each stat shows the difference against it (recommendation cards).
+    Counting stats are season totals; the tooltip also gives the last-N figure.
     """
     poor = picks.is_poor_form(p)
-    fpl_form_v = _fpl_form(p)
+    fpl_form_v = _num(p, "form")
+    red = "#A3172B"
 
-    def delta(mine, theirs, fmt):
+    def delta(mine, theirs, fmt, lower_is_better=False):
         if vs is None or mine is None or theirs is None:
-            return ""
+            # keep rows aligned with a comparison card alongside
+            return '<span class="sr-delta">&nbsp;</span>' if (vs is not None or reserve) else ""
         d = mine - theirs
         if abs(d) < 1e-9:
-            return '<span class="sr-delta" style="color:#55524B">=</span>'
-        colour = "#1B7A3D" if d > 0 else "#A3172B"
+            return '<span class="sr-delta" style="color:#55524B !important">=</span>'
+        good = (d < 0) if lower_is_better else (d > 0)
+        colour = "#1B7A3D" if good else "#A3172B"
         return f'<span class="sr-delta" style="color:{colour} !important">{"▲" if d > 0 else "▼"} {abs(d):{fmt}}</span>'
 
-    def stat(label: str, value: str, colour: str = INK, tip: str = "", d: str = "") -> str:
+    def stat(label, value, colour=INK, tip="", d="", big=True):
         t = f' title="{escape(tip, quote=True)}"' if tip else ""
+        cls = "sr-big" if big else "sr-mid"
         return (f'<div class="sr-st"{t}><span class="sr-lab">{label}</span>'
-                f'<span class="sr-cond sr-big" style="color:{colour}">{value}</span>{d}</div>')
+                f'<span class="sr-cond {cls}" style="color:{colour}">{value}</span>{d}</div>')
 
-    red = "#A3172B"
-    stats = (
+    row1 = (
         stat("SCORE", f"{p.score:.0f}", ACCENT if p.score >= 80 else INK, "Pick score 0-100 within position",
-             delta(p.score, getattr(vs, "score", None), ".0f"))
-        + stat("FPL FORM", "–" if fpl_form_v is None else f"{fpl_form_v:.1f}",
+             delta(p.score, _num(vs, "score"), ".0f"))
+        + stat("FORM", "–" if fpl_form_v is None else f"{fpl_form_v:.1f}",
                red if fpl_form_v is not None and fpl_form_v < picks.SELL["form_ppg"] else INK,
-               "FPL form: average points per match over the last 30 days",
-               delta(fpl_form_v, _fpl_form(vs) if vs is not None else None, ".1f"))
-        + stat(f"PTS/GW L{n}", f"{p.pts_per_gw:.1f}", red if poor else INK, f"Points per gameweek over the last {n} finished GWs",
-               delta(p.pts_per_gw, getattr(vs, "pts_per_gw", None), ".1f"))
+               "FPL form: average points per match over the last 30 days", delta(fpl_form_v, _num(vs, "form"), ".1f"))
+        + stat("PTS/GW", f"{p.pts_per_gw:.1f}", red if poor else INK, f"Points per gameweek over the last {n} finished GWs",
+               delta(p.pts_per_gw, _num(vs, "pts_per_gw"), ".1f"))
         + stat("xGI/90", f"{p.xgi_per_90:.2f}", INK, f"Expected goal involvements per 90 over the last {n} GWs",
-               delta(p.xgi_per_90, getattr(vs, "xgi_per_90", None), ".2f"))
+               delta(p.xgi_per_90, _num(vs, "xgi_per_90"), ".2f"))
     )
+    row2 = ""
+    for label, col, lcol, tip in COUNT_STATS["GKP" if p.position == "GKP" else "outfield"]:
+        season, last = _num(p, col), _num(p, lcol)
+        value = "–" if season is None else f"{season:.0f}"
+        full_tip = f"{tip}: {value} this season" + ("" if last is None else f", {last:.0f} in the last {n} GWs")
+        row2 += stat(label, value, INK, full_tip, delta(season, _num(vs, col), ".0f", lower_is_better=(col == "goals_conceded")), big=False)
+
     return (
         f'<div class="sr-card">'
         f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}</span>'
-        f'<span class="sr-meta">{escape(p.team)} · £{p.price:.1f}m</span></div>'
-        f'<div class="sr-stats4">{stats}</div>'
+        f'<span class="sr-meta" style="white-space:nowrap">{escape(p.team)} · {p.position} · £{p.price:.1f}m</span></div>'
+        f'<div class="sr-stats4">{row1}</div>'
+        f'<div class="sr-stats4 sr-stats-sub">{row2}</div>'
         f'<div class="sr-line"><span class="sr-lab">LAST {n}</span>{last_points_html(p.player_id)}</div>'
-        f'<div class="sr-line"><span class="sr-lab">NEXT 3</span>{fixture_chips(fixtures)}</div>'
+        f'<div class="sr-line"><span class="sr-lab">NEXT {show_next}</span>{fixture_chips(fixtures, show_next)}</div>'
         f'</div>'
     )
 
@@ -313,7 +341,7 @@ def rec_card(s, out_p, in_p) -> str:
         f'</div>'
         f'<div class="sr-rec-grid">'
         f'<div class="sr-rec-side"><span class="sr-tag" style="background:#D6D0C2">OUT</span>'
-        f'{squad_card(out_p, fx_by_team.get(out_p.team_id, []))}'
+        f'{squad_card(out_p, fx_by_team.get(out_p.team_id, []), reserve=True)}'
         f'<div class="sr-why"><strong>Why sell:</strong> {escape(s.sell_reason)}</div></div>'
         f'<div class="sr-rec-arrow sr-cond" aria-hidden="true">→</div>'
         f'<div class="sr-rec-side"><span class="sr-tag" style="background:{INK};color:#F4F1EA !important">IN</span>'
@@ -363,6 +391,36 @@ html(
     '</div>'
 )
 
+# ------------------------------------------------------------------ squad state (shared by My Squad and Player tabs)
+# Squad is kept in the URL (?squad=1,2,3…) so a bookmark brings it back
+if "squad_init" not in st.session_state:
+    saved = {int(x) for x in st.query_params.get("squad", "").split(",") if x.strip().isdigit()}
+    for pos in picks.SQUAD_SLOTS:
+        st.session_state[f"sq_{pos}"] = [pid for pid in table.loc[table["position"] == pos, "player_id"] if pid in saved]
+    st.session_state["squad_init"] = True
+
+
+def add_player(pos: str) -> None:
+    """Add the player chosen in the My Squad search box."""
+    pid = st.session_state.get(f"add_{pos}")
+    add_to_squad(pos, pid)
+    st.session_state[f"add_{pos}"] = None
+
+
+def add_to_squad(pos: str, pid) -> None:
+    current = st.session_state[f"sq_{pos}"]
+    if pid is not None and pid not in current and len(current) < picks.SQUAD_SLOTS[pos]:
+        st.session_state[f"sq_{pos}"] = current + [pid]
+
+
+def remove_player(pos: str, pid: int) -> None:
+    st.session_state[f"sq_{pos}"] = [x for x in st.session_state[f"sq_{pos}"] if x != pid]
+
+
+def squad_now() -> list[int]:
+    return [pid for pos in picks.SQUAD_SLOTS for pid in st.session_state[f"sq_{pos}"]]
+
+
 tab_picks, tab_squad, tab_player, tab_fixtures = st.tabs(["Picks", "My Squad", "Player", "Fixtures"])
 
 # ------------------------------------------------------------------ picks
@@ -408,38 +466,104 @@ with tab_picks:
 
 # ------------------------------------------------------------------ player
 with tab_player:
-    names = table.sort_values("web_name")
-    label_of = dict(zip(names["player_id"], names["web_name"] + " (" + names["team"] + ")"))
-    choice = st.selectbox("Player", names["player_id"], format_func=label_of.get, index=None, placeholder="Search a player…")
-    if choice is not None:
-        p = table[table["player_id"] == choice].iloc[0]
-        html(
-            f'<div class="sr-cond sr-h2">{escape(p.web_name)} · {escape(p.team)} · {p.position}</div>'
-            f'<div class="sr-line" style="justify-content:flex-start;gap:40px;margin:8px 0 12px">'
-            + "".join(
-                f'<div><div class="sr-meta">{k}</div><div class="sr-cond" style="font-size:44px;line-height:1">{v}</div></div>'
-                for k, v in [
-                    ("Score", f"{p.score:.0f}"), ("Price", f"£{p.price:.1f}m"), ("Season pts", int(p.total_points)),
-                    (f"Pts/GW L{n}", f"{p.pts_per_gw:.1f}"), ("xGI/90", f"{p.xgi_per_90:.2f}"),
-                ]
+    html('<div class="sr-cond sr-h2">Player finder</div>')
+    f1, f2, f3, f4 = st.columns([2, 3, 2, 2], vertical_alignment="bottom")
+    with f1:
+        q = st.text_input("Search name", placeholder="e.g. Saka", key="pf_q")
+    with f2:
+        pf_pos = st.pills("Position", list(POSITION_TITLES), selection_mode="multi", key="pf_pos") or list(POSITION_TITLES)
+    with f3:
+        pf_teams = st.multiselect("Team", sorted(table["team"].unique()), key="pf_team", placeholder="All teams")
+    with f4:
+        pf_price = st.slider("Max price (£m)", 4.0, 15.5, 15.5, 0.5, key="pf_price")
+    g1, g2, g3, g4, g5, g6 = st.columns(6, vertical_alignment="bottom")
+    with g1:
+        min_goals = st.number_input("Min goals", 0, 50, 0, key="pf_goals")
+    with g2:
+        min_assists = st.number_input("Min assists", 0, 50, 0, key="pf_assists")
+    with g3:
+        min_form = st.slider("Min FPL form", 0.0, 10.0, 0.0, 0.5, key="pf_form")
+    with g4:
+        min_score = st.slider("Min score", 0, 100, 0, 5, key="pf_score")
+    with g5:
+        sort_opts = {
+            "Score": ("score", False), "FPL form": ("form", False), f"Pts/GW (last {n})": ("pts_per_gw", False),
+            "Goals": ("goals_scored", False), "Assists": ("assists", False), "Bonus": ("bonus", False),
+            "Def con": ("defensive_contribution", False), "xGI/90": ("xgi_per_90", False),
+            "Price (low first)": ("price", True), "Price (high first)": ("price", False),
+        }
+        sort_opts = {k: v for k, v in sort_opts.items() if v[0] in table.columns}
+        sort_by = st.selectbox("Sort by", list(sort_opts), key="pf_sort")
+    with g6:
+        pf_avail = st.toggle("Available only", value=False, key="pf_avail")
+
+    r = table[table["position"].isin(pf_pos) & (table["price"] <= pf_price) & (table["score"] >= min_score)]
+    if q:
+        r = r[r["web_name"].str.contains(q, case=False, regex=False)]
+    if pf_teams:
+        r = r[r["team"].isin(pf_teams)]
+    if "goals_scored" in r.columns and min_goals:
+        r = r[r["goals_scored"].fillna(0) >= min_goals]
+    if "assists" in r.columns and min_assists:
+        r = r[r["assists"].fillna(0) >= min_assists]
+    if "form" in r.columns and min_form:
+        r = r[r["form"].fillna(0) >= min_form]
+    if pf_avail:
+        r = r[r["available"]]
+    col, asc = sort_opts[sort_by]
+    r = r.sort_values([col, "score"], ascending=[asc, False], na_position="last")
+
+    # page through results; reset when the filters change
+    sig = (q, tuple(pf_pos), tuple(pf_teams), pf_price, min_goals, min_assists, min_form, min_score, sort_by, pf_avail)
+    if st.session_state.get("pf_sig") != sig:
+        st.session_state["pf_sig"], st.session_state["pf_show"] = sig, 24
+    show = st.session_state["pf_show"]
+
+    html(f'<p class="sr-note"><strong>{len(r)} player{"s" if len(r) != 1 else ""}</strong> match · '
+         f'showing {min(show, len(r))}. Goals, assists, bonus and def con are season totals (hover for the last {n} GWs).</p>')
+    in_squad = set(squad_now())
+    club_counts = table[table["player_id"].isin(in_squad)]["team_id"].value_counts()
+    rows = list(r.head(show).itertuples())
+    for start in range(0, len(rows), 4):
+        cols = st.columns(4, gap="medium")
+        for c, p in zip(cols, rows[start:start + 4]):
+            with c:
+                html(squad_card(p, fx_by_team.get(p.team_id, [])))
+                full = len(st.session_state[f"sq_{p.position}"]) >= picks.SQUAD_SLOTS[p.position]
+                club_full = club_counts.get(p.team_id, 0) >= picks.MAX_PER_TEAM
+                if p.player_id in in_squad:
+                    st.caption("✓ In your squad")
+                else:
+                    reason = ("Position full" if full else f"Already {picks.MAX_PER_TEAM} from {p.team}" if club_full else "")
+                    st.button(
+                        "Add to My Squad", key=f"pf_add_{p.player_id}", on_click=add_to_squad,
+                        args=(p.position, p.player_id), disabled=bool(reason), help=reason or None,
+                    )
+    if len(r) > show:
+        def more() -> None:
+            st.session_state["pf_show"] += 24
+        st.button(f"Show more ({len(r) - show} left)", on_click=more, key="pf_more")
+
+    with st.expander("Player detail: points and xGI by gameweek"):
+        names = table.sort_values("web_name")
+        label_of = dict(zip(names["player_id"], names["web_name"] + " (" + names["team"] + ")"))
+        choice = st.selectbox("Player", names["player_id"], format_func=label_of.get, index=None,
+                              placeholder="Search a player…", key="pf_detail")
+        if choice is not None:
+            p = by_id_row(choice)
+            html(squad_card(p, fx_by_team.get(p.team_id, []), show_next=min(horizon, 5)))
+            h = data["player_gw_history"]
+            h = h[h["player_id"] == choice].groupby("gameweek", as_index=False).agg(
+                points=("total_points", "sum"), xGI=("expected_goal_involvements", "sum"), minutes=("minutes", "sum")
             )
-            + f'<div><div class="sr-meta">Next {horizon}</div><div style="margin-top:14px">{dots(fx_by_team.get(p.team_id, []))}</div></div>'
-            + "</div>"
-        )
-        if p.news:
-            st.warning(p.news)
-        h = data["player_gw_history"]
-        h = h[h["player_id"] == choice].groupby("gameweek", as_index=False).agg(
-            points=("total_points", "sum"), xGI=("expected_goal_involvements", "sum"), minutes=("minutes", "sum")
-        )
-        c1, c2 = st.columns(2)
-        with c1:
-            html('<div class="sr-cond sr-h2">Points by GW</div>')
-            st.bar_chart(h.set_index("gameweek")[["points"]], color=ACCENT)
-        with c2:
-            html('<div class="sr-cond sr-h2">xGI by GW</div>')
-            st.line_chart(h.set_index("gameweek")[["xGI"]], color=INK)
-        st.dataframe(h, hide_index=True, width="stretch")
+            c1, c2 = st.columns(2)
+            with c1:
+                html('<div class="sr-cond sr-h2">Points by GW</div>')
+                st.bar_chart(h.set_index("gameweek")[["points"]], color=ACCENT)
+            with c2:
+                html('<div class="sr-cond sr-h2">xGI by GW</div>')
+                st.line_chart(h.set_index("gameweek")[["xGI"]], color=INK)
+            st.dataframe(h, hide_index=True, width="stretch")
 
 # ------------------------------------------------------------------ fixtures
 with tab_fixtures:
@@ -461,15 +585,6 @@ with tab_fixtures:
 
 # ------------------------------------------------------------------ my squad
 with tab_squad:
-    # Squad is kept in the URL (?squad=1,2,3…) so a bookmark brings it back
-    if "squad_init" not in st.session_state:
-        saved = {int(x) for x in st.query_params.get("squad", "").split(",") if x.strip().isdigit()}
-        for pos in picks.SQUAD_SLOTS:
-            st.session_state[f"sq_{pos}"] = [
-                pid for pid in table.loc[table["position"] == pos, "player_id"] if pid in saved
-            ]
-        st.session_state["squad_init"] = True
-
     if "bank" not in st.session_state:
         try:
             st.session_state["bank"] = max(0.0, float(st.query_params.get("bank", 0.0)))
@@ -500,16 +615,6 @@ with tab_squad:
         '<p class="sr-note">*At current prices. FPL values your squad at selling prices (you keep only half of any rise), '
         'so its figure can be a little lower. It doesn\'t matter if it\'s over £100m: only the bank limits transfers.</p>'
     )
-
-    def add_player(pos: str) -> None:
-        pid = st.session_state.get(f"add_{pos}")
-        current = st.session_state[f"sq_{pos}"]
-        if pid is not None and pid not in current and len(current) < picks.SQUAD_SLOTS[pos]:
-            st.session_state[f"sq_{pos}"] = current + [pid]
-        st.session_state[f"add_{pos}"] = None
-
-    def remove_player(pos: str, pid: int) -> None:
-        st.session_state[f"sq_{pos}"] = [x for x in st.session_state[f"sq_{pos}"] if x != pid]
 
     by_id = table.set_index("player_id")
     sel_cols = st.columns(4, gap="medium")

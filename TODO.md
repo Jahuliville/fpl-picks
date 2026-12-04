@@ -4,6 +4,9 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Card spacing fix**: shorter labels, column/row gaps, labels truncate instead of overlapping; OUT/IN rows aligned on recommendation cards. *(2026-12-04)*
+- [x] **Goals, assists, bonus, defensive contributions** on every card (season totals; last N on hover); keepers show CS, saves, bonus, conceded. *(2026-12-04)*
+- [x] **Player finder** (Player tab): filters for name, position, team, max price, min goals/assists/FPL form/score, available only; sort options; results as player cards with Add to My Squad; Show more paging; per-player charts kept in an expander. *(2026-12-04)*
 - [x] **Recommendation cards**: OUT vs IN stat-strip cards side by side with ▲/▼ differences, reasons, cost and bank after; "Try this swap in My Squad" button (app only). **No limit** on number of recommendations. *(2026-12-04)*
 - [x] **Stat strip cards in My Squad** (picked from 3 layouts on the design canvas): labelled Score / FPL form / Pts/GW / xGI/90, Last N points row, Next 3 fixture chips. *(2026-12-04)*
 - [x] **Red/yellow flags** with hover tooltip: issue, chance of playing, expected return GW and games likely missed (parsed from FPL news). Replaces the DOUBT label. *(2026-12-04)*
@@ -23,6 +26,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] Def con shows real numbers (needs `defensive_contribution` in the FPL feed; shows – if absent).
 - [ ] Flag tooltips show on hover in the deployed app, and return GWs match the FPL site.
 - [ ] My Squad: squad survives a page refresh via the bookmarked URL.
 - [ ] Recommended transfers and reasons look sensible against your real squad; tune thresholds if too many or too few.
