@@ -91,7 +91,11 @@ def recent_form(history: pd.DataFrame, last_gw: int, n: int) -> pd.DataFrame:
     agg["pts_trim"] = gw_pts.groupby(level=0).apply(_trimmed_mean)
     agg["returns"] = gw_pts.groupby(level=0).apply(lambda v: int((v >= RETURN_PTS).sum()))
     agg["xgi_per_90"] = (agg["xgi"] / agg["mins"].where(agg["mins"] > 0) * 90).fillna(0)
-    agg["minutes_share"] = (agg["mins"] / (90 * agg["gws"])).clip(upper=1)
+    # Likelihood of playing = how often he starts: a GW with 60+ mins counts fully (full appearance
+    # points, so a 70-minute regular is 100%), 1-59 mins counts half. Raw minutes are kept in `mins`.
+    gw_min = h.groupby(["player_id", "gameweek"])["minutes"].sum()
+    played = gw_min.groupby(level=0).apply(lambda m: float((m >= 60).sum() + 0.5 * ((m > 0) & (m < 60)).sum()))
+    agg["minutes_share"] = (played / agg["gws"]).clip(upper=1)
     return agg.reset_index()
 
 
@@ -249,7 +253,7 @@ def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
     if bench:
         return r
     if p.minutes_share < SELL["minutes"]:
-        r.append(f"only {p.minutes_share:.0%} of available minutes over the last {n} GWs")
+        r.append(f"starting only {p.minutes_share:.0%} of the last {n} GWs (60+ mins)")
     if is_poor_form(p):
         r.append(f"poor form: {p.pts_per_gw:.1f} pts/GW over the last {n} "
                  f"(bottom {max(1, round(p.pct_form * 100))}% of regular {p.position}s)")
@@ -285,24 +289,63 @@ def compare(i, o, n: int, horizon: int) -> tuple[int, list[str], list[str]]:
         elif mine <= theirs - margin:
             worse.append(text)
     if i.minutes_share >= 0.85 and o.minutes_share < 0.85:
-        better.append(f"nailed: {i.minutes_share:.0%} vs {o.minutes_share:.0%} of minutes")
+        better.append(f"nailed: starts {i.minutes_share:.0%} vs {o.minutes_share:.0%} of GWs")
     return len(better), better, worse
+
+
+CANDIDATES_SHOWN = 5  # rows in the "top candidates" table on each recommendation
+
+
+def _evaluate(out, c, n: int, horizon: int, out_missing: bool):
+    """Check every candidate against the rules. Returns (qualifying options, top candidates with status)."""
+    need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * out.xp)
+    options, shown = [], []
+    for rank, cand in enumerate(c.sort_values(["xp", "price"], ascending=[False, True]).head(60).itertuples()):
+        wins, better, worse = compare(cand, out, n, horizon)
+        fail = None
+        if cand.xp < out.xp + need:
+            fail = f"projected gain +{cand.xp - out.xp:.1f} is under +{need:.1f}"
+        elif not out_missing:
+            if cand.xp_base < out.xp_base + MIN_BASE_GAIN:
+                fail = "gain comes mostly from fixtures"
+            elif wins < MIN_WINS:
+                fail = f"clearly better on only {wins} of the compared stats (need {MIN_WINS})"
+            elif cand.pts_trim < out.pts_trim - MAX_WORSE:
+                fail = "worse recent form"
+            elif cand.season_ppg < out.season_ppg - MAX_WORSE:
+                fail = "worse season pts/match"
+            elif cand.model_ppm < out.model_ppm - MAX_WORSE:
+                fail = "worse underlying numbers"
+        if fail is None:
+            why_buy = [f"projected {cand.xp:.1f} vs {out.xp:.1f} pts/GW over the next {horizon} (+{cand.xp - out.xp:.1f})"] + better
+            if worse:
+                why_buy.append("but worse on " + " / ".join(worse))
+            options.append((cand.xp - out.xp, -cand.price, cand, why_buy))
+        if rank < CANDIDATES_SHOWN:
+            shown.append({"id": cand.player_id, "name": cand.web_name, "team": cand.team, "price": cand.price,
+                          "xp": cand.xp, "model": cand.model_ppm, "form": cand.pts_trim, "season": cand.season_ppg,
+                          "fdr": cand.avg_fdr, "xgi": cand.xgi_per_90, "fail": fail})
+    options.sort(key=lambda o: (o[0], o[1]), reverse=True)
+    return options, shown
 
 
 def transfer_suggestions(
     table: pd.DataFrame, squad_ids: list[int], bank: float, n: int, horizon: int, min_minutes: float = 0.5
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Reasoned single transfers, compared like for like.
+    """Reasoned single transfers, compared like for like, with a recommendation per position.
 
-    Only squad players with a reason to sell are considered. A replacement must be the same position,
-    available, affordable from the bank, keep max 3 per club, and against the outgoing player:
+    1. Needed: squad players with a reason to sell (injury, starts, form, fixtures).
+    2. Optional: for any position with no needed transfer, the weakest projected (non-bench) player.
+    A replacement must be the same position, available, affordable from the bank, keep max 3 per club and:
       * add at least max(MIN_XP_GAIN, MIN_XP_GAIN_PCT x their projection) projected pts/GW,
-      * be better on at least MIN_WINS of: recent form, season pts/match, FPL form, fixtures, xGI/90
-        (an injured/unavailable outgoing player only needs the projection gain),
-      * not be worse by MAX_WORSE+ on recent form or season pts/match (unless the outgoing player is out).
-    The best replacement is the one with the largest projected gain.
+      * add at least MIN_BASE_GAIN underlying pts/GW (fixtures alone never count),
+      * be clearly better on at least MIN_WINS compared stats and not worse on robust form, season
+        pts/match or the underlying model (an injured/unavailable outgoing player only needs the gain).
+    The best is the largest projected gain; each replacement is used once (most urgent first).
 
-    Returns (suggestions, flagged): flagged = players with sell reasons but no qualifying replacement.
+    Returns (suggestions, flagged). suggestions.kind is "needed" or "optional"; suggestions.candidates
+    lists the top candidates checked, with why any didn't qualify. flagged = needed sells with no
+    qualifying replacement.
     """
     squad = table[table["player_id"].isin(squad_ids)]
     club_counts = squad["team_id"].value_counts()
@@ -311,82 +354,86 @@ def transfer_suggestions(
         & table["available"]
         & (table["minutes_share"] >= max(min_minutes, SELL["minutes"]))
     ]
-
     gks = squad[squad["position"] == "GKP"].sort_values(["minutes_share", "score"], ascending=False)
     backup_gk = set(gks["player_id"].iloc[1:])
     bench_ids = backup_gk | set(squad.loc[(squad["position"] != "GKP") & (squad["price"] <= BENCH_FODDER_PRICE), "player_id"])
 
-    # 1) For each player with a reason to sell, rank qualifying replacements.
-    plans, flagged = [], []
+    def pool_for(out):
+        c = pool[(pool["position"] == out.position) & (pool["price"] - out.price <= bank + 1e-9)]
+        same_club = (c["team_id"] == out.team_id).astype(int)
+        return c[c["team_id"].map(club_counts).fillna(0) - same_club < MAX_PER_TEAM]
+
+    def missing(out):
+        return not out.available and (pd.isna(out.chance_of_playing_next_round) or out.chance_of_playing_next_round <= 25)
+
+    rows, flagged, used, used_for = [], [], set(), {}
+
+    def assign(plans, kind):
+        for urgency, out, why_sell, options, shown in sorted(plans, key=lambda x: x[0], reverse=True):
+            pick = next(((cand, why_buy) for _, _, cand, why_buy in options if cand.player_id not in used), None)
+            if pick is None:
+                if kind == "needed":
+                    flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
+                                    "position": out.position, "sell_reason": "; ".join(why_sell)})
+                continue
+            i, why_buy = pick
+            used.add(i.player_id)
+            used_for[i.player_id] = out.web_name
+            alts = [f"{c.web_name} ({c.team}, £{c.price:.1f}m, +{g:.1f})"
+                    + (f", already suggested for {used_for[c.player_id]}" if c.player_id in used_for else "")
+                    for g, _, c, _ in options if c.player_id != i.player_id][:ALTERNATIVES]
+            for row in shown:
+                row["status"] = ("recommended" if row["id"] == i.player_id
+                                 else f"suggested for {used_for[row['id']]}" if row["id"] in used_for and row["fail"] is None
+                                 else "qualifies" if row["fail"] is None else row["fail"])
+            rows.append({
+                "kind": kind, "position": out.position,
+                "out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
+                "out_team_id": out.team_id, "out_price": out.price, "out_score": out.score,
+                "in_id": i.player_id, "in_name": i.web_name, "in_team": i.team,
+                "in_team_id": i.team_id, "in_price": i.price, "in_score": i.score,
+                "gain": round(i.xp - out.xp, 2), "score_gain": round(i.score - out.score, 1),
+                "out_xp": out.xp, "in_xp": i.xp,
+                "cost_change": round(i.price - out.price, 1),
+                "bank_after": round(bank - (i.price - out.price), 1),
+                "sell_reason": "; ".join(why_sell), "buy_reason": "; ".join(why_buy),
+                "alternatives": ", ".join(alts), "candidates": [dict(r) for r in shown], "priority": urgency,
+            })
+            if MAX_SUGGESTIONS and len(rows) >= MAX_SUGGESTIONS:
+                return
+
+    # 1) needed transfers
+    plans = []
     for out in squad.itertuples():
         why_sell = sell_reasons(out, n, horizon, bench=out.player_id in bench_ids)
         if not why_sell:
             continue
-        c = pool[(pool["position"] == out.position) & (pool["price"] - out.price <= bank + 1e-9)]
-        same_club = (c["team_id"] == out.team_id).astype(int)
-        c = c[c["team_id"].map(club_counts).fillna(0) - same_club < MAX_PER_TEAM]
-        need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * out.xp)
-        c = c[c["xp"] >= out.xp + need].sort_values(["xp", "price"], ascending=[False, True])
-        out_missing = not out.available and (pd.isna(out.chance_of_playing_next_round) or out.chance_of_playing_next_round <= 25)
-
-        options = []
-        for cand in c.head(40).itertuples():
-            wins, better, worse = compare(cand, out, n, horizon)
-            if not out_missing:
-                if wins < MIN_WINS:
-                    continue
-                if cand.xp_base < out.xp_base + MIN_BASE_GAIN:  # better fixtures alone isn't enough
-                    continue
-                if (cand.pts_trim < out.pts_trim - MAX_WORSE) or (cand.season_ppg < out.season_ppg - MAX_WORSE) \
-                        or (cand.model_ppm < out.model_ppm - MAX_WORSE):
-                    continue
-            why_buy = [f"projected {cand.xp:.1f} vs {out.xp:.1f} pts/GW over the next {horizon} (+{cand.xp - out.xp:.1f})"] + better
-            if worse:
-                why_buy.append("but worse on " + " / ".join(worse))
-            options.append((cand.xp - out.xp, -cand.price, cand, why_buy))
-        options.sort(key=lambda o: (o[0], o[1]), reverse=True)
+        options, shown = _evaluate(out, pool_for(out), n, horizon, missing(out))
         if not options:
             flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
                             "position": out.position, "sell_reason": "; ".join(why_sell)})
             continue
-        urgency = (10 if not out.available else 0) + options[0][0]
-        plans.append((urgency, out, why_sell, options))
+        plans.append(((10 if not out.available else 0) + options[0][0], out, why_sell, options, shown))
+    assign(plans, "needed")
 
-    # 2) Most urgent first; each replacement is used once (next best option otherwise).
-    rows, used = [], set()
-    for urgency, out, why_sell, options in sorted(plans, key=lambda x: x[0], reverse=True):
-        pick = next(((cand, why_buy) for _, _, cand, why_buy in options if cand.player_id not in used), None)
-        if pick is None or (MAX_SUGGESTIONS and len(rows) >= MAX_SUGGESTIONS):
-            flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
-                            "position": out.position, "sell_reason": "; ".join(why_sell)})
+    # 2) optional upgrade for positions with nothing needed: the weakest projected starter
+    done = {r["position"] for r in rows}
+    plans = []
+    for pos in SQUAD_SLOTS:
+        if pos in done:
             continue
-        i, why_buy = pick
-        used.add(i.player_id)
-        alts = [
-            f"{c.web_name} ({c.team}, £{c.price:.1f}m, +{g:.1f})"
-            for g, _, c, _ in options if c.player_id != i.player_id and c.player_id not in used
-        ][:ALTERNATIVES]
-        gain = i.xp - out.xp
-        rows.append({
-            "position": out.position,
-            "out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
-            "out_team_id": out.team_id, "out_price": out.price, "out_score": out.score,
-            "in_id": i.player_id, "in_name": i.web_name, "in_team": i.team,
-            "in_team_id": i.team_id, "in_price": i.price, "in_score": i.score,
-            "gain": round(gain, 2),
-            "score_gain": round(i.score - out.score, 1),
-            "out_xp": out.xp, "in_xp": i.xp,
-            "cost_change": round(i.price - out.price, 1),
-            "bank_after": round(bank - (i.price - out.price), 1),
-            "sell_reason": "; ".join(why_sell),
-            "buy_reason": "; ".join(why_buy),
-            "alternatives": ", ".join(alts),
-            "priority": urgency,
-        })
+        cands = squad[(squad["position"] == pos) & ~squad["player_id"].isin(bench_ids)].sort_values("xp")
+        for out in cands.head(2).itertuples():  # weakest two, in case the weakest has no upgrade
+            options, shown = _evaluate(out, pool_for(out), n, horizon, False)
+            if options:
+                why_sell = [f"lowest projected points of your {pos}s ({out.xp:.1f} pts/GW over the next {horizon})"]
+                plans.append((options[0][0], out, why_sell, options, shown))
+                break
+    assign(plans, "optional")
 
-    cols = ["position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
-            "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "score_gain", "out_xp", "in_xp", "cost_change",
-            "bank_after", "sell_reason", "buy_reason", "alternatives", "priority"]
+    cols = ["kind", "position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
+            "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "score_gain", "out_xp", "in_xp",
+            "cost_change", "bank_after", "sell_reason", "buy_reason", "alternatives", "candidates", "priority"]
     sugg = pd.DataFrame(rows, columns=cols).reset_index(drop=True)
     return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason"])
 
@@ -543,7 +590,7 @@ def projected_points(df: pd.DataFrame, horizon: int) -> pd.Series:
 
     base  = see underlying_points (underlying model, robust recent form, season pts/match)
     x fixtures  : 1.25 - 0.13 * (avg FDR - 1), times fixtures in horizon / horizon (blanks, doubles)
-    x playing   : min(1, minutes share / 0.85); flagged players x chance of playing (0 if red)
+    x playing   : start share (60+ mins = 1, 1-59 = 0.5); flagged players x chance of playing (0 if red)
     """
     fdr = df["avg_fdr"].fillna(3.0)
     fixtures = (FDR_MULT[0] - FDR_MULT[1] * (fdr - 1)) * (df["n_fix"] / max(horizon, 1))
@@ -607,7 +654,7 @@ def underlying_points(df: pd.DataFrame) -> pd.Series:
     """Expected pts/GW ignoring fixtures: 50% underlying model + 35% robust recent form + 15% season
     pts/match, x likelihood of playing. FPL form is not used (one haul inflates it)."""
     base = BLEND["model"] * df["model_ppm"] + BLEND["recent"] * df["pts_trim"] + BLEND["season"] * df["season_ppg"]
-    play = (df["minutes_share"] / 0.85).clip(upper=1)
+    play = df["minutes_share"].clip(0, 1)
     chance = df["chance_of_playing_next_round"].where(~df["available"])
     play = play * (chance.fillna(100) / 100).where(~df["available"], 1)
     return (base * play).round(2)

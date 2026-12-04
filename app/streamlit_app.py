@@ -78,6 +78,7 @@ CSS = f"""
 .sr-rec-grid {{ display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }}
 .sr-rec-side {{ flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 10px; }}
 .sr-rec-arrow {{ align-self: center; font-size: 34px; color: {ACCENT} !important; }}
+.sr-cand td, .sr-cand th {{ white-space: nowrap; }}
 .sr-tag {{ align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 2px 8px; border-radius: 3px; }}
 .sr-chip-fx {{ display: inline-block; min-width: 50px; text-align: center; padding: 3px 4px; border-radius: 4px; font-size: 11px; font-weight: 600; }}
 .sr-pt {{ display: inline-block; min-width: 20px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; font-size: 11px; font-weight: 700; }}
@@ -335,12 +336,45 @@ def standings_html(t: pd.DataFrame) -> str:
     return f'<table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
 
 
+def candidates_html(rows, out_p) -> str:
+    """Top candidates checked for this transfer, with why any didn't qualify."""
+    if not rows:
+        return ""
+    head = "".join(f"<th>{h}</th>" for h in ["Player", "£", "Proj", "Model", "Form*", "Season", "FDR", "xGI/90", "Status"])
+    body = [
+        f'<tr style="color:{MUTED}"><td><em>{escape(out_p.web_name)} (out)</em></td><td>{out_p.price:.1f}</td>'
+        f'<td>{out_p.xp:.1f}</td><td>{out_p.model_ppm:.1f}</td><td>{out_p.pts_trim:.1f}</td><td>{out_p.season_ppg:.1f}</td>'
+        f'<td>{out_p.avg_fdr:.1f}</td><td>{out_p.xgi_per_90:.2f}</td><td>current</td></tr>'
+    ]
+    for c in rows:
+        st_ = c.get("status") or c.get("fail") or ""
+        colour = "#1B7A3D" if st_ == "recommended" else INK if st_ in ("qualifies",) or st_.startswith("suggested") else MUTED
+        weight = "700" if st_ == "recommended" else "400"
+        body.append(
+            f'<tr><td style="font-weight:{weight}">{escape(c["name"])} <span class="sr-meta">{escape(c["team"])}</span></td>'
+            f'<td>{c["price"]:.1f}</td><td><strong>{c["xp"]:.1f}</strong></td><td>{c["model"]:.1f}</td><td>{c["form"]:.1f}</td>'
+            f'<td>{c["season"]:.1f}</td><td>{c["fdr"]:.1f}</td><td>{c["xgi"]:.2f}</td>'
+            f'<td style="text-align:left;color:{colour} !important">{escape(st_)}</td></tr>'
+        )
+    return (
+        f'<details class="sr-why" style="margin-top:8px"><summary style="cursor:pointer"><strong>Top candidates checked</strong> '
+        f'(projected pts/GW, highest first)</summary>'
+        f'<div class="sr-grid-wrap"><table class="sr-tbl sr-cand" style="margin-top:6px"><thead><tr>{head}</tr></thead>'
+        f'<tbody>{"".join(body)}</tbody></table></div>'
+        f'<p class="sr-note">Proj = projected pts/GW over the fixture horizon · Model = underlying expected pts/match '
+        f'(xG, xA, clean sheets, bonus, def con) · Form* = last {n} played GWs excl. best and worst · Season = pts/match.</p></details>'
+    )
+
+
 def rec_card(s, out_p, in_p) -> str:
     """Recommendation: OUT and IN stat-strip cards side by side, with deltas and reasons."""
     sign = "+" if s.cost_change >= 0 else "−"
+    kind = getattr(s, "kind", "needed")
+    tag = ('<span class="sr-tag" style="background:#A3172B;color:#fff !important">NEEDED</span>' if kind == "needed"
+           else '<span class="sr-tag" style="background:#EAE4D6">OPTIONAL</span>')
     return (
         f'<div class="sr-rec">'
-        f'<div class="sr-rec-head">'
+        f'<div class="sr-rec-head">{tag}'
         f'<span class="sr-cond" style="font-size:34px;line-height:1;color:{ACCENT}" '
         f'title="Projected points per GW gained over the fixture horizon">+{s.gain:.1f}</span>'
         f'<span class="sr-meta" style="margin-left:-8px">pts/GW</span>'
@@ -359,6 +393,7 @@ def rec_card(s, out_p, in_p) -> str:
         f'</div>'
         + (f'<div class="sr-why" style="border-top:1px solid {RULE};margin-top:10px;padding-top:8px">'
            f'<strong>Also considered</strong> (projected gain): {escape(s.alternatives)}</div>' if s.alternatives else "")
+        + candidates_html(getattr(s, "candidates", None) or [], out_p)
         + '</div>'
     )
 
@@ -674,21 +709,32 @@ with tab_squad:
             f'and not be worse on robust form, season pts/match or the model. It must also be affordable from your £{bank:.1f}m bank '
             f'and keep max {picks.MAX_PER_TEAM} per club. The best is the largest projected gain. Injured or doubtful players come first.</p>'
         )
-        if sugg.empty:
-            html(f'<p style="font-size:15px;margin:8px 0"><strong>No transfers recommended for GW{next_gw}.</strong> '
-                 'Nothing in your squad needs moving on these numbers, so consider saving the free transfer.</p>')
-        else:
-            def apply_swap(pos: str, out_id: int, in_id: int, cost: float) -> None:
-                st.session_state[f"sq_{pos}"] = [in_id if x == out_id else x for x in st.session_state[f"sq_{pos}"]]
-                st.session_state["bank"] = round(max(0.0, st.session_state["bank"] - cost), 1)
+        def apply_swap(pos: str, out_id: int, in_id: int, cost: float) -> None:
+            st.session_state[f"sq_{pos}"] = [in_id if x == out_id else x for x in st.session_state[f"sq_{pos}"]]
+            st.session_state["bank"] = round(max(0.0, st.session_state["bank"] - cost), 1)
 
-            html(f'<p class="sr-note"><strong>{len(sugg)} recommendation{"s" if len(sugg) != 1 else ""}.</strong> '
-                 'Each is a standalone single transfer: "bank after" assumes only that one is made. '
-                 '"Try this swap" updates My Squad here only. It doesn\'t change anything in FPL.</p>')
-            for r in sugg.itertuples():
-                html(rec_card(r, by_id_row(r.out_id), by_id_row(r.in_id)))
-                st.button("Try this swap in My Squad", key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
-                          args=(r.position, r.out_id, r.in_id, r.cost_change))
+        def show_rec(r) -> None:
+            html(rec_card(r, by_id_row(r.out_id), by_id_row(r.in_id)))
+            st.button("Try this swap in My Squad", key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
+                      args=(r.position, r.out_id, r.in_id, r.cost_change))
+
+        html('<p class="sr-note">One section per position. <strong>Needed</strong> = a player with a reason to sell; '
+             '<strong>Optional</strong> = no one needs moving, but this upgrades your weakest projected player there. '
+             'Each is a standalone single transfer ("bank after" assumes only that one). '
+             '"Try this swap" changes My Squad here only, not in FPL.</p>')
+        for pos, title in POSITION_TITLES.items():
+            recs = sugg[sugg["position"] == pos].sort_values("priority", ascending=False)
+            html(f'<div class="sr-cond sr-h2" style="margin-top:22px">{title}</div>')
+            if recs.empty:
+                html(f'<p class="sr-why" style="margin:6px 0 2px">No transfer worth making for your {title.lower()} '
+                     f'on these numbers. Keep them for GW{next_gw}.</p>')
+                continue
+            first, rest = recs.iloc[0], recs.iloc[1:]
+            show_rec(first)
+            if len(rest):
+                with st.expander(f"{len(rest)} more {title.lower()} recommendation{'s' if len(rest) != 1 else ''}"):
+                    for _, r in rest.iterrows():
+                        show_rec(r)
 
         if not flagged.empty:
             html(
