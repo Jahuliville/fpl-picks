@@ -4,6 +4,7 @@ Run locally from the repo root:  streamlit run app/streamlit_app.py
 """
 
 import hmac
+import math
 import importlib
 from html import escape
 
@@ -129,6 +130,9 @@ def get_data(version: str):
 
 data, meta = get_data(picks.load_metadata().get("run_utc", ""))
 last_finished, next_gw = picks.gw_context(data["gameweeks"])
+# Price sliders go up to £20m, or higher if any player ever costs more (never hide expensive players)
+_top_price = float(data["players"]["now_cost"].max()) / 10 if "now_cost" in data["players"] else 0.0
+PRICE_CAP = max(20.0, math.ceil(_top_price * 2) / 2)
 last_played = picks.last_played_gw(data["player_gw_history"])  # may be the current GW before FPL marks it finished
 long = picks.team_fixtures_long(data["fixtures"], data["teams"])
 league = picks.standings(data["fixtures"], data["teams"])
@@ -483,7 +487,7 @@ with f2:
     with st.popover("Filters"):
         n = st.slider("Form window (last N GWs)", 1, 10, 5)
         horizon = st.slider("Fixture horizon (next N GWs)", 1, 8, 5)
-        max_price = st.slider("Max price (£m)", 4.0, 15.5, 15.5, 0.5)
+        max_price = st.slider("Max price (£m)", 4.0, PRICE_CAP, PRICE_CAP, 0.5)
         min_minutes = st.slider("Min minutes share", 0.0, 1.0, 0.5, 0.05)
         top_n = st.slider("Players per position", 3, 10, 5)
         only_available = st.toggle("Available only", value=True)
@@ -682,7 +686,7 @@ with tab_player:
     with f3:
         pf_teams = st.multiselect("Team", sorted(table["team"].unique()), key="pf_team", placeholder="All teams")
     with f4:
-        pf_price = st.slider("Max price (£m)", 4.0, 15.5, 15.5, 0.5, key="pf_price")
+        pf_price = st.slider("Max price (£m)", 4.0, PRICE_CAP, PRICE_CAP, 0.5, key="pf_price")
     g1, g2, g3, g4, g5, g6 = st.columns(6, vertical_alignment="bottom")
     with g1:
         min_goals = st.number_input("Min goals", 0, 50, 0, key="pf_goals")

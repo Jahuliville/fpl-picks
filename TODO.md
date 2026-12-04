@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Fix: Haaland (£15.6m) hidden**: both max-price sliders (Filters and Player finder) were capped at £15.5m; now £20m, or higher automatically if any player costs more. *(2026-12-04)*
+- [x] **Cup data confirmed** (4 Dec 16:30 UTC run): Carabao Cup 34, Champions League 40, Europa League 24, Conference League 6, FA Cup 0 (PL clubs enter in January), no errors. The same 104 matches as the earlier run, so the Champions League was in the data before; the app's 1-hour data cache was the likely reason it didn't show. *(2026-12-04)*
 - [x] **Fix: Champions League games missing**: the extract dropped the whole competition on one parsing error; now skips only bad items and records per-competition counts and errors in `_run_metadata.json` (shown on the Fixtures tab). App data cache now refreshes on every new extract. **ROTATION RISK** flag for regular starters with a midweek game before the next-but-one deadline. *(2026-12-04)*
 - [x] **Step 2: fixture congestion**: +CC QF / +UCL LP markers in the fixture grid, MIDWEEK line on player cards, tag on compact rows, Cup & European games schedule on the Fixtures tab. Information only for now. *(2026-12-04)*
 - [x] **Cup extract verified live** (4 Dec 15:57 UTC run): 104 cup/European matches involving PL clubs, 34 round windows, all 20 ESPN clubs matched to FPL. *(2026-12-04)*
@@ -40,7 +42,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
-- [ ] After the next extract: `cup_by_competition` shows Champions League > 0 and `cup_errors` is empty; UCL games appear between GW14 and GW15.
+- [ ] UCL games appear in the app (GW14 column, MIDWEEK lines, ROTATION RISK flags).
 - [ ] Import works from Streamlit Cloud (FPL can block some cloud servers; if so, the app shows an error and manual entry still works).
 - [ ] Free transfers roll forward correctly at the next deadline.
 - [ ] King: Barnes-type upgrades recommended, Lewis-Potter / Ayari-type sideways moves not. Tune `MARGINS` / `MIN_XP_GAIN` / `BLEND` if too strict or too loose.
