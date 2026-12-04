@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Like-for-like recommendations** (after King → Ayari looked like a sideways move): projected points per GW from recent form, season pts/match, FPL form, fixtures and likelihood of playing; replacement needs +1.0 pts/GW (or 25%), +0.5 underlying (so fixtures alone never count), clear wins on 3 of 5 stats with real margins, and no big drop in form. *Why buy* is now an X vs Y comparison; card header shows the projected gain. *(2026-12-04)*
 - [x] **Fix: goals/assists/bonus/def con showing –**. The data has them (checked `players.parquet`); Streamlit Cloud was keeping an old copy of `app/picks.py` after the push. The app now reloads `picks.py` on every run. *(2026-12-04)*
 - [x] **Card spacing fix**: shorter labels, column/row gaps, labels truncate instead of overlapping; OUT/IN rows aligned on recommendation cards. *(2026-12-04)*
 - [x] **Goals, assists, bonus, defensive contributions** on every card (season totals; last N on hover); keepers show CS, saves, bonus, conceded. *(2026-12-04)*
@@ -27,6 +28,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] King → Ayari no longer recommended; remaining recommendations look like genuine upgrades. Tune `MARGINS` / `MIN_XP_GAIN` if too strict or too loose.
 - [ ] Flag tooltips show on hover in the deployed app, and return GWs match the FPL site.
 - [ ] My Squad: squad survives a page refresh via the bookmarked URL.
 - [ ] Recommended transfers and reasons look sensible against your real squad; tune thresholds if too many or too few.

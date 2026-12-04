@@ -162,9 +162,15 @@ MAX_PER_TEAM = 3
 
 # Transfer logic thresholds (percentiles are within position, 0-1)
 SELL = {"form_pct": 0.35, "form_ppg": 3.0, "fixtures_pct": 0.30, "minutes": 0.60}
-BUY = {"form_pct": 0.70, "xgi_pct": 0.70, "fixtures_pct": 0.70, "minutes": 0.85}
-MIN_GAIN = 10.0        # replacement must beat the outgoing player's score by this much
-MIN_BUY_REASONS = 2    # replacement needs at least this many positive reasons
+# Like-for-like comparison (replaces the old "score +10 and 2 league-wide positives" rule)
+MIN_XP_GAIN = 1.0      # projected pts/GW the replacement must add ...
+MIN_XP_GAIN_PCT = 0.25 # ... or this share of the outgoing player's projection, whichever is larger
+MIN_BASE_GAIN = 0.5    # underlying pts/GW gain ignoring fixtures: fixtures alone never justify a transfer
+MIN_WINS = 3           # replacement must be clearly better on at least this many of the compared stats
+MAX_WORSE = 0.5        # and not worse than this (pts/GW) on recent form or season pts/match
+# What counts as "clearly better" on each compared stat (smaller differences are noise)
+MARGINS = {"form_l": 1.0, "season": 0.7, "fpl_form": 1.0, "fixtures": 0.5, "xgi": 0.10}
+FDR_MULT = (1.25, 0.13)  # projection multiplier = 1.25 - 0.13 * (avg FDR - 1): FDR2 1.12, FDR3 0.99, FDR5 0.73
 MAX_SUGGESTIONS = None  # no cap: every player with a reason to sell and a qualifying replacement is shown
 BENCH_FODDER_PRICE = 4.5  # players at or below this are treated as deliberate bench picks
 STATUS_TEXT = {"d": "Doubtful", "i": "Injured", "s": "Suspended", "u": "Unavailable", "n": "Not in squad"}
@@ -223,29 +229,46 @@ def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
     return r
 
 
-def buy_reasons(p, n: int, horizon: int) -> list[str]:
-    """Positive case for bringing a player in."""
-    r = []
-    if p.pct_form >= BUY["form_pct"]:
-        r.append(f"in form: {p.pts_per_gw:.1f} pts/GW over the last {n} (top {_top_pct(p.pct_form)}% of regular {p.position}s)")
-    if p.pct_xgi >= BUY["xgi_pct"] and p.position != "GKP":
-        r.append(f"threat: {p.xgi_per_90:.2f} xGI/90 (top {_top_pct(p.pct_xgi)}%)")
-    if p.pct_fixtures >= BUY["fixtures_pct"] and p.n_fix > 0:
-        extra = f", includes a double" if p.n_fix > horizon else ""
-        r.append(f"good run: avg FDR {p.avg_fdr:.1f} over the next {horizon}{extra} ({_first_fixtures(p)})")
-    if p.minutes_share >= BUY["minutes"]:
-        r.append(f"nailed: {p.minutes_share:.0%} of minutes")
-    return r
+def compare(i, o, n: int, horizon: int) -> tuple[int, list[str], list[str]]:
+    """Compare replacement i against outgoing o on like-for-like stats.
+
+    Returns (wins, reasons where i is better, reasons where i is worse).
+    """
+    fi = i.form if pd.notna(getattr(i, "form", None)) else i.pts_per_gw
+    fo = o.form if pd.notna(getattr(o, "form", None)) else o.pts_per_gw
+    m = MARGINS
+    checks = [
+        (i.pts_per_gw, o.pts_per_gw, f"last-{n} form {i.pts_per_gw:.1f} vs {o.pts_per_gw:.1f} pts/GW", m["form_l"]),
+        (i.season_ppg, o.season_ppg, f"season {i.season_ppg:.1f} vs {o.season_ppg:.1f} pts/match", m["season"]),
+        (float(fi), float(fo), f"FPL form {float(fi):.1f} vs {float(fo):.1f}", m["fpl_form"]),
+        (-i.avg_fdr if pd.notna(i.avg_fdr) else -5, -o.avg_fdr if pd.notna(o.avg_fdr) else -5,
+         f"fixtures avg FDR {i.avg_fdr:.1f} vs {o.avg_fdr:.1f} ({_first_fixtures(i)})", m["fixtures"]),
+    ]
+    if i.position != "GKP":
+        checks.append((i.xgi_per_90, o.xgi_per_90, f"xGI/90 {i.xgi_per_90:.2f} vs {o.xgi_per_90:.2f}", m["xgi"]))
+    better, worse = [], []
+    for mine, theirs, text, margin in checks:
+        if mine >= theirs + margin:
+            better.append(text)
+        elif mine <= theirs - margin:
+            worse.append(text)
+    if i.minutes_share >= 0.85 and o.minutes_share < 0.85:
+        better.append(f"nailed: {i.minutes_share:.0%} vs {o.minutes_share:.0%} of minutes")
+    return len(better), better, worse
 
 
 def transfer_suggestions(
     table: pd.DataFrame, squad_ids: list[int], bank: float, n: int, horizon: int, min_minutes: float = 0.5
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Reasoned single transfers.
+    """Reasoned single transfers, compared like for like.
 
     Only squad players with a reason to sell are considered. A replacement must be the same position,
-    available, affordable from the bank (in price - out price <= bank), keep max 3 per club, beat the
-    outgoing score by MIN_GAIN and have at least MIN_BUY_REASONS positive reasons.
+    available, affordable from the bank, keep max 3 per club, and against the outgoing player:
+      * add at least max(MIN_XP_GAIN, MIN_XP_GAIN_PCT x their projection) projected pts/GW,
+      * be better on at least MIN_WINS of: recent form, season pts/match, FPL form, fixtures, xGI/90
+        (an injured/unavailable outgoing player only needs the projection gain),
+      * not be worse by MAX_WORSE+ on recent form or season pts/match (unless the outgoing player is out).
+    The best replacement is the one with the largest projected gain.
 
     Returns (suggestions, flagged): flagged = players with sell reasons but no qualifying replacement.
     """
@@ -270,23 +293,30 @@ def transfer_suggestions(
         c = pool[(pool["position"] == out.position) & (pool["price"] - out.price <= bank + 1e-9)]
         same_club = (c["team_id"] == out.team_id).astype(int)
         c = c[c["team_id"].map(club_counts).fillna(0) - same_club < MAX_PER_TEAM]
-        c = c[c["score"] >= out.score + MIN_GAIN].sort_values(["score", "price"], ascending=[False, True])
+        need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * out.xp)
+        c = c[c["xp"] >= out.xp + need].sort_values(["xp", "price"], ascending=[False, True])
+        out_missing = not out.available and (pd.isna(out.chance_of_playing_next_round) or out.chance_of_playing_next_round <= 25)
 
-        # Among the 10 highest scorers, prefer the most positives (e.g. form AND fixtures), then score.
-        # When selling for poor form, the replacement must be in clearly better form.
         options = []
-        for rank, cand in enumerate(c.head(10).itertuples()):
-            if is_poor_form(out) and cand.pts_per_gw < out.pts_per_gw + 1.5:
-                continue
-            why_buy = buy_reasons(cand, n, horizon)
-            if len(why_buy) >= MIN_BUY_REASONS:
-                options.append((len(why_buy), -rank, cand, why_buy))
+        for cand in c.head(40).itertuples():
+            wins, better, worse = compare(cand, out, n, horizon)
+            if not out_missing:
+                if wins < MIN_WINS:
+                    continue
+                if cand.xp_base < out.xp_base + MIN_BASE_GAIN:  # better fixtures alone isn't enough
+                    continue
+                if (cand.pts_per_gw < out.pts_per_gw - MAX_WORSE) or (cand.season_ppg < out.season_ppg - MAX_WORSE):
+                    continue
+            why_buy = [f"projected {cand.xp:.1f} vs {out.xp:.1f} pts/GW over the next {horizon} (+{cand.xp - out.xp:.1f})"] + better
+            if worse:
+                why_buy.append("but worse on " + " / ".join(worse))
+            options.append((cand.xp - out.xp, -cand.price, cand, why_buy))
         options.sort(key=lambda o: (o[0], o[1]), reverse=True)
         if not options:
             flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
                             "position": out.position, "sell_reason": "; ".join(why_sell)})
             continue
-        urgency = (25 if not out.available else 0) + (options[0][2].score - out.score)
+        urgency = (10 if not out.available else 0) + options[0][0]
         plans.append((urgency, out, why_sell, options))
 
     # 2) Most urgent first; each replacement is used once (next best option otherwise).
@@ -299,14 +329,16 @@ def transfer_suggestions(
             continue
         i, why_buy = pick
         used.add(i.player_id)
-        gain = i.score - out.score
+        gain = i.xp - out.xp
         rows.append({
             "position": out.position,
             "out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
             "out_team_id": out.team_id, "out_price": out.price, "out_score": out.score,
             "in_id": i.player_id, "in_name": i.web_name, "in_team": i.team,
             "in_team_id": i.team_id, "in_price": i.price, "in_score": i.score,
-            "gain": round(gain, 1),
+            "gain": round(gain, 2),
+            "score_gain": round(i.score - out.score, 1),
+            "out_xp": out.xp, "in_xp": i.xp,
             "cost_change": round(i.price - out.price, 1),
             "bank_after": round(bank - (i.price - out.price), 1),
             "sell_reason": "; ".join(why_sell),
@@ -315,7 +347,7 @@ def transfer_suggestions(
         })
 
     cols = ["position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
-            "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "cost_change",
+            "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "score_gain", "out_xp", "in_xp", "cost_change",
             "bank_after", "sell_reason", "buy_reason", "priority"]
     sugg = pd.DataFrame(rows, columns=cols).reset_index(drop=True)
     return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason"])
@@ -418,6 +450,11 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     last_finished, next_gw = gw_context(data["gameweeks"])
 
     form = recent_form(data["player_gw_history"], last_finished, n)
+    hist = data["player_gw_history"]
+    season = hist.groupby("player_id").agg(
+        season_apps=("minutes", lambda m: int((m > 0).sum())),
+        season_pts=("total_points", "sum"),
+    ).reset_index()
     fx = upcoming(team_fixtures_long(data["fixtures"], teams), next_gw, horizon)
 
     df = (
@@ -430,11 +467,13 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
         ]]
         .merge(teams[["team_id", "short_name"]].rename(columns={"short_name": "team"}), on="team_id")
         .merge(form, on="player_id", how="left")
+        .merge(season, on="player_id", how="left")
         .merge(fx, on="team_id", how="left")
     )
     num = ["pts", "mins", "xgi", "apps", "pts_per_gw", "xgi_per_90", "minutes_share", "n_fix", "fixture_ease"]
-    num += [c for c in df.columns if c.startswith("l_")]
+    num += [c for c in df.columns if c.startswith("l_")] + ["season_apps", "season_pts"]
     df[num] = df[num].fillna(0)
+    df["season_ppg"] = (df["season_pts"] / df["season_apps"].where(df["season_apps"] > 0)).fillna(0)
 
     chance = df["chance_of_playing_next_round"]
     df["available"] = (df["status"] == "a") & (chance.isna() | (chance >= 75))
@@ -453,5 +492,30 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["score"] = sum(WEIGHTS[k] * v for k, v in comps.items()) * 100
     df.loc[~df["available"], "score"] *= 0.5  # doubtful/injured players sink but stay visible
     df["score"] = df["score"].round(1)
+    df["xp"] = projected_points(df, horizon)
+    df["xp_base"] = underlying_points(df)
 
     return df.sort_values("score", ascending=False).reset_index(drop=True)
+
+
+def projected_points(df: pd.DataFrame, horizon: int) -> pd.Series:
+    """Projected points per GW over the fixture horizon.
+
+    base  = 45% recent pts/GW + 35% season pts per match + 20% FPL form (recent pts/GW if form missing)
+    x fixtures  : 1.25 - 0.13 * (avg FDR - 1), times fixtures in horizon / horizon (blanks, doubles)
+    x playing   : min(1, minutes share / 0.85); flagged players x chance of playing (0 if red)
+    """
+    fdr = df["avg_fdr"].fillna(3.0)
+    fixtures = (FDR_MULT[0] - FDR_MULT[1] * (fdr - 1)) * (df["n_fix"] / max(horizon, 1))
+    return (underlying_points(df) * fixtures).round(2)
+
+
+def underlying_points(df: pd.DataFrame) -> pd.Series:
+    """Expected pts/GW ignoring fixtures: blended form x likelihood of playing."""
+    form = df["form"] if "form" in df.columns else df["pts_per_gw"]
+    form = pd.to_numeric(form, errors="coerce").fillna(df["pts_per_gw"])
+    base = 0.45 * df["pts_per_gw"] + 0.35 * df["season_ppg"] + 0.20 * form
+    play = (df["minutes_share"] / 0.85).clip(upper=1)
+    chance = df["chance_of_playing_next_round"].where(~df["available"])
+    play = play * (chance.fillna(100) / 100).where(~df["available"], 1)
+    return (base * play).round(2)

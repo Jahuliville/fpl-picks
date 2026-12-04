@@ -96,11 +96,16 @@ Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour =
 **Recommended transfers** (`transfer_suggestions` in `app/picks.py`) are reasoned single transfers, not one per player:
 
 1. **Reason to sell** (any of): injured, doubtful or suspended; under 60% of minutes; form under 3.0 pts/GW **or** in the bottom 35% of regular starters in the position; fixtures in the bottom 30%, or a blank. Backup keepers and bench picks at £4.5m or less are only flagged when unavailable.
-2. **Replacement**: same position, 1.5+ pts/GW better when the sell reason is form, available, at least 60% of minutes (or the Filters minutes setting, if higher), affordable from the bank, max 3 per club, score at least 10 higher, and **at least 2 positives**: form in the top 30%, xGI/90 in the top 30% (not for keepers), fixtures in the top 30%, or 85%+ of minutes.
-3. Among the 10 best-scoring candidates, the one with the most positives wins (e.g. form **and** fixtures). Each replacement is used once; if it's taken, the next best is used. **No cap**: every qualifying transfer is shown, injured or doubtful players first, then by score gain.
+2. **Replacement, compared like for like with the player going out**: same position, available, at least 60% of minutes (or the Filters setting), affordable from the bank, max 3 per club, and:
+   - **Projected points** (`xp`) at least **+1.0 pts/GW or +25%** over the fixture horizon. Projection = (45% last-N pts/GW + 35% season pts per match + 20% FPL form) × fixture multiplier (1.25 − 0.13 × (avg FDR − 1), × fixtures/horizon for blanks and doubles) × likelihood of playing (minutes share ÷ 0.85, capped at 1; flagged players × chance of playing).
+   - **Underlying output** (the same projection ignoring fixtures, `xp_base`) at least **+0.5 pts/GW**, so easier fixtures alone never justify a transfer.
+   - **Clearly better on at least 3** of: last-N form (+1.0 pts/GW), season pts/match (+0.7), FPL form (+1.0), fixtures (avg FDR 0.5 lower), xGI/90 (+0.10, not for keepers). Smaller differences count as noise.
+   - **Not worse by 0.5+** on last-N form or season pts/match.
+   - If the outgoing player is injured or ≤25% to play, only the projection gain is required.
+3. The replacement with the **largest projected gain** is chosen; each replacement is used once. **No cap**. Injured or doubtful players come first. *Why buy* lists the projection and every stat where the replacement is better (X vs Y), plus anything it's worse on.
 4. Each recommendation is a **comparison card**: OUT and IN stat-strip cards side by side (score, FPL form, pts/GW, xGI/90 with ▲/▼ differences on the IN side; last N points; next 3 fixtures), with *Why sell* and *Why buy*. Each is a standalone single transfer ("bank after" assumes only that one). **Try this swap in My Squad** applies it in the app only (squad and bank), so you can review before doing it in FPL. Players with a reason to sell but no qualifying replacement go on a **Watch list**. If nothing qualifies, the app says to save the transfer.
 
-Thresholds are constants at the top of the squad section in `app/picks.py` (`SELL`, `BUY`, `MIN_GAIN`, `MIN_BUY_REASONS`, `MAX_SUGGESTIONS` = None for no cap, `BENCH_FODDER_PRICE`). Prices are current prices, not FPL selling prices.
+Thresholds are constants at the top of the squad section in `app/picks.py` (`SELL`, `MIN_XP_GAIN`, `MIN_XP_GAIN_PCT`, `MIN_BASE_GAIN`, `MIN_WINS`, `MARGINS`, `MAX_WORSE`, `FDR_MULT`, `MAX_SUGGESTIONS` = None for no cap, `BENCH_FODDER_PRICE`). Prices are current prices, not FPL selling prices.
 
 ## Troubleshooting
 
