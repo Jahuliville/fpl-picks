@@ -878,7 +878,10 @@ def cup_status(cup: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
                     rows.append({"team_id": t.team_id, "competition": comp, "alive": True, "stage_idx": 0,
                                  "stage": stages[0][0], "stage_size": stages[0][1], "note": "enters in the Third Round"})
                 continue
-            m = c[(c["home_team_id"] == t.team_id) | (c["away_team_id"] == t.team_id)].sort_values("kickoff_utc")
+            # team ids are blank (NA) for non-PL clubs, so compare NA-safely
+            home_ids = pd.to_numeric(c["home_team_id"], errors="coerce")
+            away_ids = pd.to_numeric(c["away_team_id"], errors="coerce")
+            m = c[((home_ids == t.team_id) | (away_ids == t.team_id)).fillna(False).astype(bool)].sort_values("kickoff_utc")
             if m.empty:
                 rows.append({"team_id": t.team_id, "competition": comp, "alive": False, "stage_idx": None,
                              "stage": None, "stage_size": None, "note": "out (or not entered)"})
@@ -886,7 +889,8 @@ def cup_status(cup: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
             last = m.iloc[-1]
             idx = _stage_index(comp, last["round"])
             first_leg = "1st" in str(last["round"]) or "L1" in str(last["round"])
-            is_home = last["home_team_id"] == t.team_id
+            h_id = last["home_team_id"]
+            is_home = bool(pd.notna(h_id) and int(h_id) == int(t.team_id))
             my_name = last["home_name"] if is_home else last["away_name"]
             if bool(last["completed"]) and not first_leg and last["winner_name"]:
                 won = last["winner_name"] == my_name

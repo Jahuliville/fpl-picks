@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Fix: app crash in Blanks & doubles** (TypeError on NA): cup matches against non-PL clubs have blank team ids; `cup_status()` now compares them NA-safely. Tests now use the real nullable id type. *(2026-12-04)*
 - [x] **Step 3: blank & double predictor** (Fixtures tab): confirmed blanks/doubles and unscheduled fixtures from FPL; predicted blanks from the Carabao final and FA Cup QF/SF weekends with each club's chance from its cup progress; predicted doubles in the forecast replay slots; your squad's exposure per GW. *(2026-12-04)*
 - [x] **Fix: Haaland (£15.6m) hidden**: both max-price sliders (Filters and Player finder) were capped at £15.5m; now £20m, or higher automatically if any player costs more. *(2026-12-04)*
 - [x] **Cup data confirmed** (4 Dec 16:30 UTC run): Carabao Cup 34, Champions League 40, Europa League 24, Conference League 6, FA Cup 0 (PL clubs enter in January), no errors. The same 104 matches as the earlier run, so the Champions League was in the data before; the app's 1-hour data cache was the likely reason it didn't show. *(2026-12-04)*
