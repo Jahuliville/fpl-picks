@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Explain missing players** (Barnes absent from King's options): Top candidates table now includes the strongest ineligible players with the exact reason (bank shortfall, 3-per-club, flag, starts); watch list shows the same table. *(2026-12-04)*
 - [x] **Start-based minutes** (Rudoni over Barnes for King): likelihood of playing = share of GWs with 60+ mins (1–59 = half) instead of minutes ÷ 90, which penalised 70-minute regulars like Barnes ~25%. *(2026-12-04)*
 - [x] **Recommendations per position** (GK, DEF, MID, FWD): needed first, else an optional upgrade for the weakest projected starter, else "No transfer worth making"; **Top candidates checked** table on each card shows why each candidate did or didn't win. *(2026-12-04)*
 - [x] **Fix: current-GW scores missing from form** (Van Hecke's 0): form window is now each player's last N played GWs, including the current GW before FPL marks it finished; per-GW points boxes follow the same window. *(2026-12-04)*

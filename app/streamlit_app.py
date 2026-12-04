@@ -348,7 +348,8 @@ def candidates_html(rows, out_p) -> str:
     ]
     for c in rows:
         st_ = c.get("status") or c.get("fail") or ""
-        colour = "#1B7A3D" if st_ == "recommended" else INK if st_ in ("qualifies",) or st_.startswith("suggested") else MUTED
+        colour = ("#1B7A3D" if st_ == "recommended" else "#A3172B" if st_.startswith("not eligible")
+                  else INK if st_ in ("qualifies",) or st_.startswith("suggested") else MUTED)
         weight = "700" if st_ == "recommended" else "400"
         body.append(
             f'<tr><td style="font-weight:{weight}">{escape(c["name"])} <span class="sr-meta">{escape(c["team"])}</span></td>'
@@ -358,7 +359,7 @@ def candidates_html(rows, out_p) -> str:
         )
     return (
         f'<details class="sr-why" style="margin-top:8px"><summary style="cursor:pointer"><strong>Top candidates checked</strong> '
-        f'(projected pts/GW, highest first)</summary>'
+        f'(projected pts/GW, highest first, including strong players ruled out by budget, club limit, flags or starts)</summary>'
         f'<div class="sr-grid-wrap"><table class="sr-tbl sr-cand" style="margin-top:6px"><thead><tr>{head}</tr></thead>'
         f'<tbody>{"".join(body)}</tbody></table></div>'
         f'<p class="sr-note">Proj = projected pts/GW over the fixture horizon · Model = underlying expected pts/match '
@@ -743,7 +744,8 @@ with tab_squad:
                 + "".join(
                     f'<div class="sr-row"><div class="sr-body"><span class="sr-name">{escape(f.out_name)} '
                     f'<span class="sr-meta">({escape(f.out_team)}, {f.position})</span></span>'
-                    f'<div class="sr-why">{escape(f.sell_reason)}</div></div></div>'
+                    f'<div class="sr-why">{escape(f.sell_reason)}</div>'
+                    f'{candidates_html(f.candidates if isinstance(f.candidates, list) else [], by_id_row(f.out_id))}</div></div>'
                     for f in flagged.itertuples()
                 )
             )

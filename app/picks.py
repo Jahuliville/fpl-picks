@@ -363,6 +363,37 @@ def transfer_suggestions(
         same_club = (c["team_id"] == out.team_id).astype(int)
         return c[c["team_id"].map(club_counts).fillna(0) - same_club < MAX_PER_TEAM]
 
+    min_share = max(min_minutes, SELL["minutes"])
+
+    def excluded(out, eligible_ids):
+        """Top projected players at this position who were filtered out before comparison, with why."""
+        broad = table[(table["position"] == out.position) & ~table["player_id"].isin(squad_ids)]
+        rows_ = []
+        for cand in broad.sort_values("xp", ascending=False).head(CANDIDATES_SHOWN).itertuples():
+            if cand.player_id in eligible_ids or cand.xp <= out.xp:
+                continue
+            extra_cost = cand.price - out.price
+            in_club = club_counts.get(cand.team_id, 0) - (1 if cand.team_id == out.team_id else 0)
+            if not cand.available:
+                ch = cand.chance_of_playing_next_round
+                why = f"flagged ({STATUS_TEXT.get(cand.status, 'flagged').lower()}" + (f", {ch:.0f}%" if pd.notna(ch) else "") + ")"
+            elif cand.minutes_share < min_share:
+                why = f"starts only {cand.minutes_share:.0%} of the last {n} GWs"
+            elif extra_cost > bank + 1e-9:
+                why = f"needs £{extra_cost:.1f}m, you have £{bank:.1f}m in the bank"
+            elif in_club >= MAX_PER_TEAM:
+                why = f"you already have {MAX_PER_TEAM} {cand.team} players"
+            else:
+                continue
+            rows_.append({"id": cand.player_id, "name": cand.web_name, "team": cand.team, "price": cand.price,
+                          "xp": cand.xp, "model": cand.model_ppm, "form": cand.pts_trim, "season": cand.season_ppg,
+                          "fdr": cand.avg_fdr, "xgi": cand.xgi_per_90, "fail": "not eligible: " + why})
+        return rows_
+
+    def with_excluded(out, eligible, shown):
+        rows_ = shown + excluded(out, set(eligible["player_id"]))
+        return sorted(rows_, key=lambda r: -r["xp"])[:CANDIDATES_SHOWN + 3]
+
     def missing(out):
         return not out.available and (pd.isna(out.chance_of_playing_next_round) or out.chance_of_playing_next_round <= 25)
 
@@ -408,10 +439,13 @@ def transfer_suggestions(
         why_sell = sell_reasons(out, n, horizon, bench=out.player_id in bench_ids)
         if not why_sell:
             continue
-        options, shown = _evaluate(out, pool_for(out), n, horizon, missing(out))
+        elig = pool_for(out)
+        options, shown = _evaluate(out, elig, n, horizon, missing(out))
+        shown = with_excluded(out, elig, shown)
         if not options:
             flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
-                            "position": out.position, "sell_reason": "; ".join(why_sell)})
+                            "position": out.position, "sell_reason": "; ".join(why_sell),
+                            "candidates": [dict(r, status=r["fail"]) for r in shown]})
             continue
         plans.append(((10 if not out.available else 0) + options[0][0], out, why_sell, options, shown))
     assign(plans, "needed")
@@ -424,7 +458,9 @@ def transfer_suggestions(
             continue
         cands = squad[(squad["position"] == pos) & ~squad["player_id"].isin(bench_ids)].sort_values("xp")
         for out in cands.head(2).itertuples():  # weakest two, in case the weakest has no upgrade
-            options, shown = _evaluate(out, pool_for(out), n, horizon, False)
+            elig = pool_for(out)
+            options, shown = _evaluate(out, elig, n, horizon, False)
+            shown = with_excluded(out, elig, shown)
             if options:
                 why_sell = [f"lowest projected points of your {pos}s ({out.xp:.1f} pts/GW over the next {horizon})"]
                 plans.append((options[0][0], out, why_sell, options, shown))
@@ -435,7 +471,7 @@ def transfer_suggestions(
             "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "score_gain", "out_xp", "in_xp",
             "cost_change", "bank_after", "sell_reason", "buy_reason", "alternatives", "candidates", "priority"]
     sugg = pd.DataFrame(rows, columns=cols).reset_index(drop=True)
-    return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason"])
+    return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason", "candidates"])
 
 
 # --------------------------------------------------------------------------- availability & recent points
