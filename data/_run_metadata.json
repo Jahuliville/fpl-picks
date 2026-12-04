@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-04T15:45:27+00:00",
+  "run_utc": "2026-12-04T15:57:19+00:00",
   "current_gameweek": 13,
   "row_counts": {
     "players": 677,
@@ -7,9 +7,11 @@
     "gameweeks": 38,
     "fixtures": 380,
     "player_gw_history": 8588,
-    "cup_fixtures": 0,
-    "cup_fixtures_pl": 0,
-    "cup_rounds": 0
+    "cup_fixtures": 104,
+    "cup_fixtures_pl": 104,
+    "cup_rounds": 34,
+    "cup_espn_clubs": 20,
+    "cup_unmatched_clubs": 0
   },
-  "duration_s": 32.2
+  "duration_s": 29.9
 }
