@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Form fix (e.g. Rice at 1.8 pts/GW not flagged)**: percentiles now against regular starters only; poor form = under 3.0 pts/GW or bottom 35%; form-based sells need a replacement 1.5+ pts/GW better; candidates with most positives (form + fixtures) preferred; replacements no longer clash between suggestions; low form shown in red. *(2026-12-04)*
 - [x] **My Squad layout**: vertical list per position with ✕ remove buttons and a search-to-add box. Replaces the multiselect chips, which hid earlier entries. The separate "Your squad" section is merged into this list. *(2026-12-04)*
 - [x] **Bank-based budget**: enter money in the bank and transfers are checked as incoming ≤ outgoing + bank, so a squad worth over £100m (e.g. £101.9m + £0.6m) works. Bank is saved in the URL too. *(2026-12-04)*
 - [x] **Reasoned transfers**: only players with a reason to sell; replacements need +10 score and 2+ positives. Each shows *Why sell* / *Why buy*; up to 5, injured or doubtful first; watch list; "save the transfer" if none. Backup keeper and £4.5m-or-cheaper bench picks only flagged when unavailable. *(2026-12-04)*

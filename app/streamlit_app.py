@@ -128,6 +128,13 @@ def dots(fixtures) -> str:
     return f'<span class="sr-dots">{"".join(out)}</span>'
 
 
+def form_html(p) -> str:
+    """Points per GW, in red when it counts as poor form."""
+    if picks.is_poor_form(p):
+        return f'<span style="color:#A3172B !important;font-weight:600">{p.pts_per_gw:.1f} pts/gw</span>'
+    return f"{p.pts_per_gw:.1f} pts/gw"
+
+
 def player_row(p, fixtures) -> str:
     colour = ACCENT if p.score >= 80 else INK
     flag = "" if p.available else '<span class="sr-flag">DOUBT</span>'
@@ -136,7 +143,7 @@ def player_row(p, fixtures) -> str:
         f'<span class="sr-cond sr-score" style="color:{colour}">{p.score:.0f}</span>'
         f'<div class="sr-body">'
         f'<div class="sr-line"><span class="sr-name">{escape(p.web_name)}{flag}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
-        f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {p.pts_per_gw:.1f} pts/gw · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
+        f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {form_html(p)} · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
         f'</div></div>'
     )
 
@@ -419,7 +426,8 @@ with tab_squad:
         html(
             f'<div class="sr-cond sr-h2" style="margin-top:32px">Recommended transfers · GW{next_gw}</div>'
             f'<p class="sr-note">Only players with a reason to sell are considered: injured or doubtful, few minutes, '
-            f'poor form or a tough run of fixtures. A replacement must score at least {picks.MIN_GAIN:.0f} higher, '
+            f'poor form (under {picks.SELL["form_ppg"]:.1f} pts/GW or bottom {picks.SELL["form_pct"]:.0%} of regular starters) or a tough run of fixtures. '
+            f'A replacement must score at least {picks.MIN_GAIN:.0f} higher (and be 1.5+ pts/GW better when selling for form), '
             f'have at least {picks.MIN_BUY_REASONS} clear positives, be affordable from your £{bank:.1f}m bank '
             f'and keep max {picks.MAX_PER_TEAM} per club. Injured or doubtful players come first.</p>'
         )
@@ -432,7 +440,7 @@ with tab_squad:
         if not flagged.empty:
             html(
                 '<div class="sr-cond" style="font-size:22px;margin-top:24px">Watch list</div>'
-                '<p class="sr-note">Reasons to sell, but no replacement clearly better within budget yet.</p>'
+                '<p class="sr-note">Reasons to sell, but lower priority than the transfers above or no clearly better replacement within your bank.</p>'
                 + "".join(
                     f'<div class="sr-row"><div class="sr-body"><span class="sr-name">{escape(f.out_name)} '
                     f'<span class="sr-meta">({escape(f.out_team)}, {f.position})</span></span>'

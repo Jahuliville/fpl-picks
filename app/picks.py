@@ -8,12 +8,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 TABLES = ["players", "teams", "gameweeks", "fixtures", "player_gw_history"]
 
 # Weights for the pick score (each component is a 0-1 percentile within position).
+REGULAR_MINUTES = 0.5  # percentiles are measured against players with at least this minutes share
 WEIGHTS = {"form": 0.35, "xgi": 0.25, "fixtures": 0.25, "minutes": 0.15}
 
 
@@ -148,7 +150,7 @@ SQUAD_SLOTS = {"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}
 MAX_PER_TEAM = 3
 
 # Transfer logic thresholds (percentiles are within position, 0-1)
-SELL = {"form_pct": 0.35, "fixtures_pct": 0.30, "minutes": 0.60}
+SELL = {"form_pct": 0.35, "form_ppg": 3.0, "fixtures_pct": 0.30, "minutes": 0.60}
 BUY = {"form_pct": 0.70, "xgi_pct": 0.70, "fixtures_pct": 0.70, "minutes": 0.85}
 MIN_GAIN = 10.0        # replacement must beat the outgoing player's score by this much
 MIN_BUY_REASONS = 2    # replacement needs at least this many positive reasons
@@ -168,6 +170,10 @@ def squad_issues(squad: pd.DataFrame) -> list[str]:
     for team, c in counts[counts > MAX_PER_TEAM].items():
         issues.append(f"{team}: {c} players (max {MAX_PER_TEAM} per club)")
     return issues
+
+
+def is_poor_form(p) -> bool:
+    return p.pct_form < SELL["form_pct"] or p.pts_per_gw < SELL["form_ppg"]
 
 
 def _top_pct(pct: float) -> int:
@@ -195,8 +201,9 @@ def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
         return r
     if p.minutes_share < SELL["minutes"]:
         r.append(f"only {p.minutes_share:.0%} of available minutes over the last {n} GWs")
-    if p.pct_form < SELL["form_pct"]:
-        r.append(f"poor form: {p.pts_per_gw:.1f} pts/GW over the last {n}")
+    if is_poor_form(p):
+        r.append(f"poor form: {p.pts_per_gw:.1f} pts/GW over the last {n} "
+                 f"(bottom {max(1, round(p.pct_form * 100))}% of regular {p.position}s)")
     if p.n_fix == 0:
         r.append(f"no fixtures in the next {horizon} GWs")
     elif p.pct_fixtures < SELL["fixtures_pct"]:
@@ -209,7 +216,7 @@ def buy_reasons(p, n: int, horizon: int) -> list[str]:
     """Positive case for bringing a player in."""
     r = []
     if p.pct_form >= BUY["form_pct"]:
-        r.append(f"in form: {p.pts_per_gw:.1f} pts/GW over the last {n} (top {_top_pct(p.pct_form)}% of {p.position}s)")
+        r.append(f"in form: {p.pts_per_gw:.1f} pts/GW over the last {n} (top {_top_pct(p.pct_form)}% of regular {p.position}s)")
     if p.pct_xgi >= BUY["xgi_pct"] and p.position != "GKP":
         r.append(f"threat: {p.xgi_per_90:.2f} xGI/90 (top {_top_pct(p.pct_xgi)}%)")
     if p.pct_fixtures >= BUY["fixtures_pct"] and p.n_fix > 0:
@@ -243,7 +250,8 @@ def transfer_suggestions(
     backup_gk = set(gks["player_id"].iloc[1:])
     bench_ids = backup_gk | set(squad.loc[(squad["position"] != "GKP") & (squad["price"] <= BENCH_FODDER_PRICE), "player_id"])
 
-    rows, flagged = [], []
+    # 1) For each player with a reason to sell, rank qualifying replacements.
+    plans, flagged = [], []
     for out in squad.itertuples():
         why_sell = sell_reasons(out, n, horizon, bench=out.player_id in bench_ids)
         if not why_sell:
@@ -253,18 +261,33 @@ def transfer_suggestions(
         c = c[c["team_id"].map(club_counts).fillna(0) - same_club < MAX_PER_TEAM]
         c = c[c["score"] >= out.score + MIN_GAIN].sort_values(["score", "price"], ascending=[False, True])
 
-        best = None
-        for cand in c.itertuples():
+        # Among the 10 highest scorers, prefer the most positives (e.g. form AND fixtures), then score.
+        # When selling for poor form, the replacement must be in clearly better form.
+        options = []
+        for rank, cand in enumerate(c.head(10).itertuples()):
+            if is_poor_form(out) and cand.pts_per_gw < out.pts_per_gw + 1.5:
+                continue
             why_buy = buy_reasons(cand, n, horizon)
             if len(why_buy) >= MIN_BUY_REASONS:
-                best = (cand, why_buy)
-                break
-        if best is None:
+                options.append((len(why_buy), -rank, cand, why_buy))
+        options.sort(key=lambda o: (o[0], o[1]), reverse=True)
+        if not options:
             flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
                             "position": out.position, "sell_reason": "; ".join(why_sell)})
             continue
+        urgency = (25 if not out.available else 0) + (options[0][2].score - out.score)
+        plans.append((urgency, out, why_sell, options))
 
-        i, why_buy = best
+    # 2) Most urgent first; each replacement is used once (next best option otherwise).
+    rows, used = [], set()
+    for urgency, out, why_sell, options in sorted(plans, key=lambda x: x[0], reverse=True):
+        pick = next(((cand, why_buy) for _, _, cand, why_buy in options if cand.player_id not in used), None)
+        if pick is None or len(rows) >= MAX_SUGGESTIONS:
+            flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
+                            "position": out.position, "sell_reason": "; ".join(why_sell)})
+            continue
+        i, why_buy = pick
+        used.add(i.player_id)
         gain = i.score - out.score
         rows.append({
             "position": out.position,
@@ -277,21 +300,27 @@ def transfer_suggestions(
             "bank_after": round(bank - (i.price - out.price), 1),
             "sell_reason": "; ".join(why_sell),
             "buy_reason": "; ".join(why_buy),
-            # unavailable players are the most urgent to move
-            "priority": gain + (25 if not out.available else 0),
+            "priority": urgency,
         })
 
     cols = ["position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
             "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "cost_change",
             "bank_after", "sell_reason", "buy_reason", "priority"]
-    sugg = (
-        pd.DataFrame(rows, columns=cols)
-        .sort_values("priority", ascending=False)
-        .drop_duplicates("in_id")
-        .head(MAX_SUGGESTIONS)
-        .reset_index(drop=True)
-    )
+    sugg = pd.DataFrame(rows, columns=cols).reset_index(drop=True)
     return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason"])
+
+
+def pct_vs_regulars(df: pd.DataFrame, col: str) -> pd.Series:
+    """Share of regular starters in the same position with a value <= this one (0-1)."""
+    out = pd.Series(0.0, index=df.index)
+    regular = df["minutes_share"] >= REGULAR_MINUTES
+    for _, g in df.groupby("position"):
+        ref = np.sort(g.loc[regular.loc[g.index], col].to_numpy(dtype=float))
+        if len(ref) == 0:
+            out.loc[g.index] = g[col].rank(pct=True)
+        else:
+            out.loc[g.index] = np.searchsorted(ref, g[col].to_numpy(dtype=float), side="right") / len(ref)
+    return out.clip(0, 1)
 
 
 def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFrame:
@@ -317,12 +346,13 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["available"] = (df["status"] == "a") & (chance.isna() | (chance >= 75))
 
     # Percentile within position so GKP/DEF/MID/FWD are scored on their own scale
-    by_pos = df.groupby("position")
+    # Percentile within position, measured against REGULAR starters only. Ranking against every
+    # player lets non-playing squad fillers (0 pts) make a poor regular look average.
     comps = {
-        "form": by_pos["pts_per_gw"].rank(pct=True),
-        "xgi": by_pos["xgi_per_90"].rank(pct=True),
-        "fixtures": by_pos["fixture_ease"].rank(pct=True),
-        "minutes": by_pos["minutes_share"].rank(pct=True),
+        "form": pct_vs_regulars(df, "pts_per_gw"),
+        "xgi": pct_vs_regulars(df, "xgi_per_90"),
+        "fixtures": pct_vs_regulars(df, "fixture_ease"),
+        "minutes": pct_vs_regulars(df, "minutes_share"),
     }
     for k, v in comps.items():
         df[f"pct_{k}"] = v  # kept for transfer reasoning
