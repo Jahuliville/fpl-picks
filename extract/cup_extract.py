@@ -1,0 +1,231 @@
+"""
+Cup & European fixtures extract (ESPN public scoreboard feed, no key).
+
+Pulls the FA Cup, Carabao Cup, Champions League, Europa League and Conference League for the
+season, matches teams to the 20 FPL clubs and writes:
+
+    data/cup_fixtures.parquet   one row per match: competition, round, kickoff, teams, scores,
+                                status, FPL team ids (null if not a PL club)
+    data/cup_rounds.parquet     one row per competition round: label and date window
+
+Notes on the feed (checked Dec 2026): it is unofficial and can change. Long date ranges are
+rejected, so it is fetched a month at a time (falling back to a week at a time). Match statuses
+can lag, so "still in the competition" should be judged from later-round appearances, not only
+from the status field.
+
+Run on its own:  python extract/cup_extract.py
+It is also called from fpl_extract.py; a failure here never stops the FPL extract.
+"""
+
+from __future__ import annotations
+
+import difflib
+import logging
+import re
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard"
+COMPETITIONS = {
+    "eng.fa": "FA Cup",
+    "eng.league_cup": "Carabao Cup",
+    "uefa.champions": "Champions League",
+    "uefa.europa": "Europa League",
+    "uefa.europa.conf": "Conference League",
+}
+OUT_DIR = Path(__file__).resolve().parents[1] / "data"
+
+# FPL names/short forms -> the full names ESPN uses. Matching also falls back to fuzzy matching.
+ALIASES = {
+    "man city": "manchester city", "man utd": "manchester united", "spurs": "tottenham hotspur",
+    "nott'm forest": "nottingham forest", "nottm forest": "nottingham forest", "wolves": "wolverhampton wanderers",
+    "newcastle": "newcastle united", "brighton": "brighton and hove albion", "west ham": "west ham united",
+    "bournemouth": "afc bournemouth", "leeds": "leeds united", "ipswich": "ipswich town",
+    "leicester": "leicester city", "coventry": "coventry city", "norwich": "norwich city",
+    "sheffield utd": "sheffield united", "luton": "luton town", "hull": "hull city", "stoke": "stoke city",
+    "west brom": "west bromwich albion", "swansea": "swansea city", "cardiff": "cardiff city",
+    "sheffield wed": "sheffield wednesday", "qpr": "queens park rangers", "derby": "derby county",
+}
+
+log = logging.getLogger("cup_extract")
+
+
+def norm(name: str) -> str:
+    s = name.lower().replace("&", "and")
+    s = re.sub(r"\b(fc|afc|a\.f\.c\.)\b", lambda m: "afc" if m.group(0).startswith("a") else "", s)
+    s = re.sub(r"[^a-z' ]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def build_team_matcher(teams: pd.DataFrame):
+    """Return f(espn_display_name) -> FPL team_id or None, for the 20 PL clubs."""
+    targets = {}
+    for t in teams.itertuples():
+        for raw in {t.name, getattr(t, "short_name", t.name)}:
+            n = norm(raw)
+            targets[ALIASES.get(n, n)] = t.team_id
+            targets[n] = t.team_id
+    keys = list(targets)
+
+    def match(espn_name: str):
+        n = norm(espn_name)
+        n2 = n.replace("afc ", "")
+        for cand in (n, n2):
+            if cand in targets:
+                return targets[cand]
+        for k in keys:  # "brighton and hove albion" vs "brighton and hove albion fc"
+            if len(k) > 5 and (n.startswith(k) or k.startswith(n2)):
+                return targets[k]
+        best = difflib.get_close_matches(n, keys, n=1, cutoff=0.88)
+        return targets[best[0]] if best else None
+
+    return match
+
+
+def season_bounds(today: date | None = None) -> tuple[date, date]:
+    """Aug 1 to May 31 of the current season."""
+    today = today or datetime.now(timezone.utc).date()
+    start_year = today.year if today.month >= 7 else today.year - 1
+    return date(start_year, 8, 1), date(start_year + 1, 5, 31)
+
+
+def month_windows(start: date, end: date):
+    d = start
+    while d <= end:
+        nxt = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+        yield d, min(nxt - timedelta(days=1), end)
+        d = nxt
+
+
+def get(session: requests.Session, slug: str, d1: date, d2: date) -> dict:
+    r = session.get(ESPN.format(slug=slug), params={"dates": f"{d1:%Y%m%d}-{d2:%Y%m%d}", "limit": 500}, timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+
+def fetch_competition(session: requests.Session, slug: str, start: date, end: date) -> tuple[list[dict], list[dict]]:
+    """All events in [start, end] plus the round calendar. Month windows, falling back to weeks."""
+    events: dict[str, dict] = {}
+    calendar: list[dict] = []
+    for d1, d2 in month_windows(start, end):
+        chunks = [(d1, d2)]
+        try:
+            payloads = [get(session, slug, d1, d2)]
+        except requests.RequestException:
+            chunks = [(d1 + timedelta(days=i), min(d1 + timedelta(days=i + 6), d2)) for i in range(0, (d2 - d1).days + 1, 7)]
+            payloads = []
+            for a, b in chunks:
+                try:
+                    payloads.append(get(session, slug, a, b))
+                except requests.RequestException as exc:
+                    log.warning("%s %s-%s failed: %s", slug, a, b, exc)
+        for p in payloads:
+            for e in p.get("events", []):
+                events[e["id"]] = e
+            if not calendar:
+                calendar = parse_calendar(p)
+    return list(events.values()), calendar
+
+
+def parse_calendar(payload: dict) -> list[dict]:
+    """Round windows from leagues[0].calendar (entries may be nested one level)."""
+    rounds = []
+    for lg in payload.get("leagues", [])[:1]:
+        for item in lg.get("calendar", []) or []:
+            if isinstance(item, dict):
+                for entry in item.get("entries", [item]):
+                    if isinstance(entry, dict) and entry.get("label") and entry.get("startDate"):
+                        rounds.append({"round": entry["label"], "start": entry["startDate"], "end": entry.get("endDate")})
+    return rounds
+
+
+def round_label(event: dict, calendar: list[dict]) -> str:
+    slug = (event.get("season") or {}).get("slug") or ""
+    if slug:
+        return slug.replace("-", " ").title()
+    when = pd.Timestamp(event["date"])
+    for r in calendar:
+        if pd.Timestamp(r["start"]) <= when <= pd.Timestamp(r["end"] or r["start"]):
+            return r["round"]
+    return ""
+
+
+def parse_events(events: list[dict], competition: str, slug: str, calendar: list[dict], match_team) -> list[dict]:
+    rows = []
+    for e in events:
+        comp = (e.get("competitions") or [{}])[0]
+        sides = {c.get("homeAway"): c for c in comp.get("competitors", [])}
+        home, away = sides.get("home", {}), sides.get("away", {})
+        status = (e.get("status") or {}).get("type") or {}
+        hn = (home.get("team") or {}).get("displayName", "")
+        an = (away.get("team") or {}).get("displayName", "")
+        winner = hn if home.get("winner") else an if away.get("winner") else None
+        rows.append({
+            "competition": competition, "slug": slug, "event_id": e.get("id"),
+            "round": round_label(e, calendar),
+            "kickoff_utc": pd.Timestamp(e["date"]).tz_convert("UTC") if pd.Timestamp(e["date"]).tzinfo else pd.Timestamp(e["date"], tz="UTC"),
+            "state": status.get("state"), "completed": bool(status.get("completed")),
+            "status": status.get("description") or status.get("name"),
+            "home_name": hn, "away_name": an,
+            "home_score": pd.to_numeric(home.get("score"), errors="coerce"),
+            "away_score": pd.to_numeric(away.get("score"), errors="coerce"),
+            "winner_name": winner,
+            "home_team_id": match_team(hn) if hn else None,
+            "away_team_id": match_team(an) if an else None,
+        })
+    return rows
+
+
+def add_gameweek(df: pd.DataFrame, gameweeks: pd.DataFrame) -> pd.DataFrame:
+    """FPL gameweek whose window (this deadline to the next) contains the kickoff."""
+    dl = gameweeks[["gameweek", "deadline_time"]].dropna().sort_values("deadline_time")
+    dl = dl.assign(deadline_time=pd.to_datetime(dl["deadline_time"], utc=True))
+    df = df.sort_values("kickoff_utc")
+    out = pd.merge_asof(df, dl.rename(columns={"deadline_time": "kickoff_utc"}), on="kickoff_utc", direction="backward")
+    return out.rename(columns={"gameweek": "fpl_gw_window"})
+
+
+def run(teams: pd.DataFrame, gameweeks: pd.DataFrame | None = None, out_dir: Path = OUT_DIR,
+        session: requests.Session | None = None, today: date | None = None) -> dict:
+    session = session or requests.Session()
+    session.headers.setdefault("User-Agent", "Mozilla/5.0 (personal fpl-picks project)")
+    start, end = season_bounds(today)
+    match_team = build_team_matcher(teams)
+    rows, rounds = [], []
+    for slug, name in COMPETITIONS.items():
+        try:
+            events, calendar = fetch_competition(session, slug, start, end)
+        except Exception as exc:  # one competition failing shouldn't stop the others
+            log.warning("%s failed: %s", name, exc)
+            continue
+        rows += parse_events(events, name, slug, calendar, match_team)
+        rounds += [dict(r, competition=name) for r in calendar]
+        log.info("%-18s %4d matches, %2d rounds", name, len(events), len(calendar))
+
+    cols = ["competition", "slug", "event_id", "round", "kickoff_utc", "state", "completed", "status",
+            "home_name", "away_name", "home_score", "away_score", "winner_name", "home_team_id", "away_team_id"]
+    df = pd.DataFrame(rows, columns=cols).drop_duplicates("event_id")
+    for c in ("home_team_id", "away_team_id"):
+        df[c] = pd.to_numeric(df[c], errors="coerce").astype("Int64")
+    if gameweeks is not None and len(df):
+        df = add_gameweek(df, gameweeks)
+    rd = pd.DataFrame(rounds, columns=["competition", "round", "start", "end"])
+    for c in ("start", "end"):
+        rd[c] = pd.to_datetime(rd[c], utc=True, errors="coerce")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(out_dir / "cup_fixtures.parquet", index=False)
+    rd.to_parquet(out_dir / "cup_rounds.parquet", index=False)
+    pl_rows = int((df["home_team_id"].notna() | df["away_team_id"].notna()).sum()) if len(df) else 0
+    log.info("wrote cup_fixtures %d rows (%d involve PL clubs), cup_rounds %d rows", len(df), pl_rows, len(rd))
+    return {"cup_fixtures": len(df), "cup_fixtures_pl": pl_rows, "cup_rounds": len(rd)}
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    teams = pd.read_parquet(OUT_DIR / "teams.parquet")
+    gws = pd.read_parquet(OUT_DIR / "gameweeks.parquet")
+    run(teams, gws)

@@ -11,6 +11,9 @@ Outputs (data/):
 
 Usage:
     python extract/fpl_extract.py
+
+Also runs extract/cup_extract.py (FA Cup, Carabao Cup, European fixtures from ESPN) and writes
+cup_fixtures.parquet and cup_rounds.parquet; if that part fails, the FPL tables are still written.
 """
 
 from __future__ import annotations
@@ -175,6 +178,13 @@ def main() -> None:
         "player_gw_history": fetch_player_history(session, players["player_id"].tolist()),
     }
     counts = {name: write(df, name) for name, df in tables.items()}
+
+    # Cup & European fixtures (ESPN). Optional: a failure here never stops the FPL extract.
+    try:
+        import cup_extract
+        counts.update(cup_extract.run(tables["teams"], tables["gameweeks"], OUT_DIR, session))
+    except Exception as exc:
+        log.warning("cup extract failed (FPL data still written): %s", exc)
 
     current = next((e["id"] for e in bootstrap["events"] if e.get("is_current")), None)
     metadata = {

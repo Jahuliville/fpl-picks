@@ -39,6 +39,8 @@ fpl-picks/
 | `gameweeks` | gameweek | `gameweek` | |
 | `fixtures` | fixture | `fixture_id` | `team_h_id`, `team_a_id` → teams; `gameweek` → gameweeks |
 | `player_gw_history` | player × fixture played (this season) | `player_id`, `fixture_id` | → players, fixtures; `opponent_team_id` → teams |
+| `cup_fixtures` | FA Cup / Carabao Cup / Champions League / Europa League / Conference League match | `event_id` | `home_team_id`, `away_team_id` → teams (null if not a PL club); `fpl_gw_window` = FPL GW whose deadline window contains the kickoff |
+| `cup_rounds` | competition × round | `competition`, `round` | round date windows from the feed |
 
 Notes:
 - `price` = `now_cost / 10` (£m). In `player_gw_history`, it is the price at that gameweek.
@@ -54,6 +56,8 @@ Notes:
 | `bootstrap-static/` | players, teams, gameweeks |
 | `fixtures/` | all season fixtures and difficulty |
 | `element-summary/{player_id}/` | per-player gameweek history (`history`) |
+
+**Cup & European fixtures** (`extract/cup_extract.py`, run from `fpl_extract.py`): ESPN's public scoreboard feed, no key: `site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates=YYYYMMDD-YYYYMMDD`, slugs `eng.fa`, `eng.league_cup`, `uefa.champions`, `uefa.europa`, `uefa.europa.conf`. Fetched a month at a time (long ranges are rejected; falls back to weekly). Teams are matched to FPL clubs by name (aliases + fuzzy). The feed is unofficial and its match statuses can lag, so who is still in a cup should be judged from later-round appearances. If this part fails, the FPL tables are still written. Backup source if ESPN changes: TheSportsDB free API (FA Cup 4482, EFL Cup 4570, Champions League 4480).
 
 ## Limitations
 
