@@ -79,6 +79,9 @@ CSS = f"""
 .sr-rec-side {{ flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 10px; }}
 .sr-rec-arrow {{ align-self: center; font-size: 34px; color: {ACCENT} !important; }}
 .sr-cand td, .sr-cand th {{ white-space: nowrap; }}
+.sr-cupmark {{ display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; opacity: .85; margin-top: 2px; cursor: help; }}
+.sr-cuptag {{ display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid {INK}; border-radius: 3px; opacity: 1; vertical-align: 1px; }}
+.sr-cup {{ font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .sr-tag {{ align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 2px 8px; border-radius: 3px; }}
 .sr-chip-fx {{ display: inline-block; min-width: 50px; text-align: center; padding: 3px 4px; border-radius: 4px; font-size: 11px; font-weight: 600; }}
 .sr-pt {{ display: inline-block; min-width: 20px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; font-size: 11px; font-weight: 700; }}
@@ -128,6 +131,8 @@ long = picks.team_fixtures_long(data["fixtures"], data["teams"])
 league = picks.standings(data["fixtures"], data["teams"])
 rank_by_id = dict(zip(league["team_id"], league["pos"]))
 rank_by_short = dict(zip(league["short_name"], league["pos"]))
+team_id_by_short = dict(zip(data["teams"]["short_name"], data["teams"]["team_id"]))
+team_short = dict(zip(data["teams"]["team_id"], data["teams"]["short_name"]))
 
 
 def by_id_row(pid: int):
@@ -204,10 +209,18 @@ def player_row(p, fixtures) -> str:
         f'<div class="sr-row">'
         f'<span class="sr-cond sr-score" style="color:{colour}">{p.score:.0f}</span>'
         f'<div class="sr-body">'
-        f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
+        f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}{cup_tag(p.team_id)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
         f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {fpl_form}{form_html(p)} · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
         f'</div></div>'
     )
+
+
+def cup_tag(team_id: int) -> str:
+    g = midweek_games(team_id)
+    if g is None or g.empty:
+        return ""
+    tip = escape(" | ".join(g["detail"]), quote=True)
+    return f'<span class="sr-cupmark sr-cuptag" title="{tip}">+{escape(g.iloc[0]["short"])}</span>'
 
 
 def fixture_chips(fixtures, k: int = 3) -> str:
@@ -294,8 +307,32 @@ def squad_card(p, fixtures, vs=None, show_next: int = 3, reserve: bool = False) 
         f'<div class="sr-stats4 sr-stats-sub">{row2}</div>'
         f'<div class="sr-line"><span class="sr-lab">LAST {n}</span>{last_points_html(p.player_id)}</div>'
         f'<div class="sr-line"><span class="sr-lab">NEXT {show_next}</span>{fixture_chips(fixtures, show_next)}</div>'
+        f'{midweek_html(p.team_id)}'
         f'</div>'
     )
+
+
+def midweek_games(team_id: int, gws: int = 3) -> pd.DataFrame:
+    """A club's upcoming cup/European games before the deadline of GW next_gw + gws."""
+    g = cups_by_team.get(team_id)
+    if g is None or g.empty:
+        return g if g is not None else pd.DataFrame()
+    end_gw = next_gw + gws
+    cutoff = gw_deadline.get(end_gw, gw_deadline.max() if len(gw_deadline) else None)
+    return g if cutoff is None or pd.isna(cutoff) else g[g["kickoff"] < cutoff]
+
+
+def midweek_html(team_id: int) -> str:
+    """'MIDWEEK' line for player cards: the next cup/European game, others in the tooltip."""
+    g = midweek_games(team_id)
+    if g is None or g.empty:
+        return ""
+    first = g.iloc[0]
+    more = f" +{len(g) - 1} more" if len(g) > 1 else ""
+    tip = escape(" | ".join(g["detail"]), quote=True)
+    return (f'<div class="sr-line"><span class="sr-lab">MIDWEEK</span>'
+            f'<span class="sr-cup" title="{tip}">{escape(first["short"])} v {escape(str(first["opponent"]))} ({first["venue"]}) '
+            f'{first["kickoff"].tz_convert("Europe/London"):%a %d %b}{more}</span></div>')
 
 
 def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
@@ -307,11 +344,16 @@ def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
         parts.append(f'<span class="sr-cond sr-team">{escape(team)}{rank_html}</span>')
         for gw in labels.columns:
             v = fdr.loc[team, gw]
+            cg = cups_by_team_gw.get((team_id_by_short.get(team), gw))
+            cup_html = ""
+            if cg is not None and not cg.empty:
+                tip = escape(" | ".join(cg["detail"]), quote=True)
+                cup_html = f'<span class="sr-cupmark" title="{tip}">+{escape(" +".join(cg["short"]))}</span>'
             if pd.isna(v):
-                parts.append('<span class="sr-cell" style="background:#EAE4D6;color:#55524B">—</span>')
+                parts.append(f'<span class="sr-cell" style="background:#EAE4D6;color:#55524B">—{cup_html}</span>')
             else:
                 bg, fg = FDR_COLOURS[int(round(v))]
-                parts.append(f'<span class="sr-cell" style="background:{bg};color:{fg}">{escape(labels.loc[team, gw])}</span>')
+                parts.append(f'<span class="sr-cell" style="background:{bg};color:{fg}">{escape(labels.loc[team, gw])}{cup_html}</span>')
     return (
         f'<div class="sr-grid-wrap"><div class="sr-grid" style="grid-template-columns:96px repeat({cols}, minmax(0,1fr))">'
         f'{"".join(parts)}</div></div>'
@@ -423,6 +465,12 @@ with f2:
 table = picks.pick_table(data, n, horizon)
 fx_by_team = picks.team_fixture_list(long, next_gw, horizon)
 recent = picks.recent_points(data["player_gw_history"], last_played, n)
+
+# Cup & European games for PL clubs (upcoming), by team and by (team, GW window)
+cups = picks.team_cup_games(data.get("cup_fixtures"), data["teams"])
+cups_by_team = {tid: g for tid, g in cups.groupby("team_id")}
+cups_by_team_gw = {(tid, gw): g for (tid, gw), g in cups.dropna(subset=["gameweek"]).groupby(["team_id", "gameweek"])}
+gw_deadline = pd.to_datetime(data["gameweeks"].set_index("gameweek")["deadline_time"], utc=True)
 
 f = table[table["price"] <= max_price]
 f = f[f["minutes_share"] >= min_minutes]
@@ -709,6 +757,26 @@ with tab_fixtures:
             + '<p class="sr-note">Sorted easiest run first. Small number = league position. '
               '(H) home in CAPS · (A) away in lower case · "+" = double gameweek · — = blank.</p>'
         )
+    with c_grid:
+        if not cups.empty:
+            sched = cups.drop_duplicates(["kickoff", "competition", "team_id"])
+            rows_ = "".join(
+                f'<tr><td>{r.kickoff.tz_convert("Europe/London"):%a %d %b %H:%M}</td><td>{escape(r.short)}</td>'
+                f'<td><strong>{escape(str(team_short.get(r.team_id, "")))}</strong> v {escape(str(r.opponent))} ({r.venue})</td>'
+                f'<td>{"GW" + str(r.gameweek) if r.gameweek else ""}</td></tr>'
+                for r in sched.head(40).itertuples()
+            )
+            html(
+                '<div class="sr-cond sr-h2" style="margin-top:28px">Cup & European games</div>'
+                '<table class="sr-tbl sr-cand"><thead><tr><th>Kick-off (UK)</th><th>Comp</th><th>Match</th><th>FPL window</th></tr></thead>'
+                f'<tbody>{rows_}</tbody></table>'
+                '<p class="sr-note">Upcoming cup and European matches for PL clubs (ESPN). FAC = FA Cup, CC = Carabao Cup, '
+                'UCL/UEL/UECL = Champions/Europa/Conference League. "FPL window" = the GW whose deadline it falls after. '
+                'Shown as "+CC QF" etc. in the grid above and on player cards; hover for details. Information only: '
+                'not yet used in projections.</p>'
+            )
+        else:
+            html('<p class="sr-note" style="margin-top:20px">No cup/European fixture data yet (it comes with the next extract run).</p>')
     with c_table:
         html(
             f'<div class="sr-cond sr-h2">Premier League table</div>'

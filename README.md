@@ -91,6 +91,8 @@ Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS 
 
 **Player cards (Stat strip design)**, used in My Squad, recommendations and the Player finder: name, flag, team, position and price; row 1 **Score · Form (FPL) · Pts/GW · xGI/90** (form and pts/GW red when poor); row 2 season totals **Goals · Assists · Bonus · Def con** (keepers: **CS · Saves · Bonus · Conceded**), hover for the last-N figure; shows – if the API doesn't supply a stat (e.g. `defensive_contribution`); **Last N** exact points per GW (green 6+, red 2 or fewer, – = no game); **Next 3** fixture chips with full labels (`bou (A)`) coloured by FDR, hover for league position. FPL form = FPL's average points per match over the last 30 days. Picks-tab rows stay compact.
 
+**Cup & European congestion** (information only, not used in projections yet): from `cup_fixtures`, upcoming FA Cup (FAC), Carabao Cup (CC), Champions/Europa/Conference League (UCL/UEL/UECL) games for PL clubs, with round codes (R3, R4, QF, SF, F, LP = league phase, PO = play-off, L1/L2 = legs). Shown as **+CC QF**-style markers in the fixture grid cell of the FPL GW whose deadline window contains the match; a **MIDWEEK** line on player cards and a **+UCL** tag on compact rows for games before the deadline of GW next+3 (hover for full details); and a **Cup & European games** schedule on the Fixtures tab. `team_cup_games()` in `app/picks.py`.
+
 Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour = FDR 1 (easy) to 5 (hard).
 
 **League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.

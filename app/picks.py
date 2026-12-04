@@ -20,8 +20,15 @@ REGULAR_MINUTES = 0.5  # percentiles are measured against players with at least 
 WEIGHTS = {"form": 0.35, "xgi": 0.25, "fixtures": 0.25, "minutes": 0.15}
 
 
+OPTIONAL_TABLES = ["cup_fixtures", "cup_rounds"]  # from extract/cup_extract.py; may be missing
+
+
 def load(data_dir: Path = DATA_DIR) -> dict[str, pd.DataFrame]:
-    return {t: pd.read_parquet(data_dir / f"{t}.parquet") for t in TABLES}
+    data = {t: pd.read_parquet(data_dir / f"{t}.parquet") for t in TABLES}
+    for t in OPTIONAL_TABLES:
+        f = data_dir / f"{t}.parquet"
+        data[t] = pd.read_parquet(f) if f.exists() else pd.DataFrame()
+    return data
 
 
 def load_metadata(data_dir: Path = DATA_DIR) -> dict:
@@ -758,3 +765,65 @@ def roll_free_transfers(ft: int, ft_gw: int, to_gw: int, history: list | None = 
 def hit_cost(planned: int, free: int) -> int:
     """Points deducted for transfers beyond the free ones (4 each)."""
     return 4 * max(0, planned - free)
+
+
+# --------------------------------------------------------------------------- cup & European congestion
+
+COMP_CODES = {"FA Cup": "FAC", "Carabao Cup": "CC", "Champions League": "UCL",
+              "Europa League": "UEL", "Conference League": "UECL"}
+ROUND_CODES = {
+    "first round": "R1", "second round": "R2", "third round": "R3", "fourth round": "R4", "fifth round": "R5",
+    "sixth round": "QF", "quarterfinals": "QF", "semifinals": "SF", "final": "F", "league phase": "LP",
+    "group stage": "GS", "round of 32": "R32", "round of 16": "R16", "knockout round playoffs": "PO",
+    "knockout phase playoffs": "PO", "playoffs": "PO", "playoff round": "PO",
+}
+
+
+def round_code(label: str) -> str:
+    key = (label or "").lower()
+    for k, v in ROUND_CODES.items():
+        if key.startswith(k):
+            return v + (" L2" if "2nd leg" in key else " L1" if "1st leg" in key else "")
+    return "".join(w[0] for w in key.split()[:3]).upper()
+
+
+def team_cup_games(cup: pd.DataFrame, teams: pd.DataFrame, upcoming_only: bool = True,
+                   now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """One row per PL club per cup/European match (from cup_fixtures).
+
+    Columns: team_id, competition, code (FAC/CC/UCL/UEL/UECL), round, rcode, kickoff (UTC),
+    venue (H/A), opponent, gameweek (the FPL GW whose deadline window contains the kickoff),
+    short ("CC QF"), detail ("Carabao Cup Quarterfinals v Liverpool (A), Wed 16 Dec 20:00").
+    """
+    cols = ["team_id", "competition", "code", "round", "rcode", "kickoff", "venue", "opponent",
+            "gameweek", "short", "detail", "completed"]
+    if cup is None or cup.empty:
+        return pd.DataFrame(columns=cols)
+    now = now or pd.Timestamp.now(tz="UTC")
+    short_by_id = teams.set_index("team_id")["short_name"].to_dict()
+    rows = []
+    for m in cup.itertuples():
+        ko = pd.Timestamp(m.kickoff_utc)
+        ko = ko.tz_localize("UTC") if ko.tzinfo is None else ko
+        done = bool(getattr(m, "completed", False))
+        if upcoming_only and (done or ko < now - pd.Timedelta(hours=3)):
+            continue
+        for side, opp_side, venue in (("home", "away", "H"), ("away", "home", "A")):
+            tid = getattr(m, f"{side}_team_id")
+            if pd.isna(tid):
+                continue
+            opp_id = getattr(m, f"{opp_side}_team_id")
+            opp = short_by_id.get(int(opp_id)) if pd.notna(opp_id) else getattr(m, f"{opp_side}_name")
+            code = COMP_CODES.get(m.competition, m.competition[:3].upper())
+            rc = round_code(m.round)
+            local = ko.tz_convert("Europe/London")
+            gw = getattr(m, "fpl_gw_window", None)
+            rows.append({
+                "team_id": int(tid), "competition": m.competition, "code": code, "round": m.round, "rcode": rc,
+                "kickoff": ko, "venue": venue, "opponent": opp,
+                "gameweek": int(gw) if gw is not None and pd.notna(gw) else None,
+                "short": f"{code} {rc}".strip(),
+                "detail": f"{m.competition} {m.round} v {opp} ({venue}), {local:%a %d %b %H:%M}",
+                "completed": done,
+            })
+    return pd.DataFrame(rows, columns=cols).sort_values("kickoff").reset_index(drop=True)

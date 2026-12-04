@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Step 2: fixture congestion**: +CC QF / +UCL LP markers in the fixture grid, MIDWEEK line on player cards, tag on compact rows, Cup & European games schedule on the Fixtures tab. Information only for now. *(2026-12-04)*
+- [x] **Cup extract verified live** (4 Dec 15:57 UTC run): 104 cup/European matches involving PL clubs, 34 round windows, all 20 ESPN clubs matched to FPL. *(2026-12-04)*
 - [x] **Cup & European fixtures extract** (step 1 of chip planning): FA Cup, Carabao Cup, Champions/Europa/Conference League from ESPN's free feed into `cup_fixtures` and `cup_rounds`, matched to FPL clubs and FPL gameweeks; runs inside the daily extract. *(2026-12-04)*
 - [x] **Import squad from FPL team ID**: players and bank from FPL's public API; ID saved in the URL. *(2026-12-04)*
 - [x] **Revert / keep trial swaps**: TRYING banner, ↩ Revert to my squad, ✓ Keep as my squad; URL always holds the real squad. *(2026-12-04)*
@@ -37,7 +39,6 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
-- [ ] Cup extract re-run after the fix (first run returned 0: ESPN rejects date ranges; now per-club schedules). Check `cup_fixtures` > 0, `cup_espn_clubs` = 20, `cup_unmatched_clubs` = 0.
 - [ ] Import works from Streamlit Cloud (FPL can block some cloud servers; if so, the app shows an error and manual entry still works).
 - [ ] Free transfers roll forward correctly at the next deadline.
 - [ ] King: Barnes-type upgrades recommended, Lewis-Potter / Ayari-type sideways moves not. Tune `MARGINS` / `MIN_XP_GAIN` / `BLEND` if too strict or too loose.
@@ -48,7 +49,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
-- [ ] **Step 2: fixture congestion**: midweek cup/European games per team per GW; rotation-risk marker on player cards and fixture grid.
+- [ ] Decide whether midweek games should lower projected points (rotation risk), once we've seen how it plays out.
 - [ ] **Step 3: blank/double predictor**: teams still in each cup → at risk of BGW30 (Carabao final), BGW33 (FA Cup semis), likely DGW32/35/36; confirmed FPL fixture changes take over.
 - [ ] **Step 4: chip planner tab**: GW-by-GW blanks/doubles, your affected players, suggested FH/BB/TC/WC windows per half-season chip set.
 - [ ] Run the extract more often on matchdays (e.g. every 4 hours) so scores appear sooner. Needs a one-line change to `.github/workflows/extract.yml`.
