@@ -12,7 +12,7 @@ FPL public API ──► GitHub Actions (scheduled) ──► extract/fpl_extrac
 ```
 
 - **Source:** public FPL API (`https://fantasy.premierleague.com/api/`), no auth required.
-- **Extract:** Python script, full refresh each run (overwrite). Current-season history is rebuilt from the API every time, so no snapshotting is needed.
+- **Extract:** Python script, full refresh each run (overwrite). Scheduled daily at 05:17 UTC (GitHub can delay scheduled runs by a few hours) and runnable on demand from the Actions tab. Current-season history is rebuilt from the API every time, so no snapshotting is needed.
 - **Storage:** Parquet files in `data/`, committed to the (private) repo.
 - **App:** Streamlit, reads `data/` directly.
 
@@ -112,6 +112,7 @@ Thresholds are constants at the top of the squad section in `app/picks.py` (`SEL
 
 ## Troubleshooting
 
+- **A recent score not showing in form** (e.g. a 0 in the current GW): form uses each player's **last N gameweeks in which their team played**, including the current GW as soon as the match is in the data. It doesn't wait for FPL to mark the whole GW finished (that only happens after every match and bonus is confirmed). New scores appear after the next extract run.
 - **New stats or logic missing after a push** (e.g. cards showing –): Streamlit Cloud can keep an old copy of `app/picks.py` in memory. The app reloads it on every run to prevent this; if it still happens, use *Manage app → ⋮ → Reboot app*.
 
 ## Roadmap

@@ -54,25 +54,44 @@ def _trimmed_mean(v) -> float:
     return float(np.mean(v[1:-1])) if len(v) >= 4 else (float(np.mean(v)) if v else 0.0)
 
 
-def recent_form(history: pd.DataFrame, last_finished: int, n: int) -> pd.DataFrame:
-    """Aggregate the last n finished gameweeks per player."""
-    gws = range(last_finished - n + 1, last_finished + 1)
-    h = history[history["gameweek"].isin(gws)]
+def last_played_gw(history: pd.DataFrame) -> int:
+    """Latest gameweek with any played fixture in the history (can be the current, unfinished GW)."""
+    return int(history["gameweek"].max()) if len(history) else 0
+
+
+def recent_window(history: pd.DataFrame, last_gw: int, n: int) -> pd.DataFrame:
+    """History rows for each player's last n gameweeks in which their team actually played.
+
+    FPL only marks a gameweek "finished" once every match and the bonus are confirmed, so a fixed
+    window of finished GWs can miss games already played (e.g. a 0 in the current GW). History rows
+    exist only for played fixtures, so this window includes them as soon as they're in the data,
+    and skips blanks or GWs a team hasn't played yet.
+    """
+    h = history[history["gameweek"] <= last_gw]
+    gws = h[["player_id", "gameweek"]].drop_duplicates()
+    gws = gws.assign(rank=gws.groupby("player_id")["gameweek"].rank(method="first", ascending=False))
+    return h.merge(gws[gws["rank"] <= n][["player_id", "gameweek"]], on=["player_id", "gameweek"])
+
+
+def recent_form(history: pd.DataFrame, last_gw: int, n: int) -> pd.DataFrame:
+    """Aggregate each player's last n played gameweeks (see recent_window)."""
+    h = recent_window(history, last_gw, n)
     extra = {f"l_{short}": (col, "sum") for col, short in RECENT_STATS.items() if col in h.columns}
     agg = h.groupby("player_id").agg(
         pts=("total_points", "sum"),
         mins=("minutes", "sum"),
         xgi=("expected_goal_involvements", "sum"),
         apps=("minutes", lambda s: int((s > 0).sum())),
+        gws=("gameweek", "nunique"),
         **extra,
     )
-    agg["pts_per_gw"] = agg["pts"] / n
+    agg["pts_per_gw"] = agg["pts"] / agg["gws"]
     # Robust form: drop the single best and worst GW so one haul (or one blank) can't dominate
     gw_pts = h.groupby(["player_id", "gameweek"])["total_points"].sum()
     agg["pts_trim"] = gw_pts.groupby(level=0).apply(_trimmed_mean)
     agg["returns"] = gw_pts.groupby(level=0).apply(lambda v: int((v >= RETURN_PTS).sum()))
     agg["xgi_per_90"] = (agg["xgi"] / agg["mins"].where(agg["mins"] > 0) * 90).fillna(0)
-    agg["minutes_share"] = (agg["mins"] / (90 * n)).clip(upper=1)
+    agg["minutes_share"] = (agg["mins"] / (90 * agg["gws"])).clip(upper=1)
     return agg.reset_index()
 
 
@@ -441,14 +460,13 @@ def availability(p, gameweeks: pd.DataFrame, next_gw: int, now: pd.Timestamp | N
     return {"flag": flag, "tooltip": " · ".join(parts)}
 
 
-def recent_points(history: pd.DataFrame, last_finished: int, n: int) -> dict[int, list[tuple[int, int | None]]]:
-    """player_id -> [(gameweek, points or None if no fixture/not yet at club), ...] for the last n finished GWs."""
-    gws = list(range(max(1, last_finished - n + 1), last_finished + 1))
-    h = history[history["gameweek"].isin(gws)].groupby(["player_id", "gameweek"])["total_points"].sum()
+def recent_points(history: pd.DataFrame, last_gw: int, n: int) -> dict[int, list[tuple[int, int | None]]]:
+    """player_id -> [(gameweek, points), ...] for each player's last n played gameweeks, oldest first."""
+    h = recent_window(history, last_gw, n).groupby(["player_id", "gameweek"])["total_points"].sum()
     out: dict[int, list] = {}
-    for (pid, gw), pts in h.items():
-        out.setdefault(pid, {})[gw] = int(pts)
-    return {pid: [(gw, d.get(gw)) for gw in gws] for pid, d in out.items()}
+    for (pid, gw), pts in h.sort_index().items():
+        out.setdefault(pid, []).append((gw, int(pts)))
+    return out
 
 
 def pct_vs_regulars(df: pd.DataFrame, col: str) -> pd.Series:
@@ -468,7 +486,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     players, teams = data["players"], data["teams"]
     last_finished, next_gw = gw_context(data["gameweeks"])
 
-    form = recent_form(data["player_gw_history"], last_finished, n)
+    form = recent_form(data["player_gw_history"], last_played_gw(data["player_gw_history"]), n)
     hist = data["player_gw_history"]
     season = hist.groupby("player_id").agg(
         season_apps=("minutes", lambda m: int((m > 0).sum())),

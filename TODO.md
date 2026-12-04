@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Fix: current-GW scores missing from form** (Van Hecke's 0): form window is now each player's last N played GWs, including the current GW before FPL marks it finished; per-GW points boxes follow the same window. *(2026-12-04)*
 - [x] **Haul-proof recommendations** (King → Lewis-Potter was driven by one 16-pt GW): robust form (best and worst GW dropped), consistency (GWs with 5+ pts), underlying expected-points model (xG, xA, clean sheets, bonus, def con, saves, goals conceded); projection = 50% model + 35% robust form + 15% season pts/match; FPL form no longer used in decisions; pick score form uses robust form; "Also considered" alternatives on each card. Checked against King/Lewis-Potter/Barnes numbers: Barnes recommended, Lewis-Potter rejected. *(2026-12-04)*
 - [x] **Like-for-like recommendations** (after King → Ayari looked like a sideways move): projected points per GW from recent form, season pts/match, FPL form, fixtures and likelihood of playing; replacement needs +1.0 pts/GW (or 25%), +0.5 underlying (so fixtures alone never count), clear wins on 3 of 5 stats with real margins, and no big drop in form. *Why buy* is now an X vs Y comparison; card header shows the projected gain. *(2026-12-04)*
 - [x] **Fix: goals/assists/bonus/def con showing –**. The data has them (checked `players.parquet`); Streamlit Cloud was keeping an old copy of `app/picks.py` after the push. The app now reloads `picks.py` on every run. *(2026-12-04)*
@@ -37,6 +38,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
+- [ ] Run the extract more often on matchdays (e.g. every 4 hours) so scores appear sooner. Needs a one-line change to `.github/workflows/extract.yml`.
 - [ ] Import squad from FPL team ID (`entry/{id}/event/{gw}/picks/`) instead of picking by hand; also pulls real bank and selling prices.
 - [ ] Use selling prices (FPL only refunds half of any price rise) for exact budget checks.
 - [ ] Two-transfer planner, including −4 point hits.

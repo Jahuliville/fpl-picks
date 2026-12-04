@@ -122,6 +122,7 @@ def get_data():
 
 data, meta = get_data()
 last_finished, next_gw = picks.gw_context(data["gameweeks"])
+last_played = picks.last_played_gw(data["player_gw_history"])  # may be the current GW before FPL marks it finished
 long = picks.team_fixtures_long(data["fixtures"], data["teams"])
 league = picks.standings(data["fixtures"], data["teams"])
 rank_by_id = dict(zip(league["team_id"], league["pos"]))
@@ -385,7 +386,7 @@ with f2:
 
 table = picks.pick_table(data, n, horizon)
 fx_by_team = picks.team_fixture_list(long, next_gw, horizon)
-recent = picks.recent_points(data["player_gw_history"], last_finished, n)
+recent = picks.recent_points(data["player_gw_history"], last_played, n)
 
 f = table[table["price"] <= max_price]
 f = f[f["minutes_share"] >= min_minutes]
@@ -396,7 +397,7 @@ html(
     '<div class="sr-chips">'
     f'<span class="sr-chip">Max £{max_price:.1f}m</span>'
     f'<span class="sr-chip">Mins ≥ {min_minutes:.0%}</span>'
-    f'<span class="sr-chip">Form: last {n} (GW{max(1, last_finished - n + 1)}–{last_finished})</span>'
+    f'<span class="sr-chip">Form: last {n} played GWs (up to GW{last_played})</span>'
     f'<span class="sr-chip">Fixtures: next {horizon}</span>'
     f'<span class="sr-chip">{"Available only" if only_available else "Incl. doubts"}</span>'
     '</div>'
@@ -591,7 +592,7 @@ with tab_fixtures:
         html(
             f'<div class="sr-cond sr-h2">Premier League table</div>'
             + standings_html(league)
-            + f'<p class="sr-note">Calculated from finished fixtures up to GW{last_finished}. Form = last 5, oldest first.</p>'
+            + f'<p class="sr-note">Calculated from every finished match (including ones already played in the current GW). Form = last 5, oldest first.</p>'
         )
 
 # ------------------------------------------------------------------ my squad
