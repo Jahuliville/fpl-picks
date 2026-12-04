@@ -46,6 +46,14 @@ RECENT_STATS = {
 }
 
 
+RETURN_PTS = 5  # a GW with this many points counts as a "return" (consistency measure)
+
+
+def _trimmed_mean(v) -> float:
+    v = sorted(float(x) for x in v)
+    return float(np.mean(v[1:-1])) if len(v) >= 4 else (float(np.mean(v)) if v else 0.0)
+
+
 def recent_form(history: pd.DataFrame, last_finished: int, n: int) -> pd.DataFrame:
     """Aggregate the last n finished gameweeks per player."""
     gws = range(last_finished - n + 1, last_finished + 1)
@@ -59,6 +67,10 @@ def recent_form(history: pd.DataFrame, last_finished: int, n: int) -> pd.DataFra
         **extra,
     )
     agg["pts_per_gw"] = agg["pts"] / n
+    # Robust form: drop the single best and worst GW so one haul (or one blank) can't dominate
+    gw_pts = h.groupby(["player_id", "gameweek"])["total_points"].sum()
+    agg["pts_trim"] = gw_pts.groupby(level=0).apply(_trimmed_mean)
+    agg["returns"] = gw_pts.groupby(level=0).apply(lambda v: int((v >= RETURN_PTS).sum()))
     agg["xgi_per_90"] = (agg["xgi"] / agg["mins"].where(agg["mins"] > 0) * 90).fillna(0)
     agg["minutes_share"] = (agg["mins"] / (90 * n)).clip(upper=1)
     return agg.reset_index()
@@ -167,9 +179,10 @@ MIN_XP_GAIN = 1.0      # projected pts/GW the replacement must add ...
 MIN_XP_GAIN_PCT = 0.25 # ... or this share of the outgoing player's projection, whichever is larger
 MIN_BASE_GAIN = 0.5    # underlying pts/GW gain ignoring fixtures: fixtures alone never justify a transfer
 MIN_WINS = 3           # replacement must be clearly better on at least this many of the compared stats
-MAX_WORSE = 0.5        # and not worse than this (pts/GW) on recent form or season pts/match
+MAX_WORSE = 0.5        # and not worse than this (pts) on robust recent form, season pts/match or the underlying model
+ALTERNATIVES = 3       # other qualifying replacements listed on each recommendation
 # What counts as "clearly better" on each compared stat (smaller differences are noise)
-MARGINS = {"form_l": 1.0, "season": 0.7, "fpl_form": 1.0, "fixtures": 0.5, "xgi": 0.10}
+MARGINS = {"form_l": 0.8, "returns": 1, "season": 0.7, "model": 0.5, "fixtures": 0.5, "xgi": 0.10}
 FDR_MULT = (1.25, 0.13)  # projection multiplier = 1.25 - 0.13 * (avg FDR - 1): FDR2 1.12, FDR3 0.99, FDR5 0.73
 MAX_SUGGESTIONS = None  # no cap: every player with a reason to sell and a qualifying replacement is shown
 BENCH_FODDER_PRICE = 4.5  # players at or below this are treated as deliberate bench picks
@@ -230,17 +243,17 @@ def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
 
 
 def compare(i, o, n: int, horizon: int) -> tuple[int, list[str], list[str]]:
-    """Compare replacement i against outgoing o on like-for-like stats.
+    """Compare replacement i against outgoing o on robust, like-for-like stats.
 
-    Returns (wins, reasons where i is better, reasons where i is worse).
+    Returns (wins, reasons where i is clearly better, reasons where i is clearly worse).
     """
-    fi = i.form if pd.notna(getattr(i, "form", None)) else i.pts_per_gw
-    fo = o.form if pd.notna(getattr(o, "form", None)) else o.pts_per_gw
     m = MARGINS
     checks = [
-        (i.pts_per_gw, o.pts_per_gw, f"last-{n} form {i.pts_per_gw:.1f} vs {o.pts_per_gw:.1f} pts/GW", m["form_l"]),
+        (i.pts_trim, o.pts_trim, f"last-{n} form excl. best & worst GW {i.pts_trim:.1f} vs {o.pts_trim:.1f} pts", m["form_l"]),
+        (i.returns, o.returns, f"{int(i.returns)} vs {int(o.returns)} of last {n} GWs with {RETURN_PTS}+ pts", m["returns"]),
         (i.season_ppg, o.season_ppg, f"season {i.season_ppg:.1f} vs {o.season_ppg:.1f} pts/match", m["season"]),
-        (float(fi), float(fo), f"FPL form {float(fi):.1f} vs {float(fo):.1f}", m["fpl_form"]),
+        (i.model_ppm, o.model_ppm, f"underlying {i.model_ppm:.1f} vs {o.model_ppm:.1f} expected pts/match "
+                                   f"(xG, xA, clean sheets, bonus, def con)", m["model"]),
         (-i.avg_fdr if pd.notna(i.avg_fdr) else -5, -o.avg_fdr if pd.notna(o.avg_fdr) else -5,
          f"fixtures avg FDR {i.avg_fdr:.1f} vs {o.avg_fdr:.1f} ({_first_fixtures(i)})", m["fixtures"]),
     ]
@@ -305,7 +318,8 @@ def transfer_suggestions(
                     continue
                 if cand.xp_base < out.xp_base + MIN_BASE_GAIN:  # better fixtures alone isn't enough
                     continue
-                if (cand.pts_per_gw < out.pts_per_gw - MAX_WORSE) or (cand.season_ppg < out.season_ppg - MAX_WORSE):
+                if (cand.pts_trim < out.pts_trim - MAX_WORSE) or (cand.season_ppg < out.season_ppg - MAX_WORSE) \
+                        or (cand.model_ppm < out.model_ppm - MAX_WORSE):
                     continue
             why_buy = [f"projected {cand.xp:.1f} vs {out.xp:.1f} pts/GW over the next {horizon} (+{cand.xp - out.xp:.1f})"] + better
             if worse:
@@ -329,6 +343,10 @@ def transfer_suggestions(
             continue
         i, why_buy = pick
         used.add(i.player_id)
+        alts = [
+            f"{c.web_name} ({c.team}, £{c.price:.1f}m, +{g:.1f})"
+            for g, _, c, _ in options if c.player_id != i.player_id and c.player_id not in used
+        ][:ALTERNATIVES]
         gain = i.xp - out.xp
         rows.append({
             "position": out.position,
@@ -343,12 +361,13 @@ def transfer_suggestions(
             "bank_after": round(bank - (i.price - out.price), 1),
             "sell_reason": "; ".join(why_sell),
             "buy_reason": "; ".join(why_buy),
+            "alternatives": ", ".join(alts),
             "priority": urgency,
         })
 
     cols = ["position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
             "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "score_gain", "out_xp", "in_xp", "cost_change",
-            "bank_after", "sell_reason", "buy_reason", "priority"]
+            "bank_after", "sell_reason", "buy_reason", "alternatives", "priority"]
     sugg = pd.DataFrame(rows, columns=cols).reset_index(drop=True)
     return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason"])
 
@@ -453,6 +472,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     hist = data["player_gw_history"]
     season = hist.groupby("player_id").agg(
         season_apps=("minutes", lambda m: int((m > 0).sum())),
+        season_mins=("minutes", "sum"),
         season_pts=("total_points", "sum"),
     ).reset_index()
     fx = upcoming(team_fixtures_long(data["fixtures"], teams), next_gw, horizon)
@@ -462,6 +482,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
             c for c in [
                 "player_id", "web_name", "team_id", "position", "price", "status",
                 "chance_of_playing_next_round", "news", "news_added", "form", "total_points",
+                "minutes", "expected_goals", "expected_assists",
                 *RECENT_STATS.keys(),
             ] if c in players.columns
         ]]
@@ -471,7 +492,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
         .merge(fx, on="team_id", how="left")
     )
     num = ["pts", "mins", "xgi", "apps", "pts_per_gw", "xgi_per_90", "minutes_share", "n_fix", "fixture_ease"]
-    num += [c for c in df.columns if c.startswith("l_")] + ["season_apps", "season_pts"]
+    num += [c for c in df.columns if c.startswith("l_")] + ["season_apps", "season_mins", "season_pts", "pts_trim", "returns"]
     df[num] = df[num].fillna(0)
     df["season_ppg"] = (df["season_pts"] / df["season_apps"].where(df["season_apps"] > 0)).fillna(0)
 
@@ -482,7 +503,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     # Percentile within position, measured against REGULAR starters only. Ranking against every
     # player lets non-playing squad fillers (0 pts) make a poor regular look average.
     comps = {
-        "form": pct_vs_regulars(df, "pts_per_gw"),
+        "form": pct_vs_regulars(df, "pts_trim"),
         "xgi": pct_vs_regulars(df, "xgi_per_90"),
         "fixtures": pct_vs_regulars(df, "fixture_ease"),
         "minutes": pct_vs_regulars(df, "minutes_share"),
@@ -492,6 +513,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["score"] = sum(WEIGHTS[k] * v for k, v in comps.items()) * 100
     df.loc[~df["available"], "score"] *= 0.5  # doubtful/injured players sink but stay visible
     df["score"] = df["score"].round(1)
+    df["model_ppm"] = underlying_model(df, data["player_gw_history"], data["fixtures"])
     df["xp"] = projected_points(df, horizon)
     df["xp_base"] = underlying_points(df)
 
@@ -501,7 +523,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
 def projected_points(df: pd.DataFrame, horizon: int) -> pd.Series:
     """Projected points per GW over the fixture horizon.
 
-    base  = 45% recent pts/GW + 35% season pts per match + 20% FPL form (recent pts/GW if form missing)
+    base  = see underlying_points (underlying model, robust recent form, season pts/match)
     x fixtures  : 1.25 - 0.13 * (avg FDR - 1), times fixtures in horizon / horizon (blanks, doubles)
     x playing   : min(1, minutes share / 0.85); flagged players x chance of playing (0 if red)
     """
@@ -510,11 +532,63 @@ def projected_points(df: pd.DataFrame, horizon: int) -> pd.Series:
     return (underlying_points(df) * fixtures).round(2)
 
 
+GOAL_PTS = {"GKP": 6, "DEF": 6, "MID": 5, "FWD": 4}
+CS_PTS = {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0}
+DC_THRESHOLD = {"DEF": 10, "MID": 12, "FWD": 12}  # defensive contributions needed for 2 pts in a match
+BLEND = {"model": 0.50, "recent": 0.35, "season": 0.15}
+
+
+def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFrame) -> pd.Series:
+    """Expected points per match (if he plays) from season underlying rates; hauls barely move it.
+
+    2 (appearance) + xG/90 x goal pts + xA/90 x 3 + team clean-sheet rate x CS pts + bonus per match
+    + share of games reaching the def-con threshold x 2 + saves/3 (GKP) - team goals conceded/2 (GKP/DEF).
+    """
+    pos = df["position"]
+    mins = pd.to_numeric(df["minutes"], errors="coerce") if "minutes" in df.columns else df["season_mins"]
+    mins = mins.fillna(df["season_mins"]).fillna(0)
+    per90 = lambda col: (pd.to_numeric(df[col], errors="coerce").fillna(0) / mins.where(mins > 0) * 90).fillna(0) \
+        if col in df.columns else pd.Series(0.0, index=df.index)
+    apps = df["season_apps"].where(df["season_apps"] > 0)
+    per_match = lambda col: (pd.to_numeric(df[col], errors="coerce").fillna(0) / apps).fillna(0) \
+        if col in df.columns else pd.Series(0.0, index=df.index)
+
+    # team clean-sheet rate and goals conceded per game, from finished fixtures
+    f = fixtures[fixtures["finished"].astype(bool)].dropna(subset=["team_h_score", "team_a_score"])
+    conc = pd.concat([
+        pd.DataFrame({"team_id": f["team_h_id"], "ga": f["team_a_score"]}),
+        pd.DataFrame({"team_id": f["team_a_id"], "ga": f["team_h_score"]}),
+    ])
+    team = conc.groupby("team_id")["ga"].agg(cs_rate=lambda g: float((g == 0).mean()), gc_pg="mean")
+    cs_rate = df["team_id"].map(team["cs_rate"]).fillna(0.25)
+    gc_pg = df["team_id"].map(team["gc_pg"]).fillna(1.4)
+
+    # share of appearances reaching the defensive-contribution threshold
+    if "defensive_contribution" in hist.columns:
+        h = hist[hist["minutes"] > 0].merge(df[["player_id", "position"]], on="player_id")
+        thr = h["position"].map(DC_THRESHOLD)
+        h = h.assign(hit=(h["defensive_contribution"] >= thr) & thr.notna())
+        dc_rate = df["player_id"].map(h.groupby("player_id")["hit"].mean()).fillna(0)
+    else:
+        dc_rate = pd.Series(0.0, index=df.index)
+
+    model = (
+        2
+        + per90("expected_goals") * pos.map(GOAL_PTS)
+        + per90("expected_assists") * 3
+        + cs_rate * pos.map(CS_PTS)
+        + per_match("bonus")
+        + dc_rate * 2
+        + (per_match("saves") / 3).where(pos == "GKP", 0)
+        - (gc_pg / 2).where(pos.isin(["GKP", "DEF"]), 0)
+    )
+    return model.where(df["season_apps"] > 0, 0).round(2)
+
+
 def underlying_points(df: pd.DataFrame) -> pd.Series:
-    """Expected pts/GW ignoring fixtures: blended form x likelihood of playing."""
-    form = df["form"] if "form" in df.columns else df["pts_per_gw"]
-    form = pd.to_numeric(form, errors="coerce").fillna(df["pts_per_gw"])
-    base = 0.45 * df["pts_per_gw"] + 0.35 * df["season_ppg"] + 0.20 * form
+    """Expected pts/GW ignoring fixtures: 50% underlying model + 35% robust recent form + 15% season
+    pts/match, x likelihood of playing. FPL form is not used (one haul inflates it)."""
+    base = BLEND["model"] * df["model_ppm"] + BLEND["recent"] * df["pts_trim"] + BLEND["season"] * df["season_ppg"]
     play = (df["minutes_share"] / 0.85).clip(upper=1)
     chance = df["chance_of_playing_next_round"].where(~df["available"])
     play = play * (chance.fillna(100) / 100).where(~df["available"], 1)

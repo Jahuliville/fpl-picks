@@ -355,7 +355,10 @@ def rec_card(s, out_p, in_p) -> str:
         f'<div class="sr-rec-side"><span class="sr-tag" style="background:{INK};color:#F4F1EA !important">IN</span>'
         f'{squad_card(in_p, fx_by_team.get(in_p.team_id, []), vs=out_p)}'
         f'<div class="sr-why"><strong>Why buy:</strong> {escape(s.buy_reason)}</div></div>'
-        f'</div></div>'
+        f'</div>'
+        + (f'<div class="sr-why" style="border-top:1px solid {RULE};margin-top:10px;padding-top:8px">'
+           f'<strong>Also considered</strong> (projected gain): {escape(s.alternatives)}</div>' if s.alternatives else "")
+        + '</div>'
     )
 
 
@@ -662,10 +665,12 @@ with tab_squad:
             f'<div class="sr-cond sr-h2" style="margin-top:32px">Recommended transfers · GW{next_gw}</div>'
             f'<p class="sr-note">Only players with a reason to sell are considered: injured or doubtful, few minutes, '
             f'poor form (under {picks.SELL["form_ppg"]:.1f} pts/GW or bottom {picks.SELL["form_pct"]:.0%} of regular starters) or a tough run of fixtures. '
-            f'Each replacement is compared like for like with the player going out: it must add at least '
-            f'{picks.MIN_XP_GAIN:.1f} projected pts/GW (or {picks.MIN_XP_GAIN_PCT:.0%}, whichever is larger) over the next {horizon} GWs, '
-            f'be better on at least {picks.MIN_WINS} of recent form, season pts/match, FPL form, fixtures and xGI/90, '
-            f'and not be clearly worse on recent form or season pts/match. It must also be affordable from your £{bank:.1f}m bank '
+            f'Each replacement is compared like for like with the player going out. Projected points blend an underlying model '
+            f'(xG, xA, clean sheets, bonus, def con), recent form with the best and worst GW dropped (so one haul can\'t inflate it) '
+            f'and season pts/match, adjusted for fixtures and minutes. The replacement must add at least '
+            f'{picks.MIN_XP_GAIN:.1f} projected pts/GW (or {picks.MIN_XP_GAIN_PCT:.0%}) over the next {horizon} GWs, '
+            f'be clearly better on at least {picks.MIN_WINS} of those measures (plus consistency, fixtures and xGI/90) '
+            f'and not be worse on robust form, season pts/match or the model. It must also be affordable from your £{bank:.1f}m bank '
             f'and keep max {picks.MAX_PER_TEAM} per club. The best is the largest projected gain. Injured or doubtful players come first.</p>'
         )
         if sugg.empty:
