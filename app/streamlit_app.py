@@ -49,6 +49,15 @@ CSS = f"""
 .sr-team {{ font-size: 20px; display: flex; align-items: center; }}
 .sr-gw {{ font-size: 12px; font-weight: 600; text-align: center; padding: 4px 0; }}
 .sr-note {{ font-size: 12px; color: {MUTED} !important; margin-top: 6px; }}
+.sr-rank {{ font-family: Inter, sans-serif !important; font-size: 11px; font-weight: 600; color: {MUTED} !important; margin-left: 4px; text-transform: none; }}
+.sr-tbl {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+.sr-tbl th {{ text-align: right; font-size: 11px; font-weight: 600; color: {MUTED} !important; padding: 4px 6px; border-bottom: 2px solid {INK}; }}
+.sr-tbl td {{ text-align: right; padding: 6px; border-bottom: 1px solid {RULE}; }}
+.sr-tbl th:nth-child(-n+2), .sr-tbl td:nth-child(-n+2) {{ text-align: left; }}
+.sr-form {{ display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 3px; font-size: 10px; font-weight: 700; margin-left: 2px; }}
+.sr-out {{ color: {MUTED} !important; text-decoration: line-through; font-weight: 500; }}
+.sr-stat {{ display: flex; flex-wrap: wrap; gap: 36px; margin: 6px 0 10px; }}
+.sr-stat-v {{ font-size: 44px; line-height: 1; }}
 .stTabs [data-baseweb="tab-list"] {{ gap: 8px; }}
 .stTabs [data-baseweb="tab"] {{ border: 2px solid {INK}; border-radius: 0; height: 44px; padding: 0 20px; background: transparent; }}
 .stTabs [data-baseweb="tab"] p {{ font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }}
@@ -91,6 +100,14 @@ def get_data():
 data, meta = get_data()
 last_finished, next_gw = picks.gw_context(data["gameweeks"])
 long = picks.team_fixtures_long(data["fixtures"], data["teams"])
+league = picks.standings(data["fixtures"], data["teams"])
+rank_by_id = dict(zip(league["team_id"], league["pos"]))
+rank_by_short = dict(zip(league["short_name"], league["pos"]))
+
+
+def ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
 
 
 # ------------------------------------------------------------------ html helpers
@@ -100,9 +117,13 @@ def html(s: str) -> None:
 
 def dots(fixtures) -> str:
     out = []
-    for label, fdr, gw in fixtures:
+    for label, fdr, gw, opp_id in fixtures:
         bg, _ = FDR_COLOURS[int(round(fdr))]
-        out.append(f'<span class="sr-dot" style="background:{bg}" title="GW{gw} {escape(label)} · FDR {fdr:.0f}"></span>')
+        rank = ordinal(rank_by_id[opp_id]) if opp_id in rank_by_id else "?"
+        out.append(
+            f'<span class="sr-dot" style="background:{bg}" '
+            f'title="GW{gw} {escape(label)} · {rank} in table · FDR {fdr:.0f}"></span>'
+        )
     return f'<span class="sr-dots">{"".join(out)}</span>'
 
 
@@ -123,7 +144,9 @@ def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
     cols = len(labels.columns)
     parts = ['<span></span>'] + [f'<span class="sr-gw">GW{gw}</span>' for gw in labels.columns]
     for team in labels.index:
-        parts.append(f'<span class="sr-cond sr-team">{escape(team)}</span>')
+        rank = rank_by_short.get(team)
+        rank_html = f'<span class="sr-rank">{ordinal(rank)}</span>' if rank else ""
+        parts.append(f'<span class="sr-cond sr-team">{escape(team)}{rank_html}</span>')
         for gw in labels.columns:
             v = fdr.loc[team, gw]
             if pd.isna(v):
@@ -132,8 +155,40 @@ def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
                 bg, fg = FDR_COLOURS[int(round(v))]
                 parts.append(f'<span class="sr-cell" style="background:{bg};color:{fg}">{escape(labels.loc[team, gw])}</span>')
     return (
-        f'<div class="sr-grid-wrap"><div class="sr-grid" style="grid-template-columns:80px repeat({cols}, minmax(0,1fr))">'
+        f'<div class="sr-grid-wrap"><div class="sr-grid" style="grid-template-columns:96px repeat({cols}, minmax(0,1fr))">'
         f'{"".join(parts)}</div></div>'
+    )
+
+
+FORM_COLOURS = {"W": ("#1B7A3D", "#FFFFFF"), "D": ("#D6D0C2", INK), "L": ("#A3172B", "#FFFFFF")}
+
+
+def standings_html(t: pd.DataFrame) -> str:
+    head = "".join(f"<th>{h}</th>" for h in ["#", "Team", "P", "W", "D", "L", "GD", "Pts", "Form"])
+    body = []
+    for r in t.itertuples():
+        form = "".join(
+            f'<span class="sr-form" style="background:{FORM_COLOURS[c][0]};color:{FORM_COLOURS[c][1]}">{c}</span>'
+            for c in r.form
+        )
+        body.append(
+            f"<tr><td>{r.pos}</td><td><strong>{escape(r.short_name)}</strong></td><td>{r.P}</td><td>{r.W}</td>"
+            f"<td>{r.D}</td><td>{r.L}</td><td>{r.GD:+d}</td><td><strong>{r.Pts}</strong></td><td>{form}</td></tr>"
+        )
+    return f'<table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
+
+
+def transfer_row(s, fixtures) -> str:
+    sign = "+" if s.cost_change >= 0 else "−"
+    return (
+        f'<div class="sr-row">'
+        f'<span class="sr-cond sr-score" style="color:{ACCENT}">+{s.gain:.0f}</span>'
+        f'<div class="sr-body">'
+        f'<div class="sr-line"><span class="sr-name"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}</span>'
+        f'<span class="sr-meta">{sign}£{abs(s.cost_change):.1f}m</span></div>'
+        f'<div class="sr-line"><span class="sr-meta">{escape(s.in_team)} £{s.in_price:.1f}m · score {s.out_score:.0f} → {s.in_score:.0f} · '
+        f'bank after £{s.bank_after:.1f}m</span>{dots(fixtures)}</div>'
+        f'</div></div>'
     )
 
 
@@ -176,7 +231,7 @@ html(
     '</div>'
 )
 
-tab_picks, tab_player, tab_fixtures = st.tabs(["Picks", "Player", "Fixtures"])
+tab_picks, tab_squad, tab_player, tab_fixtures = st.tabs(["Picks", "My Squad", "Player", "Fixtures"])
 
 # ------------------------------------------------------------------ picks
 with tab_picks:
@@ -257,8 +312,97 @@ with tab_player:
 # ------------------------------------------------------------------ fixtures
 with tab_fixtures:
     labels, fdr = picks.fdr_grid(long, data["teams"], next_gw, horizon)
-    html(
-        f'<div class="sr-cond sr-h2">Fixture difficulty · GW{next_gw}–{next_gw + horizon - 1}</div>'
-        + fdr_grid_html(labels, fdr)
-        + '<p class="sr-note">Sorted easiest run first. CAPS = home · lower = away · "+" = double gameweek · — = blank.</p>'
+    c_grid, c_table = st.columns([3, 2], gap="large")
+    with c_grid:
+        html(
+            f'<div class="sr-cond sr-h2">Fixture difficulty · GW{next_gw}–{next_gw + horizon - 1}</div>'
+            + fdr_grid_html(labels, fdr)
+            + '<p class="sr-note">Sorted easiest run first. Small number = league position. '
+              '(H) home in CAPS · (A) away in lower case · "+" = double gameweek · — = blank.</p>'
+        )
+    with c_table:
+        html(
+            f'<div class="sr-cond sr-h2">Premier League table</div>'
+            + standings_html(league)
+            + f'<p class="sr-note">Calculated from finished fixtures up to GW{last_finished}. Form = last 5, oldest first.</p>'
+        )
+
+# ------------------------------------------------------------------ my squad
+with tab_squad:
+    # Squad is kept in the URL (?squad=1,2,3…) so a bookmark brings it back
+    if "squad_init" not in st.session_state:
+        saved = {int(x) for x in st.query_params.get("squad", "").split(",") if x.strip().isdigit()}
+        for pos in picks.SQUAD_SLOTS:
+            st.session_state[f"sq_{pos}"] = [
+                pid for pid in table.loc[table["position"] == pos, "player_id"] if pid in saved
+            ]
+        st.session_state["squad_init"] = True
+
+    budget = st.number_input(
+        "Budget (£m)", min_value=80.0, max_value=120.0, value=picks.DEFAULT_BUDGET, step=0.1,
+        help="Total the 15 players can cost. £100m at the start of the season; set it to your squad value + bank later on.",
     )
+    sel_cols = st.columns(4)
+    for col, (pos, need) in zip(sel_cols, picks.SQUAD_SLOTS.items()):
+        opts = table[table["position"] == pos].sort_values("price", ascending=False)
+        label = dict(zip(opts["player_id"], opts["web_name"] + " (" + opts["team"] + ") £" + opts["price"].map("{:.1f}".format) + "m"))
+        with col:
+            st.multiselect(
+                f"{POSITION_TITLES[pos]} ({need})", list(label), format_func=label.get,
+                max_selections=need, key=f"sq_{pos}", placeholder="Add players…",
+            )
+
+    squad_ids = [pid for pos in picks.SQUAD_SLOTS for pid in st.session_state[f"sq_{pos}"]]
+    if squad_ids:
+        st.query_params["squad"] = ",".join(map(str, squad_ids))
+    elif "squad" in st.query_params:
+        del st.query_params["squad"]
+
+    squad = table[table["player_id"].isin(squad_ids)]
+    value = float(squad["price"].sum())
+    bank = budget - value
+    bank_colour = "#A3172B" if bank < 0 else INK
+    html(
+        '<div class="sr-stat">'
+        f'<div><div class="sr-meta">Players</div><div class="sr-cond sr-stat-v">{len(squad)}/15</div></div>'
+        f'<div><div class="sr-meta">Squad value</div><div class="sr-cond sr-stat-v">£{value:.1f}m</div></div>'
+        f'<div><div class="sr-meta">In the bank</div><div class="sr-cond sr-stat-v" style="color:{bank_colour}">£{bank:.1f}m</div></div>'
+        f'<div><div class="sr-meta">Avg score</div><div class="sr-cond sr-stat-v">{squad["score"].mean() if len(squad) else 0:.0f}</div></div>'
+        '</div>'
+    )
+
+    issues = picks.squad_issues(squad, budget)
+    if squad.empty:
+        st.info("Add your 15 players above: 2 goalkeepers, 5 defenders, 5 midfielders and 3 forwards. "
+                "Bookmark the page afterwards to keep your squad.")
+    else:
+        if issues:
+            st.warning(" · ".join(issues))
+
+        html('<div class="sr-cond sr-h2" style="margin-top:16px">Your squad</div>')
+        sq_cols = st.columns(4, gap="large")
+        for col, pos in zip(sq_cols, picks.SQUAD_SLOTS):
+            rows = "".join(
+                player_row(p, fx_by_team.get(p.team_id, []))
+                for p in squad[squad["position"] == pos].sort_values("score", ascending=False).itertuples()
+            )
+            with col:
+                html(f'<div class="sr-cond" style="font-size:22px;margin-top:8px">{POSITION_TITLES[pos]}</div>{rows}')
+
+        sugg = picks.transfer_suggestions(table, squad_ids, budget, min_minutes=min_minutes)
+        html(
+            f'<div class="sr-cond sr-h2" style="margin-top:32px">Suggested transfers · GW{next_gw}</div>'
+            f'<p class="sr-note">One transfer at a time: same position, higher score (form, xGI, fixtures over the next {horizon}, minutes), '
+            f'keeps the squad within £{budget:.1f}m and max {picks.MAX_PER_TEAM} per club. Uses the Filters minutes setting.</p>'
+        )
+        if len(squad) < 15:
+            st.caption("Your squad isn't complete yet, so the budget check only counts the players picked so far.")
+        tr_cols = st.columns(4, gap="large")
+        for col, pos in zip(tr_cols, picks.SQUAD_SLOTS):
+            s = sugg[sugg["position"] == pos].drop_duplicates("in_id").head(3)
+            rows = "".join(transfer_row(r, fx_by_team.get(r.in_team_id, [])) for r in s.itertuples())
+            with col:
+                html(
+                    f'<div class="sr-cond" style="font-size:22px;margin-top:8px">{POSITION_TITLES[pos]}</div>'
+                    + (rows or '<p class="sr-meta">No upgrade within budget.</p>')
+                )

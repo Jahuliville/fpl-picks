@@ -24,7 +24,9 @@ fpl-picks/
 ├── extract/fpl_extract.py          # API → Parquet
 ├── data/                           # output tables
 ├── app/streamlit_app.py            # UI: Picks, Player, Fixtures tabs
-├── app/picks.py                    # scoring logic (no Streamlit dependency)
+├── app/picks.py                    # scoring, standings, squad rules (no Streamlit dependency)
+├── .streamlit/config.toml          # theme
+├── TODO.md                         # to-do list
 └── requirements.txt
 ```
 
@@ -70,13 +72,26 @@ python extract/fpl_extract.py
 
 A run makes about 700 API calls (one per player for history). Expect 1–2 minutes.
 
+## App
+
+Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS in `app/streamlit_app.py`).
+
+| Tab | What it shows |
+|---|---|
+| Picks | Top players per position by pick score, easiest fixture runs, full sortable table |
+| My Squad | Your 15 (2/5/5/3, max 3 per club, budget default £100.0m), value and bank, single-transfer suggestions per position |
+| Player | One player's score, price, points/xGI by gameweek and next fixtures |
+| Fixtures | Fixture difficulty grid with league positions, and the Premier League table |
+
+Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour = FDR 1 (easy) to 5 (hard).
+
+**League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.
+
+**My Squad** is saved in the page URL (`?squad=<player ids>`), so bookmark the page to keep it. Transfer suggestions are single transfers: same position, higher score, the squad stays within budget, max 3 per club, and only available players above the minutes filter. Budget checks use current prices, not FPL selling prices.
+
 ## Roadmap
 
-1. [x] Extract script → Parquet
-2. [x] GitHub repo (private) + Actions workflow on a schedule
-3. [x] Streamlit app v1: picks table, player detail, FDR grid
-4. [ ] Deploy to Streamlit Community Cloud (private)
-5. [ ] Tune pick score; add captaincy view, transfer planner
+See [TODO.md](TODO.md).
 
 ## Pick score (v1)
 
