@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-03T16:40:00+00:00",
+  "run_utc": "2026-12-04T14:00:47+00:00",
   "current_gameweek": 13,
   "row_counts": {
     "players": 677,
@@ -8,5 +8,5 @@
     "fixtures": 380,
     "player_gw_history": 8588
   },
-  "duration_s": 10.1
+  "duration_s": 1.3
 }
