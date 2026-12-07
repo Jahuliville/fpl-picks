@@ -106,6 +106,8 @@ CSS = f"""
 .sr-cup {{ font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .sr-tag {{ align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 2px 8px; border-radius: 3px; }}
 .sr-fxgrid {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin-top: 4px; }}
+.sr-cmp th, .sr-cmp td {{ padding: 6px 8px; }}
+.sr-cmp td:not(:first-child), .sr-cmp th:not(:first-child) {{ min-width: 120px; }}
 .sr-fxgrid .sr-chip-fx {{ min-width: 0; width: 100%; box-sizing: border-box; padding: 2px 1px 3px; font-size: 10.5px; line-height: 1.15;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .sr-fxgrid .sr-chip-fx small {{ display: block; font-size: 8.5px; font-weight: 600; opacity: .75; letter-spacing: .02em; }}
@@ -371,15 +373,16 @@ def fx_k_control(where: str) -> None:
              help="Upcoming fixtures shown on each player card (separate from the projection horizon in Filters).")
 
 
-def fixture_chips(fixtures, k: int = 3, grid: bool = False) -> str:
+def fixture_chips(fixtures, k: int = 3, grid: bool = False, compact: bool = False) -> str:
     """Next k fixtures as labelled difficulty chips, e.g. 'bou (A)'. grid=True: 5 per row with the GW on
     each chip (for 5 or 10 fixtures)."""
     out = []
     for label, fdr, gw, opp_id in fixtures[:k]:
         bg, fg = FDR_COLOURS[int(round(fdr))]
         gwtxt = f"<small>GW{int(gw)}</small>" if grid else ""
+        shown = label.replace(" (H)", "").replace(" (A)", "") if compact else label   # CAPS = home, lower = away
         out.append(f'<span class="sr-chip-fx" style="background:{bg};color:{fg}" '
-                   f'title="{escape(fx_tip(label, fdr, gw, opp_id), quote=True)}">{gwtxt}{escape(label)}</span>')
+                   f'title="{escape(fx_tip(label, fdr, gw, opp_id), quote=True)}">{gwtxt}{escape(shown)}</span>')
     if not out:
         return '<span class="sr-meta">No fixtures</span>'
     return f'<div class="sr-fxgrid">{"".join(out)}</div>' if grid else f'<span class="sr-pts">{"".join(out)}</span>'
@@ -1105,9 +1108,127 @@ with tab_picks:
     )
 
 # ------------------------------------------------------------------ player
+
+# ------------------------------------------------------------------ player comparison
+
+CMP_MAX = 5
+
+
+def cmp_add(pid: int, pos: str) -> None:
+    """'Compare' button on a finder card: switch position if needed, add (max CMP_MAX)."""
+    if st.session_state.get("cmp_pos") != pos:
+        st.session_state["cmp_pos"], st.session_state["cmp_ids"] = pos, []
+    ids = list(st.session_state.get("cmp_ids", []))
+    if pid not in ids and len(ids) < CMP_MAX:
+        st.session_state["cmp_ids"] = ids + [pid]
+
+
+def cmp_pos_changed() -> None:
+    pos = st.session_state["cmp_pos"]
+    st.session_state["cmp_ids"] = [i for i in st.session_state.get("cmp_ids", []) if by_id_row(i).position == pos]
+
+
+def cmp_add_mine() -> None:
+    pos = st.session_state["cmp_pos"]
+    mine = [i for i in squad_now() if by_id_row(i).position == pos]
+    ids = list(st.session_state.get("cmp_ids", []))
+    st.session_state["cmp_ids"] = (ids + [i for i in mine if i not in ids])[:CMP_MAX]
+
+
+def compare_html(players: list, k: int) -> str:
+    """Side-by-side table for up to 5 players: one column each, best value per row highlighted; projected
+    points summed over the next k gameweeks and the next k fixtures (Fixtures on cards setting)."""
+    gws = list(range(next_gw, next_gw + k))
+    sub = table[table["player_id"].isin([p.player_id for p in players])]
+    gw_pts = picks.squad_gw_points(sub, picks.team_gw_factor(long, bd, gws)) if len(sub) else pd.DataFrame()
+    proj = gw_pts.groupby("player_id")["pts"].sum() if len(gw_pts) else pd.Series(dtype=float)
+    mine = set(squad_now())
+    played = games_played
+    gkp = all(p.position == "GKP" for p in players)
+
+    def val(p, col):
+        return _num(p, col)
+
+    # (label, value function, format, better: "hi" / "lo" / None, tooltip)
+    rows = [
+        ("Price", lambda p: p.price, "£{:.1f}m", None, "Current price"),
+        (f"Projected pts, next {k} GWs", lambda p: float(proj.get(p.player_id, 0.0)), "{:.1f}", "hi",
+         "Expected points over the next gameweeks: blanks score 0, doubles count twice"
+         + (" (calibrated)" if picks.CALIBRATION else " (raw model)")),
+        ("Per GW", lambda p: float(proj.get(p.player_id, 0.0)) / k, "{:.2f}", "hi", "Projected points per gameweek over the same window"),
+        ("Starts", lambda p: p.minutes_share, "{:.0%}", "hi", f"Share of the last {n} GWs he started (60+ mins)"),
+        ("Recent form", lambda p: p.pts_trim, "{:.1f}", "hi", f"Points per GW over his last {n} played GWs, best and worst dropped"),
+        ("FPL form", lambda p: val(p, "form"), "{:.1f}", "hi", "FPL form: average points per match over the last 30 days"),
+        ("Season pts/match", lambda p: p.season_ppg, "{:.1f}", "hi", "Points per appearance this season"),
+        ("Underlying pts/match", lambda p: p.model_ppm, "{:.1f}", "hi", "Expected points per match from xG, xA, clean sheets, bonus and def con"),
+    ]
+    if not gkp:
+        rows.append(("xGI per 90", lambda p: p.xgi_per_90, "{:.2f}", "hi", f"Expected goal involvements per 90, last {n} GWs"))
+    for label, col, _, tip in COUNT_STATS["GKP" if gkp else "outfield"]:
+        rows.append((label.title() if label != "DEF CON" else "Def con", (lambda c: lambda p: val(p, c))(col), "{:.0f}",
+                     "lo" if col == "goals_conceded" else "hi", tip + " this season"))
+    rows += [
+        ("Yellow cards", lambda p: val(p, "yellow_cards"), "{:.0f}", "lo", "Yellow cards this season"),
+        ("Ban risk", lambda p: val(p, "ban_prob"), "{:.0%}", "lo", "Chance of a yellow-card ban within the projection horizon"),
+    ]
+
+    head = '<th style="text-align:left"></th>' + "".join(
+        f'<th style="text-align:center;vertical-align:bottom">{flag_html(p)}{escape(p.web_name)}'
+        + (' <span class="sr-tag" style="background:#111;color:#fff !important;font-size:9px;padding:1px 5px">YOURS</span>'
+           if p.player_id in mine else "")
+        + f'<div class="sr-meta" style="text-transform:none;letter-spacing:0;font-weight:400">{escape(p.team)} · {p.position}</div>'
+        + (f'<div style="margin-top:2px">{tags_html(p)}</div>' if tags_html(p) else "") + '</th>'
+        for p in players)
+    body = []
+    for label, fn, fmt, better, tip in rows:
+        vals = []
+        for p in players:
+            try:
+                v = fn(p)
+                vals.append(None if v is None or pd.isna(v) else float(v))
+            except Exception:
+                vals.append(None)
+        present = [v for v in vals if v is not None]
+        best = (max(present) if better == "hi" else min(present)) if better and len(present) > 1 and len(set(present)) > 1 else None
+        cells = "".join(
+            f'<td style="text-align:center;{"color:#1B7A3D !important;font-weight:700;background:#E6F2EA" if v is not None and best is not None and v == best else ""}">'
+            f'{"–" if v is None else fmt.format(v)}</td>' for v in vals)
+        body.append(f'<tr><td style="text-align:left;white-space:nowrap" title="{escape(tip, quote=True)}">{label}</td>{cells}</tr>')
+    fx_row = "".join(f'<td style="vertical-align:top;min-width:150px">{fixture_chips(fx_cards.get(p.team_id, []), k, grid=k > 3, compact=True)}</td>'
+                     for p in players)
+    body.append(f'<tr><td style="text-align:left;vertical-align:top">Next {k} fixtures</td>{fx_row}</tr>')
+    return (f'<div class="sr-grid-wrap"><table class="sr-tbl sr-cmp"><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div>'
+            f'<p class="sr-note">Green = best of the players compared (lowest for cards, ban risk and goals conceded). '
+            f'Fixtures: CAPS = home, lower case = away. Hover a row name for what it measures and any fixture for expected goals, '
+            f'clean-sheet and win chance. '
+            f'The fixture window follows <em>Fixtures on cards</em> (3 / 5 / 10).</p>')
+
 with tab_player:
-    html('<div class="sr-cond sr-h2">Player finder</div>')
+    html('<div class="sr-cond sr-h2">Compare players</div>')
     fx_k_control("player")
+    if "cmp_pos" not in st.session_state:
+        st.session_state["cmp_pos"] = "MID"
+    c1, c2, c3 = st.columns([2, 5, 1.6], vertical_alignment="bottom")
+    with c1:
+        st.pills("Position", list(POSITION_TITLES), selection_mode="single", key="cmp_pos", on_change=cmp_pos_changed)
+    pos_c = st.session_state.get("cmp_pos") or "MID"
+    mine_ids = [i for i in squad_now() if by_id_row(i).position == pos_c]
+    pool_c = table[table["position"] == pos_c].sort_values("score", ascending=False)
+    opts = mine_ids + [i for i in pool_c["player_id"] if i not in mine_ids]
+    lab = {int(r.player_id): f"{'★ ' if r.player_id in mine_ids else ''}{r.web_name} ({r.team}, £{r.price:.1f}m)" for r in pool_c.itertuples()}
+    with c2:
+        st.multiselect(f"Players (up to {CMP_MAX}; ★ = your squad)", opts, format_func=lambda i: lab.get(int(i), str(i)),
+                       key="cmp_ids", max_selections=CMP_MAX, placeholder="Search players to compare…")
+    with c3:
+        st.button(f"Add my {pos_c}s", on_click=cmp_add_mine, disabled=not mine_ids, key="cmp_mine")
+    chosen = [by_id_row(i) for i in st.session_state.get("cmp_ids", [])]
+    if chosen:
+        html(compare_html(chosen, cards_k()))
+    else:
+        html('<p class="sr-note">Pick players above, use <strong>Add my …s</strong> for your own, or press <strong>Compare</strong> on any card below.</p>')
+
+    html('<div class="sr-cond sr-h2" style="margin-top:28px">Player finder</div>')
     f1, f2, f3, f4 = st.columns([2, 3, 2, 2], vertical_alignment="bottom")
     with f1:
         q = st.text_input("Search name", placeholder="e.g. Saka", key="pf_q")
@@ -1177,14 +1298,22 @@ with tab_player:
                 html(squad_card(p, fx_cards.get(p.team_id, [])))
                 full = len(st.session_state[f"sq_{p.position}"]) >= picks.SQUAD_SLOTS[p.position]
                 club_full = club_counts.get(p.team_id, 0) >= picks.MAX_PER_TEAM
-                if p.player_id in in_squad:
-                    st.caption("✓ In your squad")
-                else:
-                    reason = ("Position full" if full else f"Already {picks.MAX_PER_TEAM} from {p.team}" if club_full else "")
-                    st.button(
-                        "Add to My Squad", key=f"pf_add_{p.player_id}", on_click=add_to_squad,
-                        args=(p.position, p.player_id), disabled=bool(reason), help=reason or None,
-                    )
+                b1, b2 = st.columns([1.4, 1])
+                with b1:
+                    if p.player_id in in_squad:
+                        st.caption("✓ In your squad")
+                    else:
+                        reason = ("Position full" if full else f"Already {picks.MAX_PER_TEAM} from {p.team}" if club_full else "")
+                        st.button(
+                            "Add to My Squad", key=f"pf_add_{p.player_id}", on_click=add_to_squad,
+                            args=(p.position, p.player_id), disabled=bool(reason), help=reason or None,
+                        )
+                with b2:
+                    in_cmp = p.player_id in st.session_state.get("cmp_ids", [])
+                    cmp_full = len(st.session_state.get("cmp_ids", [])) >= CMP_MAX and st.session_state.get("cmp_pos") == p.position
+                    st.button("✓ Comparing" if in_cmp else "Compare", key=f"pf_cmp_{p.player_id}", on_click=cmp_add,
+                              args=(p.player_id, p.position), disabled=in_cmp or cmp_full,
+                              help="Add to Compare players at the top (switches position if needed)" if not cmp_full else f"Comparing {CMP_MAX} already")
     if len(r) > show:
         def more() -> None:
             st.session_state["pf_show"] += 24
