@@ -1164,9 +1164,11 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
 
     # share of appearances reaching the defensive-contribution threshold
     if "defensive_contribution" in hist.columns:
-        h = hist[hist["minutes"] > 0].merge(df[["player_id", "position"]], on="player_id")
-        thr = h["position"].map(DC_THRESHOLD)
-        h = h.assign(hit=(h["defensive_contribution"] >= thr) & thr.notna())
+        h = hist[pd.to_numeric(hist["minutes"], errors="coerce") > 0].merge(df[["player_id", "position"]], on="player_id")
+        # explicit numbers on both sides: with pyarrow-backed text (pandas 3) a mapped column can stay text
+        thr = pd.to_numeric(h["position"].astype(object).map(DC_THRESHOLD), errors="coerce")
+        dc = pd.to_numeric(h["defensive_contribution"], errors="coerce")
+        h = h.assign(hit=(dc >= thr) & thr.notna())
         dc_rate = df["player_id"].map(h.groupby("player_id")["hit"].mean()).fillna(0)
     else:
         dc_rate = pd.Series(0.0, index=df.index)

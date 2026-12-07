@@ -60,7 +60,9 @@ def as_of(data: dict, gw: int) -> dict:
     out["gameweeks"] = g
 
     p = data["players"].copy()
-    tot = h.groupby("player_id")[[c for c in SEASON_STATS if c in h.columns]].sum()
+    stats = [c for c in SEASON_STATS if c in h.columns]
+    h[stats] = h[stats].apply(pd.to_numeric, errors="coerce")   # numbers, whatever the storage type
+    tot = h.groupby("player_id")[stats].sum()
     for c in tot.columns:
         if c in p.columns or c in SEASON_STATS:
             p[c] = p["player_id"].map(tot[c]).fillna(0)
@@ -182,8 +184,11 @@ def backtest(data: dict, folder: Path, my: dict | None = None, upto: int | None 
     for gw in done:
         if not force and (folder / f"players_gw{gw:02d}.parquet").exists():
             continue
+        snap = as_of(data, gw)
+        if snap["player_gw_history"].empty:   # nothing played before this deadline (GW1): nothing to predict from
+            continue
         ids, bank = squad_before(my or {}, gw)
-        pred = predict(as_of(data, gw), gw, ids, bank, source="backtest")
+        pred = predict(snap, gw, ids, bank, source="backtest")
         write_predictions(pred, folder)
         written.append(gw)
     return written
@@ -407,12 +412,15 @@ def tune(data: dict, gws: list[int], grid: dict | None = None) -> pd.DataFrame:
             try:
                 accs = []
                 for gw in gws:
-                    pred = predict(as_of(data, gw), gw, source="tune")["players"]
+                    snap = as_of(data, gw)
+                    if snap["player_gw_history"].empty:
+                        continue
+                    pred = predict(snap, gw, source="tune")["players"]
                     accs.append(player_accuracy(pred, data["player_gw_history"]))
                 acc = pd.concat(accs, ignore_index=True)
                 cal = calibration(acc)
-                rows.append({"setting": name, "value": v if not isinstance(v, dict) else
-                             "/".join(f"{int(x * 100)}" for x in v.values()), "current": v == current,
+                rows.append({"setting": name, "value": (f"{v:g}" if not isinstance(v, dict) else
+                             "/".join(f"{int(x * 100)}" for x in v.values())), "current": v == current,
                              "players": len(acc), "mae": acc["error"].abs().mean(), "bias": acc["error"].mean(),
                              "corr": np.corrcoef(acc["pts_gw"], acc["actual"])[0, 1], "slope": cal["slope"]})
             finally:
