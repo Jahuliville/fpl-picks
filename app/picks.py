@@ -618,28 +618,43 @@ def compare(i, o, n: int, horizon: int) -> tuple[int, list[str], list[str]]:
 CANDIDATES_SHOWN = 5  # rows in the "top candidates" table on each recommendation
 
 
-def ban_note(p, loss: float, cover: tuple[str, float] | None) -> str:
-    """'ban risk: 1 yellow from a 1-match ban, ~79% chance before ...; −0.9 pts/GW after cover (Bogle 3.1)'."""
+def ban_note(p, loss: float, cover) -> str:
+    """'ban risk: 1 yellow from a 1-match ban, ~72% chance within the next 5 games ...; −0.6 pts/GW expected
+    (worst: banned GW16, −7.8 pts, Bogle in)'. cover = scenario dict, or (name, pts) from the simple method."""
     if not getattr(p, "ban_missed", 0):
         return ""
     yel = "yellow" if p.ban_needed == 1 else "yellows"
-    cov = f" ({cover[0]} {cover[1]:.1f} covers)" if cover else " (no cover on your bench)"
-    return (f"ban risk: {int(p.ban_needed)} {yel} from a {int(p.ban_len)}-match ban, ~{p.ban_prob:.0%} chance within the next "
-            f"{int(p.n_fix)} games (count resets after {p.team}'s {int(p.ban_cutoff)}th match); −{loss:.1f} pts/GW after cover{cov}")
+    head = (f"ban risk: {int(p.ban_needed)} {yel} from a {int(p.ban_len)}-match ban, ~{p.ban_prob:.0%} chance within the next "
+            f"{int(p.n_fix)} games (count resets after {p.team}'s {int(p.ban_cutoff)}th match); −{loss:.1f} pts/GW expected")
+    if isinstance(cover, dict) and cover.get("bans"):
+        w = min(cover["bans"], key=lambda b: b["total"])
+        gwtxt = "+".join(f"GW{g}" for g in w["gws"])
+        return head + f" (worst: banned {gwtxt}, −{cover['nob_total'] - w['total']:.1f} pts, {', '.join(w['in_for'])} in)"
+    if cover:
+        return head + f" ({cover[0]} {cover[1]:.1f} covers)"
+    return head + " (no cover on your bench)"
 
 
-def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str, float] | None = None):
+def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str, float] | None = None, cost_fn=None):
     """Check every candidate against the rules. Returns (qualifying options, top candidates with status).
 
     Projections are risk-adjusted for yellow-card bans: each side loses its expected ban cost over the
     horizon (matches missed x (pts per match - the cover player's)), so a ban-prone signing must still clear
     the thresholds and selling a player about to be banned gets credit."""
     cover_xp = cover[1] if cover else 0.0
-    out_loss = ban_loss_per_gw(out, cover_xp, horizon)
+    # ban cost per GW: week-by-week scenarios when available (cost_fn), else the simple cover method
+    cost = cost_fn or (lambda pl, is_out: (ban_loss_per_gw(pl, cover_xp, horizon), cover))
+    out_loss, out_info = cost(out, True)
     out_xp = out.xp - out_loss
     need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * out_xp)
     options, shown = [], []
-    ranked = c.assign(ban_cost=[ban_loss_per_gw(r, cover_xp, horizon) for r in c.itertuples()])
+    # ban costs only lower a projection, so only price candidates who could still clear the gain test
+    # (and only the top 60 are checked at all)
+    top = c.sort_values(["xp", "price"], ascending=[False, True]).head(60)
+    costs = {r.player_id: (cost(r, False) if getattr(r, "ban_prob", 0) > 0.005 and r.xp >= out_xp + need else (0.0, None))
+             for r in top.itertuples()}
+    c = top
+    ranked = c.assign(ban_cost=[costs[r.player_id][0] for r in c.itertuples()])
     ranked = ranked.assign(xp_adj=ranked["xp"] - ranked["ban_cost"])
     for rank, cand in enumerate(ranked.sort_values(["xp_adj", "price"], ascending=[False, True]).head(60).itertuples()):
         wins, better, worse = compare(cand, out, n, horizon)
@@ -663,11 +678,11 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str,
             adj = " after ban risk" if max(cand.ban_prob if cand.ban_cost else 0, out.ban_prob if out_loss else 0) >= BAN_NOTE_MIN else ""
             why_buy = [f"projected {cand_xp:.1f} vs {out_xp:.1f} pts/GW over the next {horizon}{adj} (+{cand_xp - out_xp:.1f})"] + better
             if out_loss and out.ban_prob >= BAN_NOTE_MIN:
-                why_buy.append(f"also avoids {out.web_name}'s " + ban_note(out, out_loss, cover))
+                why_buy.append(f"also avoids {out.web_name}'s " + ban_note(out, out_loss, out_info))
             if worse:
                 why_buy.append("but worse on " + " / ".join(worse))
             if cand.ban_cost and cand.ban_prob >= BAN_NOTE_MIN:
-                why_buy.append("but " + ban_note(cand, cand.ban_cost, cover))
+                why_buy.append("but " + ban_note(cand, cand.ban_cost, costs[cand.player_id][1]))
             options.append((cand_xp - out_xp, -cand.price, cand, why_buy))
         if rank < CANDIDATES_SHOWN:
             shown.append({"id": cand.player_id, "name": cand.web_name, "team": cand.team, "price": cand.price,
@@ -678,8 +693,74 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str,
     return options, shown
 
 
+# --------------------------------------------------------------------------- ban scenarios
+
+def ban_schedule(p_match: float, needed: int, ban_len: int, match_gws: list[int], games_left: int) -> tuple[list, float]:
+    """When a yellow-card ban could land, match by match. match_gws = the GW of each of the club's league
+    matches in the window, in order. The needed-th booking in match j (j <= games_left, the cut-off) bans
+    him for the next ban_len matches. Returns ([(prob, banned GWs), ...], prob of no ban served in the window)."""
+    from math import comb
+    out = []
+    for j in range(needed, min(games_left, len(match_gws)) + 1):
+        pj = comb(j - 1, needed - 1) * p_match ** needed * (1 - p_match) ** (j - needed)
+        served = tuple(sorted(set(match_gws[j:j + ban_len])))
+        if served and pj > 0:
+            out.append((pj, served))
+    return out, max(0.0, 1.0 - sum(p for p, _ in out))
+
+
+def _xi_total(pts: pd.DataFrame, gw: int, ids: set, banned=()) -> tuple[float, pd.DataFrame]:
+    """Best XI expected points (captain doubled) for one GW from a points table, excluding banned players."""
+    p = pts[(pts["gameweek"] == gw) & pts["player_id"].isin(ids) & ~pts["player_id"].isin(banned)]
+    if p.empty:
+        return 0.0, p
+    xi, _ = best_xi(p)
+    return float(xi["pts"].sum() + xi["pts"].max()), xi
+
+
+def ban_scenarios(pts: pd.DataFrame, long: pd.DataFrame, player, squad_ids: set, gws: list[int],
+                  games_played: dict, keep_ids: set | None = None) -> dict | None:
+    """Forecast for a squad containing `player` over `gws`, with and without his possible ban.
+
+    pts = squad_gw_points for every player involved, for all gws. Each scenario re-picks the best XI and
+    captain every week, so cover is whoever is actually best that week, not a fixed bench player.
+    keep_ids = the squad without the transfer (adds the "keep" line). Returns None when no ban is reachable.
+    Keys: gws, nob (weekly XI pts, no ban), bans [{prob, gws, weekly, total, in_for}], p_none, keep, expected,
+    worst, keep_total, nob_total."""
+    if not getattr(player, "ban_needed", None) or pd.isna(player.ban_needed) or player.ban_prob <= 0:
+        return None
+    rate = (float(player.yellow_cards) + YELLOW_PRIOR_RATE * YELLOW_PRIOR_GAMES) / (float(player.minutes) / 90 + YELLOW_PRIOR_GAMES)
+    p_match = min(0.9, rate * float(player.minutes_share))
+    team_rows = long[(long["team_id"] == player.team_id) & long["gameweek"].isin(gws) & ~long["finished"]].sort_values("kickoff_time" if "kickoff_time" in long.columns else "gameweek")
+    match_gws = [int(g) for g in team_rows["gameweek"]]
+    games_left = int(player.ban_cutoff) - games_played.get(player.team_id, 0)
+    sched, p_none = ban_schedule(p_match, int(player.ban_needed), int(player.ban_len), match_gws, games_left)
+    by_gw = {g: pts[pts["gameweek"] == g] for g in gws}
+    _xi = lambda g, ids, banned=(): _xi_total(by_gw[g], g, ids, banned)
+    nob, nob_xi = zip(*[_xi(g, squad_ids) for g in gws])
+    bans = []
+    for prob, served in sched:
+        weekly, in_for = list(nob), []
+        for g in served:
+            i = gws.index(g)
+            weekly[i], xi_b = _xi(g, squad_ids, banned=[player.player_id])
+            new = set(xi_b["web_name"]) - set(nob_xi[i]["web_name"])
+            in_for += sorted(new) or ["(XI reshuffle)"]
+        bans.append({"prob": prob, "gws": served, "weekly": weekly, "total": sum(weekly), "in_for": in_for})
+    nob_total = float(sum(nob))
+    expected = p_none * nob_total + sum(b["prob"] * b["total"] for b in bans)
+    out = {"gws": gws, "nob": list(nob), "bans": bans, "p_none": p_none, "nob_total": nob_total,
+           "expected": expected, "worst": min([b["total"] for b in bans] + [nob_total]), "player": player.web_name}
+    if keep_ids is not None:
+        keep = [_xi(g, keep_ids)[0] for g in gws]
+        out.update(keep=keep, keep_total=float(sum(keep)))
+    return out
+
+
 def transfer_suggestions(
-    table: pd.DataFrame, squad_ids: list[int], bank: float, n: int, horizon: int, min_minutes: float = 0.5
+    table: pd.DataFrame, squad_ids: list[int], bank: float, n: int, horizon: int, min_minutes: float = 0.5,
+    long: pd.DataFrame | None = None, next_gw: int | None = None, outlook: dict | None = None,
+    fixtures: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Reasoned single transfers, compared like for like, with a recommendation per position.
 
@@ -763,6 +844,32 @@ def transfer_suggestions(
         b = bench.sort_values("xp", ascending=False).iloc[0]
         return (b["web_name"], float(b["xp"]))
 
+    # Week-by-week ban scenarios (needs fixtures context and a full squad); else the simple cover method
+    scen_ok = long is not None and next_gw is not None and len(squad) == sum(SQUAD_SLOTS.values())
+    gws_h = list(range(next_gw, next_gw + horizon)) if scen_ok else []
+    if scen_ok:
+        pts_all = squad_gw_points(table, team_gw_factor(long, outlook or {}, gws_h))
+        gp = team_games_played(fixtures) if fixtures is not None else {}
+        sq_ids = set(squad["player_id"])
+    scen_cache = {}
+
+    def scenarios_for(player, out):
+        """(loss per GW, scenario dict) for `player` in the squad (replacing `out` unless he is `out`)."""
+        key = (player.player_id, out.player_id)
+        if key not in scen_cache:
+            is_out = player.player_id == out.player_id
+            ids = sq_ids if is_out else (sq_ids - {out.player_id}) | {player.player_id}
+            sub = pts_all[pts_all["player_id"].isin(ids | sq_ids)]
+            sc = ban_scenarios(sub, long, player, ids, gws_h, gp, keep_ids=None if is_out else sq_ids)
+            loss = 0.0 if sc is None else max(sc["nob_total"] - sc["expected"], 0.0) / horizon
+            scen_cache[key] = (round(loss, 3), sc)
+        return scen_cache[key]
+
+    def cost_fn_for(out):
+        if not scen_ok:
+            return None
+        return lambda pl, is_out: scenarios_for(out if is_out else pl, out)
+
     def missing(out):
         return not out.available and (pd.isna(out.chance_of_playing_next_round) or out.chance_of_playing_next_round <= 25)
 
@@ -792,12 +899,13 @@ def transfer_suggestions(
                 "out_team_id": out.team_id, "out_price": out.price, "out_score": out.score,
                 "in_id": i.player_id, "in_name": i.web_name, "in_team": i.team,
                 "in_team_id": i.team_id, "in_price": i.price, "in_score": i.score,
-                "gain": round(i.xp_adj - (out.xp - ban_loss_per_gw(out, (cover_for(out) or ("", 0.0))[1], horizon)), 2), "score_gain": round(i.score - out.score, 1),
+                "gain": round(i.xp_adj - (out.xp - (scenarios_for(out, out)[0] if scen_ok else ban_loss_per_gw(out, (cover_for(out) or ("", 0.0))[1], horizon))), 2), "score_gain": round(i.score - out.score, 1),
                 "out_xp": out.xp, "in_xp": i.xp,
                 "cost_change": round(i.price - out.price, 1),
                 "bank_after": round(bank - (i.price - out.price), 1),
                 "sell_reason": "; ".join(why_sell), "buy_reason": "; ".join(why_buy),
                 "alternatives": ", ".join(alts), "candidates": [dict(r) for r in shown], "priority": urgency,
+                "scenarios": (scenarios_for(i, out)[1] if scen_ok and getattr(i, "ban_prob", 0) >= BAN_NOTE_MIN else None),
             })
             if MAX_SUGGESTIONS and len(rows) >= MAX_SUGGESTIONS:
                 return
@@ -809,7 +917,7 @@ def transfer_suggestions(
         if not why_sell:
             continue
         elig = pool_for(out)
-        options, shown = _evaluate(out, elig, n, horizon, missing(out), cover_for(out))
+        options, shown = _evaluate(out, elig, n, horizon, missing(out), cover_for(out), cost_fn_for(out))
         shown = with_excluded(out, elig, shown)
         if not options:
             flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
@@ -828,7 +936,7 @@ def transfer_suggestions(
         cands = squad[(squad["position"] == pos) & ~squad["player_id"].isin(bench_ids)].sort_values("xp")
         for out in cands.head(2).itertuples():  # weakest two, in case the weakest has no upgrade
             elig = pool_for(out)
-            options, shown = _evaluate(out, elig, n, horizon, False, cover_for(out))
+            options, shown = _evaluate(out, elig, n, horizon, False, cover_for(out), cost_fn_for(out))
             shown = with_excluded(out, elig, shown)
             if options:
                 why_sell = [f"lowest projected points of your {pos}s ({out.xp:.1f} pts/GW over the next {horizon})"]
@@ -838,7 +946,7 @@ def transfer_suggestions(
 
     cols = ["kind", "position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
             "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "score_gain", "out_xp", "in_xp",
-            "cost_change", "bank_after", "sell_reason", "buy_reason", "alternatives", "candidates", "priority"]
+            "cost_change", "bank_after", "sell_reason", "buy_reason", "alternatives", "candidates", "priority", "scenarios"]
     sugg = pd.DataFrame(rows, columns=cols).reset_index(drop=True)
     return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason", "candidates"])
 

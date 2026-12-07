@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Ban scenarios**: ban cost now from week-by-week forecasts (best XI re-picked each GW, ban landing in each possible week with its chance) instead of a fixed bench "cover"; scenarios panel on recommendations (keep / sign, no ban / sign, banned GWx; expected & worst case). Real data: Calafiori → De Cuyper +21.0 expected over 5 GWs, worst case +17.1 (banned GW16, Van Hecke in). Suggestions cached. *(2026-12-07)*
 - [x] **Ban risk in transfers**: projections cut by expected yellow-card ban cost over the horizon, after cover from your bench; applies to both sides of a transfer; BAN % in the candidates table. Real data: Calafiori → De Cuyper still wins after a 72% ban chance (7.5 vs 3.6 pts/GW; best ban-free option Muharemović 6.0). *(2026-12-07)*
 - [x] **Real-data check & fixes**: ratings now blend 70% team xG with 30% goals (`XG_WEIGHT`); goals alone made Brighton's defence elite and captained Vuskovic over Haaland. Added Coventry–Villa and Hull–Leeds derbies. Checked GW15 Best XI for team 596480: 4-3-3, C Haaland, V Vuskovic. *(2026-12-07)*
 - [x] **Housekeeping**: players CSV once a day, monthly roll-up of daily snapshots, stale CSVs deleted; season-end history reset documented. *(2026-12-07)*
@@ -72,6 +73,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
+- [ ] **Next: Debrief tab** (last GW: actual vs predicted, our suggestions vs what happened, learning log & model tuning). Design to confirm.
 - [ ] Optional cap on signings' ban risk (e.g. "avoid signings with >60% ban chance") if the expected-cost approach feels too relaxed.
 - [ ] Rotation risk (cup/European congestion) as a small projection cut rather than only a tag.
 - [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).

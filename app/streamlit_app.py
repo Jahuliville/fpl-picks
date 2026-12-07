@@ -762,6 +762,42 @@ def candidates_html(rows, out_p) -> str:
     )
 
 
+def scenarios_html(sc, out_name: str) -> str:
+    """Forecast table for a signing with ban risk: keep / sign with no ban / sign and banned in each possible
+    week, XI points (captain included) per GW, with chances, expected and worst case vs keeping."""
+    if not sc or not sc.get("bans"):
+        return ""
+    gws = sc["gws"]
+    head = "".join(f"<th>GW{g}</th>" for g in gws)
+    nob = sc["nob"]
+
+    def row(label, weekly, total, chance="", hi=(), bold=False):
+        cells = "".join(f'<td style="{"color:#A3172B !important;font-weight:700" if g in hi else ""}">{v:.1f}</td>' for g, v in zip(gws, weekly))
+        w = "700" if bold else "400"
+        return (f'<tr><td style="text-align:left;font-weight:{w}">{label}</td>{cells}'
+                f'<td style="font-weight:700">{total:.1f}</td><td>{chance}</td></tr>')
+
+    rows = []
+    if "keep" in sc:
+        rows.append(row(f"Keep {escape(out_name)}", sc["keep"], sc["keep_total"]))
+    rows.append(row(f"{escape(sc['player'])}, no ban", nob, sc["nob_total"], f"{sc['p_none']:.0%}", bold=True))
+    for b in sc["bans"]:
+        gwtxt = "+".join(f"GW{g}" for g in b["gws"])
+        rows.append(row(f"Banned {gwtxt} <span class=\"sr-meta\">({escape(', '.join(b['in_for']))} in)</span>",
+                        b["weekly"], b["total"], f"{b['prob']:.0%}", hi=b["gws"]))
+    keep_t = sc.get("keep_total")
+    summary = (f"Expected with the transfer <strong>{sc['expected']:.1f}</strong>"
+               + (f" vs keeping <strong>{keep_t:.1f}</strong> (<strong>{sc['expected'] - keep_t:+.1f}</strong>); "
+                  f"worst case {sc['worst']:.1f} (<strong>{sc['worst'] - keep_t:+.1f}</strong>)" if keep_t is not None else "")
+               + f" over {len(gws)} GWs.")
+    return (f'<details class="sr-why" open style="margin-top:8px"><summary style="cursor:pointer"><strong>Ban scenarios</strong> '
+            f'(XI points per GW, captain included)</summary><div class="sr-grid-wrap">'
+            f'<table class="sr-tbl" style="margin-top:6px"><thead><tr><th style="text-align:left">Scenario</th>{head}'
+            f'<th>Total</th><th>Chance</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+            f'<p class="sr-note">{summary} Each week re-picks your best XI and captain, so a ban is covered by whoever is '
+            f'actually best that week. Red = the week(s) he would miss. Expected = each scenario weighted by its chance.</p></details>')
+
+
 def rec_card(s, out_p, in_p) -> str:
     """Recommendation: OUT and IN stat-strip cards side by side, with deltas and reasons."""
     sign = "+" if s.cost_change >= 0 else "−"
@@ -789,6 +825,7 @@ def rec_card(s, out_p, in_p) -> str:
         f'</div>'
         + (f'<div class="sr-why" style="border-top:1px solid {RULE};margin-top:10px;padding-top:8px">'
            f'<strong>Also considered</strong> (projected gain): {escape(s.alternatives)}</div>' if s.alternatives else "")
+        + scenarios_html(getattr(s, "scenarios", None), out_p.web_name)
         + candidates_html(getattr(s, "candidates", None) or [], out_p)
         + '</div>'
     )
@@ -953,6 +990,18 @@ def remove_player(pos: str, pid: int) -> None:
 
 def squad_now() -> list[int]:
     return [pid for pos in picks.SQUAD_SLOTS for pid in st.session_state[f"sq_{pos}"]]
+
+
+@st.cache_data(max_entries=32, show_spinner="Working out transfers and ban scenarios…")
+def _suggestions(version, squad_key, bank, n_, horizon_, min_minutes_, _table, _long, _bd, _fixtures, next_gw_):
+    """Transfer suggestions (with ban scenarios), cached per data version, squad and settings."""
+    return picks.transfer_suggestions(_table, list(squad_key), bank, n_, horizon_, min_minutes=min_minutes_,
+                                      long=_long, next_gw=next_gw_, outlook=_bd, fixtures=_fixtures)
+
+
+def cached_suggestions(squad_key, bank, n_, horizon_, min_minutes_):
+    return _suggestions(meta.get("run_utc", ""), squad_key, bank, n_, horizon_, min_minutes_,
+                        table, long, bd, data["fixtures"], next_gw)
 
 
 bd = picks.blank_double_outlook(data["fixtures"], data["gameweeks"], data["teams"], data.get("cup_fixtures"), next_gw)
@@ -1343,7 +1392,7 @@ with tab_squad:
         else:
             st.caption("Best XI and captain appear once all 15 players are in.")
 
-        sugg, flagged = picks.transfer_suggestions(table, squad_ids, bank, n, horizon, min_minutes=min_minutes)
+        sugg, flagged = cached_suggestions(tuple(sorted(squad_ids)), float(bank), n, horizon, min_minutes)
         html(
             f'<div class="sr-cond sr-h2" style="margin-top:32px">Recommended transfers · GW{next_gw}</div>'
             f'<p class="sr-note">Only players with a reason to sell are considered: injured or doubtful, few minutes, '
@@ -1435,7 +1484,7 @@ with tab_chips:
         avail = picks.chips_available(played, st.session_state["chips_used"])
 
         plan = picks.chip_plan(squad_c, long, bd, next_gw)
-        sugg_c, _ = picks.transfer_suggestions(table, real_ids, float(st.session_state.get("bank", 0.0)), n, horizon, min_minutes=min_minutes)
+        sugg_c, _ = cached_suggestions(tuple(sorted(real_ids)), float(st.session_state.get("bank", 0.0)), n, horizon, min_minutes)
         needed = int((sugg_c["kind"] == "needed").sum()) if len(sugg_c) else 0
         recs = picks.best_chip_weeks(plan, avail, needed, int(st.session_state.get("ft", 1)))
 
