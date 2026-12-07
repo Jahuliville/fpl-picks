@@ -1,6 +1,13 @@
 {
   "gameweek": 7,
   "source": "backtest",
+  "model_version": 2,
+  "calibration": {
+    "slope": 0.18649920753838137,
+    "intercept": 3.221802368222448,
+    "n": 585,
+    "through_gw": 6
+  },
   "squad": [
     1,
     8,
@@ -25,28 +32,28 @@
     330,
     449,
     124,
-    94,
     12,
     40,
-    411,
-    165
+    94,
+    268,
+    411
   ],
   "bench": [
-    268,
     569,
+    165,
     650,
     497
   ],
   "captain": 411,
   "vice": 124,
-  "xi_pts": 98.4,
-  "formation": "4-4-2",
+  "xi_pts": 56.5,
+  "formation": "4-5-1",
   "transfers": [
     {
       "kind": "needed",
       "out": 569,
       "in": 249,
-      "gain": 1.1,
+      "gain": 0.21,
       "out_name": "Gonzalo",
       "in_name": "Barry"
     },
@@ -54,7 +61,7 @@
       "kind": "optional",
       "out": 449,
       "in": 115,
-      "gain": 5.18,
+      "gain": 0.96,
       "out_name": "Hall",
       "in_name": "De Cuyper"
     },
@@ -62,7 +69,7 @@
       "kind": "optional",
       "out": 268,
       "in": 127,
-      "gain": 2.67,
+      "gain": 0.49,
       "out_name": "King",
       "in_name": "Gomez"
     }

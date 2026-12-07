@@ -1,6 +1,13 @@
 {
   "gameweek": 15,
   "source": "live",
+  "model_version": 2,
+  "calibration": {
+    "slope": 0.2123947742168876,
+    "intercept": 3.088950087565954,
+    "n": 1701,
+    "through_gw": 14
+  },
   "squad": [
     1,
     330,
@@ -21,32 +28,32 @@
   "xi": [
     572,
     504,
-    112,
     449,
-    8,
+    112,
     366,
     124,
     453,
+    40,
     411,
-    166,
-    79
+    79,
+    166
   ],
   "bench": [
     330,
-    40,
+    8,
     268,
     1
   ],
   "captain": 411,
-  "vice": 504,
-  "xi_pts": 70.6,
-  "formation": "4-3-3",
+  "vice": 366,
+  "xi_pts": 51.1,
+  "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 268,
       "in": 368,
-      "gain": 4.12,
+      "gain": 1.88,
       "out_name": "King",
       "in_name": "Szoboszlai"
     },
@@ -54,7 +61,7 @@
       "kind": "needed",
       "out": 8,
       "in": 115,
-      "gain": 3.81,
+      "gain": 1.69,
       "out_name": "Calafiori",
       "in_name": "De Cuyper"
     },
@@ -62,7 +69,7 @@
       "kind": "needed",
       "out": 40,
       "in": 480,
-      "gain": 1.78,
+      "gain": 0.39,
       "out_name": "Rogers",
       "in_name": "Gibbs-White"
     },
@@ -70,7 +77,7 @@
       "kind": "optional",
       "out": 166,
       "in": 346,
-      "gain": 1.47,
+      "gain": 0.61,
       "out_name": "N.Jackson",
       "in_name": "Calvert-Lewin"
     }

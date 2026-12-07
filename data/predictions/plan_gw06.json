@@ -1,6 +1,13 @@
 {
   "gameweek": 6,
   "source": "backtest",
+  "model_version": 2,
+  "calibration": {
+    "slope": 0.1681622821949398,
+    "intercept": 3.4055019665047905,
+    "n": 441,
+    "through_gw": 5
+  },
   "squad": [
     1,
     8,
@@ -26,45 +33,45 @@
     173,
     40,
     154,
-    565,
+    557,
     411,
-    165,
-    464
+    464,
+    165
   ],
   "bench": [
-    557,
+    565,
     423,
     337,
     497
   ],
   "captain": 1,
   "vice": 8,
-  "xi_pts": 78.4,
+  "xi_pts": 52.9,
   "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 337,
       "in": 124,
-      "gain": 10.04,
+      "gain": 3.05,
       "out_name": "Aaronson",
       "in_name": "Gro\u00df"
     },
     {
       "kind": "optional",
-      "out": 464,
-      "in": 138,
-      "gain": 3.1,
-      "out_name": "Wissa",
-      "in_name": "Kostoulas"
+      "out": 334,
+      "in": 330,
+      "gain": 0.39,
+      "out_name": "Muharemovi\u0107",
+      "in_name": "Bogle"
     },
     {
       "kind": "optional",
-      "out": 334,
-      "in": 330,
-      "gain": 2.37,
-      "out_name": "Muharemovi\u0107",
-      "in_name": "Bogle"
+      "out": 464,
+      "in": 552,
+      "gain": 0.26,
+      "out_name": "Wissa",
+      "in_name": "Brobbey"
     }
   ]
 }
