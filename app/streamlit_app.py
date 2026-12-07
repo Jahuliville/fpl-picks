@@ -721,6 +721,15 @@ def standings_html(t: pd.DataFrame) -> str:
     return f'<table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
 
 
+def ban_mark(c) -> str:
+    """Small red marker after a projection that has been cut for yellow-card ban risk."""
+    pb = c.get("ban_prob") or 0
+    if pb <= 0:
+        return ""
+    tip = f"Cut from {c.get('xp_raw', c['xp']):.1f} for yellow-card ban risk (~{pb:.0%} chance of a ban within the horizon)"
+    return f' <span class="sr-ban" style="margin-left:3px" title="{escape(tip, quote=True)}">BAN {pb:.0%}</span>'
+
+
 def candidates_html(rows, out_p) -> str:
     """Top candidates checked for this transfer, with why any didn't qualify."""
     if not rows:
@@ -738,7 +747,7 @@ def candidates_html(rows, out_p) -> str:
         weight = "700" if st_ == "recommended" else "400"
         body.append(
             f'<tr><td style="font-weight:{weight}">{escape(c["name"])} <span class="sr-meta">{escape(c["team"])}</span></td>'
-            f'<td>{c["price"]:.1f}</td><td><strong>{c["xp"]:.1f}</strong></td><td>{c["model"]:.1f}</td><td>{c["form"]:.1f}</td>'
+            f'<td>{c["price"]:.1f}</td><td><strong>{c["xp"]:.1f}</strong>{ban_mark(c)}</td><td>{c["model"]:.1f}</td><td>{c["form"]:.1f}</td>'
             f'<td>{c["season"]:.1f}</td><td>{c["fdr"]:.1f}</td><td>{c["xgi"]:.2f}</td>'
             f'<td style="text-align:left;color:{colour} !important">{escape(st_)}</td></tr>'
         )
@@ -747,7 +756,8 @@ def candidates_html(rows, out_p) -> str:
         f'(projected pts/GW, highest first, including strong players ruled out by budget, club limit, flags or starts)</summary>'
         f'<div class="sr-grid-wrap"><table class="sr-tbl sr-cand" style="margin-top:6px"><thead><tr>{head}</tr></thead>'
         f'<tbody>{"".join(body)}</tbody></table></div>'
-        f'<p class="sr-note">Proj = projected pts/GW over the fixture horizon · Model = underlying expected pts/match '
+        f'<p class="sr-note">Proj = projected pts/GW over the fixture horizon, cut for yellow-card ban risk (BAN % = chance of a ban '
+        f'within the horizon; the cut allows for who covers from your bench) · Model = underlying expected pts/match '
         f'(xG, xA, clean sheets, bonus, def con) · Form* = last {n} played GWs excl. best and worst · Season = pts/match.</p></details>'
     )
 

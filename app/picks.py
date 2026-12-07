@@ -618,15 +618,36 @@ def compare(i, o, n: int, horizon: int) -> tuple[int, list[str], list[str]]:
 CANDIDATES_SHOWN = 5  # rows in the "top candidates" table on each recommendation
 
 
-def _evaluate(out, c, n: int, horizon: int, out_missing: bool):
-    """Check every candidate against the rules. Returns (qualifying options, top candidates with status)."""
-    need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * out.xp)
+def ban_note(p, loss: float, cover: tuple[str, float] | None) -> str:
+    """'ban risk: 1 yellow from a 1-match ban, ~79% chance before ...; −0.9 pts/GW after cover (Bogle 3.1)'."""
+    if not getattr(p, "ban_missed", 0):
+        return ""
+    yel = "yellow" if p.ban_needed == 1 else "yellows"
+    cov = f" ({cover[0]} {cover[1]:.1f} covers)" if cover else " (no cover on your bench)"
+    return (f"ban risk: {int(p.ban_needed)} {yel} from a {int(p.ban_len)}-match ban, ~{p.ban_prob:.0%} chance within the next "
+            f"{int(p.n_fix)} games (count resets after {p.team}'s {int(p.ban_cutoff)}th match); −{loss:.1f} pts/GW after cover{cov}")
+
+
+def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str, float] | None = None):
+    """Check every candidate against the rules. Returns (qualifying options, top candidates with status).
+
+    Projections are risk-adjusted for yellow-card bans: each side loses its expected ban cost over the
+    horizon (matches missed x (pts per match - the cover player's)), so a ban-prone signing must still clear
+    the thresholds and selling a player about to be banned gets credit."""
+    cover_xp = cover[1] if cover else 0.0
+    out_loss = ban_loss_per_gw(out, cover_xp, horizon)
+    out_xp = out.xp - out_loss
+    need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * out_xp)
     options, shown = [], []
-    for rank, cand in enumerate(c.sort_values(["xp", "price"], ascending=[False, True]).head(60).itertuples()):
+    ranked = c.assign(ban_cost=[ban_loss_per_gw(r, cover_xp, horizon) for r in c.itertuples()])
+    ranked = ranked.assign(xp_adj=ranked["xp"] - ranked["ban_cost"])
+    for rank, cand in enumerate(ranked.sort_values(["xp_adj", "price"], ascending=[False, True]).head(60).itertuples()):
         wins, better, worse = compare(cand, out, n, horizon)
         fail = None
-        if cand.xp < out.xp + need:
-            fail = f"projected gain +{cand.xp - out.xp:.1f} is under +{need:.1f}"
+        cand_xp = cand.xp_adj
+        if cand_xp < out_xp + need:
+            fail = (f"projected gain +{cand_xp - out_xp:.1f} is under +{need:.1f}"
+                    + (" after ban risk" if cand.ban_cost or out_loss else ""))
         elif not out_missing:
             if cand.xp_base < out.xp_base + MIN_BASE_GAIN:
                 fail = "gain comes mostly from fixtures"
@@ -639,13 +660,19 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool):
             elif cand.model_ppm < out.model_ppm - MAX_WORSE:
                 fail = "worse underlying numbers"
         if fail is None:
-            why_buy = [f"projected {cand.xp:.1f} vs {out.xp:.1f} pts/GW over the next {horizon} (+{cand.xp - out.xp:.1f})"] + better
+            adj = " after ban risk" if max(cand.ban_prob if cand.ban_cost else 0, out.ban_prob if out_loss else 0) >= BAN_NOTE_MIN else ""
+            why_buy = [f"projected {cand_xp:.1f} vs {out_xp:.1f} pts/GW over the next {horizon}{adj} (+{cand_xp - out_xp:.1f})"] + better
+            if out_loss and out.ban_prob >= BAN_NOTE_MIN:
+                why_buy.append(f"also avoids {out.web_name}'s " + ban_note(out, out_loss, cover))
             if worse:
                 why_buy.append("but worse on " + " / ".join(worse))
-            options.append((cand.xp - out.xp, -cand.price, cand, why_buy))
+            if cand.ban_cost and cand.ban_prob >= BAN_NOTE_MIN:
+                why_buy.append("but " + ban_note(cand, cand.ban_cost, cover))
+            options.append((cand_xp - out_xp, -cand.price, cand, why_buy))
         if rank < CANDIDATES_SHOWN:
             shown.append({"id": cand.player_id, "name": cand.web_name, "team": cand.team, "price": cand.price,
-                          "xp": cand.xp, "model": cand.model_ppm, "form": cand.pts_trim, "season": cand.season_ppg,
+                          "xp": cand_xp, "xp_raw": cand.xp, "ban_prob": cand.ban_prob if cand.ban_cost and cand.ban_prob >= BAN_NOTE_MIN else 0.0,
+                          "model": cand.model_ppm, "form": cand.pts_trim, "season": cand.season_ppg,
                           "fdr": cand.avg_fdr, "xgi": cand.xgi_per_90, "fail": fail})
     options.sort(key=lambda o: (o[0], o[1]), reverse=True)
     return options, shown
@@ -659,7 +686,8 @@ def transfer_suggestions(
     1. Needed: squad players with a reason to sell (injury, starts, form, fixtures).
     2. Optional: for any position with no needed transfer, the weakest projected (non-bench) player.
     A replacement must be the same position, available, affordable from the bank, keep max 3 per club and:
-      * add at least max(MIN_XP_GAIN, MIN_XP_GAIN_PCT x their projection) projected pts/GW,
+      * add at least max(MIN_XP_GAIN, MIN_XP_GAIN_PCT x their projection) projected pts/GW, with both
+        projections reduced by expected yellow-card ban cost after cover from your bench (ban_outlook),
       * add at least MIN_BASE_GAIN underlying pts/GW (fixtures alone never count),
       * be clearly better on at least MIN_WINS compared stats and not worse on robust form, season
         pts/match or the underlying model (an injured/unavailable outgoing player only needs the gain).
@@ -716,6 +744,25 @@ def transfer_suggestions(
         rows_ = shown + excluded(out, set(eligible["player_id"]))
         return sorted(rows_, key=lambda r: -r["xp"])[:CANDIDATES_SHOWN + 3]
 
+    # Cover if a player is banned: who'd come in from your bench (same position first, else best outfield)
+    xi_ids = set()
+    if len(squad) == sum(SQUAD_SLOTS.values()):
+        xi_, _ = best_xi(squad.assign(pts=squad["xp"]))
+        xi_ids = set(xi_["player_id"])
+
+    def cover_for(out):
+        bench = squad[~squad["player_id"].isin(xi_ids | {out.player_id})] if xi_ids else squad.iloc[0:0]
+        if out.position == "GKP":
+            bench = bench[bench["position"] == "GKP"]
+        else:
+            bench = bench[bench["position"] != "GKP"]
+            same = bench[bench["position"] == out.position]
+            bench = same if len(same) else bench
+        if bench.empty:
+            return None
+        b = bench.sort_values("xp", ascending=False).iloc[0]
+        return (b["web_name"], float(b["xp"]))
+
     def missing(out):
         return not out.available and (pd.isna(out.chance_of_playing_next_round) or out.chance_of_playing_next_round <= 25)
 
@@ -745,7 +792,7 @@ def transfer_suggestions(
                 "out_team_id": out.team_id, "out_price": out.price, "out_score": out.score,
                 "in_id": i.player_id, "in_name": i.web_name, "in_team": i.team,
                 "in_team_id": i.team_id, "in_price": i.price, "in_score": i.score,
-                "gain": round(i.xp - out.xp, 2), "score_gain": round(i.score - out.score, 1),
+                "gain": round(i.xp_adj - (out.xp - ban_loss_per_gw(out, (cover_for(out) or ("", 0.0))[1], horizon)), 2), "score_gain": round(i.score - out.score, 1),
                 "out_xp": out.xp, "in_xp": i.xp,
                 "cost_change": round(i.price - out.price, 1),
                 "bank_after": round(bank - (i.price - out.price), 1),
@@ -762,7 +809,7 @@ def transfer_suggestions(
         if not why_sell:
             continue
         elig = pool_for(out)
-        options, shown = _evaluate(out, elig, n, horizon, missing(out))
+        options, shown = _evaluate(out, elig, n, horizon, missing(out), cover_for(out))
         shown = with_excluded(out, elig, shown)
         if not options:
             flagged.append({"out_id": out.player_id, "out_name": out.web_name, "out_team": out.team,
@@ -781,7 +828,7 @@ def transfer_suggestions(
         cands = squad[(squad["position"] == pos) & ~squad["player_id"].isin(bench_ids)].sort_values("xp")
         for out in cands.head(2).itertuples():  # weakest two, in case the weakest has no upgrade
             elig = pool_for(out)
-            options, shown = _evaluate(out, elig, n, horizon, False)
+            options, shown = _evaluate(out, elig, n, horizon, False, cover_for(out))
             shown = with_excluded(out, elig, shown)
             if options:
                 why_sell = [f"lowest projected points of your {pos}s ({out.xp:.1f} pts/GW over the next {horizon})"]
@@ -939,6 +986,14 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["model_ppm"] = underlying_model(df, data["player_gw_history"], data["fixtures"])
     df["xp"] = projected_points(df, horizon)
     df["xp_base"] = underlying_points(df)
+    played = team_games_played(data["fixtures"])
+    bo = [ban_outlook(getattr(r, "yellow_cards", np.nan), getattr(r, "minutes", np.nan), r.minutes_share,
+                      played.get(r.team_id, 0), r.n_fix) for r in df.itertuples()]
+    df["ban_prob"] = [b["prob"] for b in bo]
+    df["ban_missed"] = [b["missed"] for b in bo]
+    df["ban_needed"] = [b["needed"] for b in bo]
+    df["ban_cutoff"] = [b["cutoff"] for b in bo]
+    df["ban_len"] = [b["ban"] for b in bo]
 
     return df.sort_values("score", ascending=False).reset_index(drop=True)
 
@@ -1580,9 +1635,57 @@ YELLOW_BANS = [(5, 19, 1), (10, 32, 2), (15, 38, 3)]
 
 
 def team_games_played(fixtures: pd.DataFrame) -> dict[int, int]:
-    """PL matches each club has finished so far."""
-    f = fixtures[fixtures["finished"].astype(bool)]
+    """PL matches each club has played so far (full time counts)."""
+    f = played_fixtures(fixtures)
     return pd.concat([f["team_h_id"], f["team_a_id"]]).value_counts().to_dict()
+
+
+# Ban risk over the fixture horizon. Booking rate = yellows per 90, shrunk towards a typical rate
+# (YELLOW_PRIOR_RATE per 90 over YELLOW_PRIOR_GAMES matches) so a few early cards don't over-count.
+YELLOW_PRIOR_RATE = 0.15
+BAN_NOTE_MIN = 0.10   # mention ban risk in reasons/tables from this chance up (it always counts in the maths)
+YELLOW_PRIOR_GAMES = 5
+
+
+def _p_at_least(k: int, n: int, p: float) -> float:
+    """P(at least k successes in n independent tries with chance p)."""
+    from math import comb
+    if k <= 0:
+        return 1.0
+    if n < k or p <= 0:
+        return 0.0
+    return 1.0 - sum(comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k))
+
+
+def ban_outlook(yellows, minutes, minutes_share, team_played: int, n_fix: float) -> dict:
+    """Chance of a yellow-card ban landing inside the next n_fix league games, and the expected league
+    matches missed. A ban only counts if the threshold is reached in time to be served inside the horizon
+    (booked in the last game of the horizon = ban served after it).
+    Returns {prob, missed, needed, ban, cutoff, games_left, rate}; prob/missed are 0 when no ban is reachable."""
+    out = {"prob": 0.0, "missed": 0.0, "needed": None, "ban": 0, "cutoff": None, "games_left": None, "rate": np.nan}
+    risk = booking_risk(yellows, team_played)
+    if not risk or pd.isna(minutes) or pd.isna(n_fix) or n_fix < 1:
+        return out
+    rate = (float(yellows) + YELLOW_PRIOR_RATE * YELLOW_PRIOR_GAMES) / (float(minutes) / 90 + YELLOW_PRIOR_GAMES)
+    share = 0.0 if pd.isna(minutes_share) else float(minutes_share)
+    p_match = min(0.9, rate * share)                      # booked in a given match, allowing for not playing
+    window = int(min(risk["games_left"], max(int(n_fix) - 1, 0)))
+    prob = _p_at_least(risk["needed"], window, p_match)
+    games_after = max(int(n_fix) - risk["needed"], 0)     # room left in the horizon to serve it (roughly)
+    out.update(prob=round(prob, 3), missed=round(prob * min(risk["ban"], games_after), 3), rate=round(rate, 3),
+               needed=risk["needed"], ban=risk["ban"], cutoff=risk["cutoff"], games_left=risk["games_left"])
+    return out
+
+
+def ban_loss_per_gw(p, cover_xp: float, horizon: int) -> float:
+    """Expected projected pts/GW lost to a ban over the horizon, after the cover player's points:
+    matches missed x (his pts per match - cover's pts per match) / horizon."""
+    missed = getattr(p, "ban_missed", 0) or 0
+    if missed <= 0 or not p.n_fix:
+        return 0.0
+    per_match = p.xp * horizon / p.n_fix
+    cover = (cover_xp or 0) * horizon / max(p.n_fix, 1)
+    return round(missed * max(per_match - cover, 0) / horizon, 3)
 
 
 def booking_risk(yellows, team_played: int) -> dict | None:

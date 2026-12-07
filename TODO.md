@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Ban risk in transfers**: projections cut by expected yellow-card ban cost over the horizon, after cover from your bench; applies to both sides of a transfer; BAN % in the candidates table. Real data: Calafiori → De Cuyper still wins after a 72% ban chance (7.5 vs 3.6 pts/GW; best ban-free option Muharemović 6.0). *(2026-12-07)*
 - [x] **Real-data check & fixes**: ratings now blend 70% team xG with 30% goals (`XG_WEIGHT`); goals alone made Brighton's defence elite and captained Vuskovic over Haaland. Added Coventry–Villa and Hull–Leeds derbies. Checked GW15 Best XI for team 596480: 4-3-3, C Haaland, V Vuskovic. *(2026-12-07)*
 - [x] **Housekeeping**: players CSV once a day, monthly roll-up of daily snapshots, stale CSVs deleted; season-end history reset documented. *(2026-12-07)*
 - [x] **Extract every 6 hours** (`17 */6 * * *`) and **CSV copies** of all data in `data/csv/*.csv.gz` (readable without pyarrow; unchanged tables aren't re-committed). *(2026-12-07)*
@@ -71,6 +72,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
+- [ ] Optional cap on signings' ban risk (e.g. "avoid signings with >60% ban chance") if the expected-cost approach feels too relaxed.
+- [ ] Rotation risk (cup/European congestion) as a small projection cut rather than only a tag.
 - [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).
 - [ ] Decide whether midweek games should lower projected points (rotation risk), once we've seen how it plays out.
 - [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.
