@@ -12,10 +12,12 @@ import pandas as pd
 import streamlit as st
 
 import picks
+import debrief
 
 # Streamlit Cloud reruns this file on each push but can keep an old copy of picks.py in memory,
 # so new logic/columns silently go missing. Reload it every run (it's small and fast).
 picks = importlib.reload(picks)
+importlib.reload(debrief)
 
 st.set_page_config(page_title="FPL Picks · Scout Report", layout="wide")
 
@@ -144,6 +146,10 @@ def get_data(version: str):
     """Cached per data version, so a new extract run (new run_utc) is picked up straight away."""
     d = picks.load()
     d["snapshots"] = picks.load_snapshots()
+    d["predictions"] = debrief.load_predictions(picks.DATA_DIR / "predictions")
+    d["my"] = debrief.load_my_team(picks.DATA_DIR)
+    tf = picks.DATA_DIR / "debrief" / "tuning.parquet"
+    d["tuning"] = pd.read_parquet(tf) if tf.exists() else pd.DataFrame()
     return d, picks.load_metadata()
 
 
@@ -1006,7 +1012,8 @@ def cached_suggestions(squad_key, bank, n_, horizon_, min_minutes_):
 
 bd = picks.blank_double_outlook(data["fixtures"], data["gameweeks"], data["teams"], data.get("cup_fixtures"), next_gw)
 
-tab_picks, tab_squad, tab_player, tab_fixtures, tab_chips = st.tabs(["Picks", "My Squad", "Player", "Fixtures", "Chips"])
+tab_picks, tab_squad, tab_player, tab_fixtures, tab_chips, tab_debrief = st.tabs(
+    ["Picks", "My Squad", "Player", "Fixtures", "Chips", "Debrief"])
 
 # ------------------------------------------------------------------ picks
 with tab_picks:
@@ -1534,3 +1541,173 @@ with tab_chips:
                 'Wildcard: before your best Bench Boost week, or now if you need far more transfers than you have free. '
                 'Highlighted = recommended. Recalculates as your squad, fixtures and cup results change.</p>'
             )
+
+
+
+# ------------------------------------------------------------------ debrief
+
+@st.cache_data(show_spinner="Scoring past predictions…")
+def debrief_data(version: str):
+    """Accuracy tables for every GW with stored predictions and results (cached per data version)."""
+    pr = data["predictions"]
+    if pr["players"].empty:
+        return None
+    hist = data["player_gw_history"]
+    acc = debrief.player_accuracy(pr["players"], hist)
+    teams_acc = debrief.team_accuracy(pr["teams"], data["fixtures"], hist) if not pr["teams"].empty else pd.DataFrame()
+    return {"acc": acc, "teams": teams_acc,
+            "by_gw": debrief.summarise(acc, ["gameweek"]) if len(acc) else pd.DataFrame(),
+            "by_pos": debrief.summarise(acc, ["gameweek", "position"]) if len(acc) else pd.DataFrame(),
+            "absent": debrief.absences(pr["players"], hist)}
+
+
+def stat_box(label, value, note="") -> str:
+    return (f'<div><div class="sr-meta">{label}</div><div class="sr-cond sr-stat-v">{value}</div>'
+            + (f'<div class="sr-meta" style="text-transform:none;letter-spacing:0">{note}</div>' if note else "") + '</div>')
+
+
+def tbl(df: pd.DataFrame, cols: dict, left: tuple = ()) -> str:
+    """Scout Report table from a DataFrame: cols = {column: (header, format or None)}."""
+    head = "".join(f'<th style="{"text-align:left" if c in left else ""}">{h}</th>' for c, (h, _) in cols.items())
+    body = []
+    for r in df.itertuples(index=False):
+        cells = []
+        for c, (_, fmt) in cols.items():
+            v = getattr(r, c)
+            txt = "–" if v is None or (isinstance(v, float) and pd.isna(v)) else (fmt.format(v) if fmt else str(v))
+            cells.append(f'<td style="{"text-align:left" if c in left else ""}">{escape(txt)}</td>')
+        body.append("<tr>" + "".join(cells) + "</tr>")
+    return f'<div class="sr-grid-wrap"><table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+
+
+with tab_debrief:
+    dd = debrief_data(meta.get("run_utc", ""))
+    if dd is None or dd["by_gw"].empty:
+        html('<div class="sr-cond sr-h2">Debrief</div><p class="sr-note">No predictions stored yet. The extract writes them '
+             '(and back-tests every past gameweek) on its next run.</p>')
+    else:
+        done = debrief.complete_gws(data["fixtures"])
+        avail = sorted(set(dd["by_gw"]["gameweek"].astype(int)) & set(done))
+        gw_d = st.selectbox("Gameweek", avail[::-1], format_func=lambda g: f"GW{g}", key="db_gw") if avail else None
+        if gw_d is not None:
+            plans = data["predictions"]["plans"]
+            src = data["predictions"]["players"].query("gameweek == @gw_d")["source"].iloc[0]
+            html(f'<div class="sr-cond sr-h2">Debrief · GW{gw_d}</div>'
+                 f'<p class="sr-note">Predictions {"made live before the deadline" if src == "live" else "rebuilt by back-test from the data available before the deadline (no injury flags were recorded then, so only players who played are scored)"}.</p>')
+
+            # ---- your week
+            my = data["my"]
+            wk = debrief.my_week(gw_d, my, data["predictions"]["players"], data["player_gw_history"], data["players"])
+            html('<div class="sr-cond sr-h2" style="margin-top:24px">Your week</div>')
+            if wk is None:
+                html('<p class="sr-note">Your team isn\'t loaded yet: add your FPL team ID as the <code>FPL_TEAM_ID</code> '
+                     'repository secret and the next extract run will fetch every gameweek.</p>')
+            else:
+                boxes = [stat_box("Your points", f"{wk['your_pts']:.0f}", f"captain {wk['your_captain']} {wk['your_captain_pts']:.0f}×2"
+                                  + (f" · hits −{wk['hits']:.0f}" if wk.get("hits") else ""))]
+                if "our_pts" in wk:
+                    boxes.append(stat_box("Our XI & captain", f"{wk['our_pts']:.0f}",
+                                          f"captain {wk['our_captain']} {wk['our_captain_pts']:.0f}×2 · predicted {wk['predicted_xi_pts']:.0f}"))
+                boxes.append(stat_box("Best possible", f"{wk['best_pts']:.0f}", f"captain {wk['best_captain']} {wk['best_captain_pts']:.0f}×2"))
+                boxes.append(stat_box("Bench points", f"{wk['bench_pts']:.0f}"))
+                html('<div class="sr-stat">' + "".join(boxes) + '</div>'
+                     '<p class="sr-note">All from your actual 15 that week. <strong>Our XI &amp; captain</strong> = what this app would have '
+                     'started and captained on predicted points; <strong>best possible</strong> = the best valid XI and captain in hindsight. '
+                     'Transfer hits not included except where shown.</p>')
+
+            # ---- our suggestions and your transfers
+            plan = plans.get(gw_d, {})
+            last_done = max(done)
+            sug = debrief.transfer_review(plan, data["player_gw_history"], data["players"], last_done) if plan else pd.DataFrame()
+            yours = debrief.my_transfers_review(my, data["player_gw_history"], data["players"], last_done)
+            yours = yours[yours["gameweek"] == gw_d] if len(yours) else yours
+            html('<div class="sr-cond sr-h2" style="margin-top:24px">Transfers</div>')
+            cols_t = {"kind": ("", None), "player_out": ("Out", None), "player_in": ("In", None), "predicted_gain": ("Predicted +/GW", "{:+.1f}"),
+                      "gw_out": (f"GW{gw_d} out", "{:.0f}"), "gw_in": (f"GW{gw_d} in", "{:.0f}"),
+                      "since_out": ("Since: out", "{:.0f}"), "since_in": ("Since: in", "{:.0f}"), "since_gain": ("Gain", "{:+.0f}"),
+                      "gws": ("GWs", "{:.0f}")}
+            if len(sug):
+                html('<div class="sr-meta">What we suggested</div>' + tbl(sug, cols_t, left=("kind", "player_out", "player_in")))
+            else:
+                html('<p class="sr-note">No transfer suggestions stored for this gameweek (needs your team loaded).</p>')
+            if len(yours):
+                html('<div class="sr-meta" style="margin-top:10px">What you did</div>' + tbl(yours, {k: v for k, v in cols_t.items() if k != "predicted_gain"}, left=("kind", "player_out", "player_in")))
+            html('<p class="sr-note">Actual points of the player in vs out, that gameweek and over every gameweek since (up to the '
+                 '5-week horizon). One or two weeks is mostly luck; judge on the longer run.</p>')
+
+            # ---- how close
+            acc = dd["acc"]
+            a_gw = acc[acc["gameweek"] == gw_d]
+            g_row = dd["by_gw"].query("gameweek == @gw_d").iloc[0]
+            html('<div class="sr-cond sr-h2" style="margin-top:24px">How close we were</div>')
+            html('<div class="sr-stat">'
+                 + stat_box("Players scored", f"{int(g_row['players'])}", "played 60+ mins")
+                 + stat_box("Average miss", f"{g_row['mae']:.2f}", "pts per player")
+                 + stat_box("Bias", f"{g_row['bias']:+.2f}", "+ = we were too low")
+                 + stat_box("Ranking", f"{g_row['corr']:.2f}", "correlation, 1 = perfect")
+                 + '</div>')
+            pos = dd["by_pos"].query("gameweek == @gw_d")
+            html('<div class="sr-meta" style="margin-top:8px">By position</div>' + tbl(pos, {
+                "position": ("Position", None), "players": ("Players", "{:.0f}"), "pred_avg": ("Predicted", "{:.2f}"),
+                "act_avg": ("Actual", "{:.2f}"), "mae": ("Avg miss", "{:.2f}"), "bias": ("Bias", "{:+.2f}"), "corr": ("Ranking", "{:.2f}")}, left=("position",)))
+            reg = a_gw[a_gw["minutes_share"] >= 0.8]
+            c1, c2 = st.columns(2, gap="large")
+            miss_cols = {"web_name": ("Player", None), "team": ("Team", None), "pts_gw": ("Predicted", "{:.1f}"),
+                         "actual": ("Actual", "{:.0f}"), "error": ("Miss", "{:+.1f}")}
+            with c1:
+                html('<div class="sr-meta">Biggest over-predictions (regulars)</div>'
+                     + tbl(reg.sort_values("error").head(6), miss_cols, left=("web_name", "team")))
+            with c2:
+                html('<div class="sr-meta">Biggest under-predictions (regulars)</div>'
+                     + tbl(reg.sort_values("error", ascending=False).head(6), miss_cols, left=("web_name", "team")))
+            ab = dd["absent"]
+            ab = ab[ab["gameweek"] == gw_d] if len(ab) else ab
+            if len(ab):
+                html(f'<p class="sr-note"><strong>Expected to play but didn\'t:</strong> '
+                     + ", ".join(escape(f"{r.web_name} ({r.pts_gw:.1f})") for r in ab.sort_values("pts_gw", ascending=False).head(10).itertuples()) + "</p>")
+            ta = dd["teams"]
+            ta_gw = ta[ta["gameweek"] == gw_d] if len(ta) else ta
+            if len(ta_gw):
+                ta_gw = ta_gw.assign(team=ta_gw["team_id"].map(team_short), opp=ta_gw["opp_id"].map(team_short))
+                html('<div class="sr-meta" style="margin-top:10px">Fixtures: predicted vs actual</div>' + tbl(
+                    ta_gw.sort_values("xg_for", ascending=False), {
+                        "team": ("Team", None), "opp": ("Opp", None), "venue": ("", None), "xg_for": ("Pred xG", "{:.2f}"),
+                        "team_xg": ("Actual xG", "{:.2f}"), "goals": ("Goals", "{:.0f}"), "cs_prob": ("Pred CS", "{:.0%}"),
+                        "cs": ("CS", "{:.0f}"), "win_prob": ("Pred win", "{:.0%}"), "win": ("Won", "{:.0f}")}, left=("team", "opp")))
+            html('<p class="sr-note">Player points are scored as <em>predicted points if he starts</em> vs what he got, for players who '
+                 'played 60+ minutes, so the chance of not playing (built into our projections) doesn\'t skew it. Absences are listed '
+                 'separately (live weeks only). One gameweek is mostly noise: the season view below is what to judge the model on.</p>')
+
+            # ---- season & learning
+            html('<div class="sr-cond sr-h2" style="margin-top:28px">Season &amp; learning</div>')
+            by = dd["by_gw"].sort_values("gameweek")
+            by = by[by["gameweek"].isin(done)]
+            if len(by) >= 2:
+                ch = by.set_index("gameweek")[["mae", "bias", "corr"]].rename(columns={"mae": "Average miss", "bias": "Bias", "corr": "Ranking"})
+                st.line_chart(ch, height=240, x_label="Gameweek")
+            cal = debrief.learned_calibration(acc, gw_d + 1)
+            if pd.notna(cal["slope"]):
+                html(f'<p class="sr-note"><strong>Calibration</strong> (regulars, GW3–{cal["through_gw"]}, {cal["n"]} starts): '
+                     f'actual ≈ {cal["intercept"]:.2f} + {cal["slope"]:.2f} × predicted. A slope of 1 would be perfect; ours means '
+                     f'high predictions are too high and low ones too low, i.e. the model separates players far more than reality does. '
+                     f'For example, a predicted 8.0 has been worth about {cal["intercept"] + 8 * cal["slope"]:.1f}, '
+                     f'a predicted 3.0 about {cal["intercept"] + 3 * cal["slope"]:.1f}. The ranking still holds, so picks and captains '
+                     f'are fine, but projected <em>gains</em> are overstated.</p>')
+                bands = acc[(acc["gameweek"] >= 3) & (acc["gameweek"] <= gw_d) & (acc["minutes_share"] >= 0.8)]
+                bands = bands.assign(band=pd.cut(bands["pts_gw"], [0, 3, 4, 5, 6, 8, 99], labels=["0–3", "3–4", "4–5", "5–6", "6–8", "8+"]))
+                bt = bands.groupby("band", observed=True).agg(n=("actual", "size"), pred=("pts_gw", "mean"), actual=("actual", "mean")).reset_index()
+                html(tbl(bt.assign(band=bt["band"].astype(str)), {"band": ("Predicted", None), "n": ("Starts", "{:.0f}"),
+                                                                 "pred": ("Avg predicted", "{:.2f}"), "actual": ("Avg actual", "{:.2f}")}, left=("band",)))
+            fnd = debrief.findings(by[by["gameweek"] <= gw_d], dd["by_pos"][dd["by_pos"]["gameweek"] <= gw_d],
+                                   dd["teams"][dd["teams"]["gameweek"] <= gw_d] if len(dd["teams"]) else dd["teams"])
+            if fnd:
+                html('<div class="sr-meta" style="margin-top:10px">Patterns (last 5 GWs, consistent only)</div><ul class="sr-note">'
+                     + "".join(f"<li>{escape(x)}</li>" for x in fnd) + "</ul>")
+            tu = data["tuning"]
+            if len(tu):
+                html(f'<div class="sr-meta" style="margin-top:10px">Settings back-tested (GW3–{int(tu["through_gw"].max())}, one at a time)</div>'
+                     + tbl(tu.assign(now=tu["current"].map({True: "current", False: ""})), {
+                         "setting": ("Setting", None), "value": ("Value", None), "now": ("", None), "mae": ("Avg miss", "{:.3f}"),
+                         "corr": ("Ranking", "{:.3f}"), "slope": ("Calibration", "{:.2f}"), "bias": ("Bias", "{:+.2f}")}, left=("setting", "value", "now"))
+                     + '<p class="sr-note">Lower average miss and higher ranking = better. Changes are proposed and agreed in '
+                       '<code>LEARNING.md</code>, never applied automatically, and only on several weeks of evidence.</p>')

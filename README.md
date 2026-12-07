@@ -24,8 +24,11 @@ fpl-picks/
 ├── extract/fpl_extract.py          # API → Parquet (+ gzipped CSV copies)
 ├── extract/cup_extract.py          # FA Cup, Carabao, European fixtures (ESPN)
 ├── extract/history.py              # daily player snapshot
+├── extract/my_team.py              # my FPL team per GW (needs FPL_TEAM_ID secret)
+├── app/debrief.py                  # predictions, back-test, accuracy, tuning (Debrief tab)
+├── LEARNING.md                     # weekly learning log: findings, proposals, decisions
 ├── data/                           # output tables; data/csv/ = CSV copies; data/history/ = snapshots
-├── app/streamlit_app.py            # UI: Picks, My Squad, Player, Fixtures, Chips tabs
+├── app/streamlit_app.py            # UI: Picks, My Squad, Player, Fixtures, Chips, Debrief tabs
 ├── app/picks.py                    # scoring, standings, squad rules (no Streamlit dependency)
 ├── .streamlit/config.toml          # theme
 ├── TODO.md                         # to-do list
@@ -188,6 +191,18 @@ Nothing is stored that can be rebuilt; only what FPL overwrites is snapshotted.
 - **Team strength over time** (`strength_history()`): the team-strength model re-run on the results available after each finished gameweek, so the whole season is covered from day one. Fixtures tab: **Trend** column in Team form & strength (change in overall rating, attack ÷ defence, over the last 3 GWs; hover for the numbers) and a **Team strength over time** chart (overall, attack or defence; defaults to your squad's clubs).
 - **Daily player snapshot** (`extract/history.py`, run by the daily extract): price, status, news, chance of playing, FPL form, ep_next, total points, transfers in/out this GW, price change this GW. One file per UTC day in `data/history/players/YYYY-MM-DD.parquet` (~25 KB; a re-run the same day overwrites it), so git doesn't store a growing file every day. A failure here never stops the main extract.
 - **Player tab → Player history** (pick a player from the current filter results): price over time (per GW from FPL's own history, plus daily points once snapshots exist), points per gameweek, and an **injury & availability news** timeline (each day status or news changed).
+
+## Debrief (Debrief tab; `app/debrief.py`)
+
+Looks back at a finished gameweek (default: the latest one with all matches played) and over the season.
+
+- **Predictions are stored** every extract run in `data/predictions/`: each player's predicted points for the next GW (and *if he starts*), each fixture's predicted xG, clean-sheet and win chance, and a plan for your squad (best XI, captain, vice, transfer suggestions). Rewritten until the deadline, then frozen; the next GW takes over.
+- **Back-test:** any past GW without stored predictions is rebuilt from the data available before its deadline (`as_of()`: results, per-match history, season totals and prices as they were). Injury flags weren't recorded before the daily snapshots, so back-tested weeks score only players who played.
+- **Your team** (`extract/my_team.py`): picks, captain, points, bank, transfers and chips per GW from the FPL API. The team ID comes from the **`FPL_TEAM_ID` repository secret** (Settings → Secrets and variables → Actions), not from the repo.
+- **Sections:** *Your week* (your points, what our XI and captain would have scored with your actual 15, best possible in hindsight, bench points); *Transfers* (what we suggested and what you did: points in vs out that GW and since); *How close we were* (average miss, bias, ranking, by position, biggest misses, players expected to play who didn't, fixtures predicted vs actual); *Season & learning* (trend chart, calibration table, consistent patterns, back-tested settings).
+- **Scoring:** predicted points *if he starts* vs actual, for players who played 60+ minutes. That compares like with like, since projections already discount the chance of not playing.
+- **Tuning** (`tune()`, `maybe_tune()`): when a new GW completes, the extract back-tests alternative settings one at a time (`TUNING_GRID`: `FIXTURE_DAMP`, `XG_WEIGHT`, `RECENT_WEIGHT`, `BLEND`) and stores `data/debrief/tuning.parquet`. Nothing changes automatically: proposals and decisions go in **`LEARNING.md`**.
+- `FIXTURE_DAMP` (in `picks.py`, default 1.0) scales how much of a fixture's swing vs an average fixture reaches projections.
 
 ## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
 

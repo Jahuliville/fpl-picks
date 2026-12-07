@@ -9,6 +9,8 @@ Outputs (data/):
     player_gw_history.parquet one row per player per fixture played this season
     _run_metadata.json        run timestamp, current gameweek, row counts
     history/players/YYYY-MM-DD.parquet  daily player snapshot (price, status, news, transfers): extract/history.py
+    my_team/*.parquet         my FPL team per GW (picks, points, bank, transfers, chips): extract/my_team.py, needs FPL_TEAM_ID
+    predictions/              predicted points per player and fixture, and my plan, per GW (live + back-test): app/debrief.py
     csv/...csv.gz             gzipped CSV copy of every parquet file above (readable without pyarrow)
 
 Usage:
@@ -204,6 +206,27 @@ def export_csv(out_dir: Path = OUT_DIR, today: str | None = None) -> dict:
     return {"csv_written": written, "csv_skipped": skipped, "csv_removed": removed}
 
 
+def write_predictions(tables: dict) -> dict:
+    """Live predictions for the next GW (rewritten each run until its deadline) and a back-test for every
+    past GW that has none (debrief.py in app/)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import debrief
+    import picks
+    data = dict(tables)
+    for t in picks.OPTIONAL_TABLES:
+        f = OUT_DIR / f"{t}.parquet"
+        data[t] = pd.read_parquet(f) if f.exists() else pd.DataFrame()
+    my = debrief.load_my_team(OUT_DIR)
+    folder = OUT_DIR / "predictions"
+    _, next_gw = picks.gw_context(data["gameweeks"])
+    ids, bank = debrief.squad_before(my, next_gw)
+    debrief.write_predictions(debrief.predict(data, next_gw, ids, bank, source="live"), folder)
+    done = debrief.backtest(data, folder, my)
+    tuned = debrief.maybe_tune(data, OUT_DIR / "debrief")
+    return {"predictions_live_gw": next_gw, "predictions_backtest_gws": done, "tuned_through_gw": tuned}
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -229,6 +252,18 @@ def main() -> None:
         counts.update(cup_extract.run(tables["teams"], tables["gameweeks"], OUT_DIR, session))
     except Exception as exc:
         log.warning("cup extract failed (FPL data still written): %s", exc)
+
+    # My team (FPL_TEAM_ID secret), then predictions for the next GW (frozen once its deadline passes) and a
+    # back-test for any past GW without predictions. Optional: never stops the extract.
+    try:
+        import my_team
+        counts.update(my_team.run(lambda path: get_json(session, path), OUT_DIR))
+    except Exception as exc:
+        log.warning("my team fetch failed (FPL data still written): %s", exc)
+    try:
+        counts.update(write_predictions(tables))
+    except Exception as exc:
+        log.warning("predictions failed (FPL data still written): %s", exc)
 
     # Daily player snapshot (price, status, news, transfers), then roll finished months into one file.
     # Optional, like the cup extract.

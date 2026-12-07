@@ -156,6 +156,7 @@ def result_log(fixtures: pd.DataFrame, teams: pd.DataFrame, n: int) -> dict[int,
 
 
 XG_WEIGHT = 0.7   # ratings use this share of expected goals and the rest actual goals (xG predicts better)
+FIXTURE_DAMP = 1.0   # how much of the fixture swing (vs an average fixture) reaches points projections
 
 
 def with_team_xg(fixtures: pd.DataFrame, history: pd.DataFrame | None) -> pd.DataFrame:
@@ -405,8 +406,9 @@ def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict, derbies: 
     out["fpl_fdr"] = out["fdr"]
     out["fdr"] = (3 - (gd / MDR_STEP)).clip(1, 5).round(1).fillna(out["fpl_fdr"])
     # factors vs the average fixture (1.0 = average attacking / clean-sheet prospects)
-    out["att_f"] = (out["xg_for"] / out["xg_for"].mean()).round(3)
-    out["cs_f"] = (out["cs_prob"] / out["cs_prob"].mean()).round(3)
+    # FIXTURE_DAMP shrinks the swing towards an average fixture (1.0 = full model, 0.5 = half the swing)
+    out["att_f"] = (1 + FIXTURE_DAMP * (out["xg_for"] / out["xg_for"].mean() - 1)).round(3)
+    out["cs_f"] = (1 + FIXTURE_DAMP * (out["cs_prob"] / out["cs_prob"].mean() - 1)).round(3)
     return out
 
 

@@ -28,6 +28,8 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run extract
+        env:
+          FPL_TEAM_ID: ${{ secrets.FPL_TEAM_ID }}   # your team ID, stored as a repo secret
         run: python extract/fpl_extract.py
 
       - name: Commit data
