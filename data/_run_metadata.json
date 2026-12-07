@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-07T11:08:16+00:00",
+  "run_utc": "2026-12-07T11:17:43+00:00",
   "current_gameweek": 14,
   "row_counts": {
     "players": 679,
@@ -20,7 +20,8 @@
       "Conference League": 6
     },
     "cup_errors": {},
-    "player_snapshot": 679
+    "player_snapshot": 679,
+    "csv_files": 8
   },
-  "duration_s": 23.2
+  "duration_s": 11.1
 }
