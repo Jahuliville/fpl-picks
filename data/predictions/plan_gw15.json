@@ -1,0 +1,78 @@
+{
+  "gameweek": 15,
+  "source": "live",
+  "squad": [
+    1,
+    330,
+    504,
+    449,
+    40,
+    366,
+    453,
+    124,
+    79,
+    411,
+    166,
+    572,
+    268,
+    8,
+    112
+  ],
+  "xi": [
+    572,
+    504,
+    112,
+    449,
+    8,
+    366,
+    124,
+    453,
+    411,
+    166,
+    79
+  ],
+  "bench": [
+    330,
+    40,
+    268,
+    1
+  ],
+  "captain": 411,
+  "vice": 504,
+  "xi_pts": 70.6,
+  "formation": "4-3-3",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 268,
+      "in": 368,
+      "gain": 4.12,
+      "out_name": "King",
+      "in_name": "Szoboszlai"
+    },
+    {
+      "kind": "needed",
+      "out": 8,
+      "in": 115,
+      "gain": 3.81,
+      "out_name": "Calafiori",
+      "in_name": "De Cuyper"
+    },
+    {
+      "kind": "needed",
+      "out": 40,
+      "in": 480,
+      "gain": 1.78,
+      "out_name": "Rogers",
+      "in_name": "Gibbs-White"
+    },
+    {
+      "kind": "optional",
+      "out": 166,
+      "in": 346,
+      "gain": 1.47,
+      "out_name": "N.Jackson",
+      "in_name": "Calvert-Lewin"
+    }
+  ]
+}

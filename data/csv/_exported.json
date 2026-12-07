@@ -1,0 +1,16 @@
+{
+  "cup_fixtures.parquet": "2026-12-07",
+  "cup_rounds.parquet": "2026-12-07",
+  "fixtures.parquet": "2026-12-07",
+  "gameweeks.parquet": "2026-12-07",
+  "history/players/2026-12-07.parquet": "2026-12-07",
+  "my_team/chips.parquet": "2026-12-07",
+  "my_team/history.parquet": "2026-12-07",
+  "my_team/picks.parquet": "2026-12-07",
+  "my_team/transfers.parquet": "2026-12-07",
+  "player_gw_history.parquet": "2026-12-07",
+  "players.parquet": "2026-12-07",
+  "predictions/players_gw15.parquet": "2026-12-07",
+  "predictions/teams_gw15.parquet": "2026-12-07",
+  "teams.parquet": "2026-12-07"
+}
