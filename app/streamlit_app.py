@@ -143,6 +143,7 @@ PRICE_CAP = max(20.0, math.ceil(_top_price * 2) / 2)
 last_played = picks.last_played_gw(data["player_gw_history"])  # may be the current GW before FPL marks it finished
 long = picks.team_fixtures_long(data["fixtures"], data["teams"])
 strength, league_mu = picks.team_strength(data["fixtures"], data["teams"])
+results = picks.result_log(data["fixtures"], data["teams"], max(picks.RECENT_MATCHES, 5))
 fx_detail = ({(int(r.gameweek), r.opp_id, r.label): {"xg_for": r.xg_for, "xg_against": r.xg_against, "cs_prob": r.cs_prob,
                                                      "win_prob": r.win_prob, "fpl_fdr": r.fpl_fdr}
               for r in long.itertuples()} if "xg_for" in long.columns else {})
@@ -564,6 +565,12 @@ def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
 FORM_COLOURS = {"W": ("#1B7A3D", "#FFFFFF"), "D": ("#D6D0C2", INK), "L": ("#A3172B", "#FFFFFF")}
 
 
+def form_badges(team_id, k: int) -> str:
+    """Last k results as W/D/L badges, hover for GW, score, opponent and date."""
+    return "".join(f'<span class="sr-form" style="background:{FORM_COLOURS[c][0]};color:{FORM_COLOURS[c][1]}" '
+                   f'title="{escape(tip, quote=True)}">{c}</span>' for c, tip in results.get(team_id, [])[-k:])
+
+
 def strength_html(stn: pd.DataFrame) -> str:
     """Team-strength model table: recent form, attack and defence home/away (1.00 = league average)."""
     if stn.empty or stn["played"].sum() == 0:
@@ -579,7 +586,7 @@ def strength_html(stn: pd.DataFrame) -> str:
 
     body = []
     for i, r in enumerate(t.itertuples(), 1):
-        form = "".join(f'<span class="sr-form" style="background:{FORM_COLOURS[c][0]};color:{FORM_COLOURS[c][1]}">{c}</span>' for c in r.form)
+        form = form_badges(r.team_id, picks.RECENT_MATCHES)
         body.append(f"<tr><td>{i}</td><td><strong>{escape(str(team_short.get(r.team_id)))}</strong></td><td>{form}</td>"
                     f"<td>{(r.form_ppg if pd.notna(r.form_ppg) else 0):.1f}</td>"
                     + tone(r.att_H) + tone(r.att_A) + tone(r.def_H, False) + tone(r.def_A, False) + "</tr>")
@@ -595,10 +602,7 @@ def standings_html(t: pd.DataFrame) -> str:
     head = "".join(f"<th>{h}</th>" for h in ["#", "Team", "P", "W", "D", "L", "GD", "Pts", "Form"])
     body = []
     for r in t.itertuples():
-        form = "".join(
-            f'<span class="sr-form" style="background:{FORM_COLOURS[c][0]};color:{FORM_COLOURS[c][1]}">{c}</span>'
-            for c in r.form
-        )
+        form = form_badges(r.team_id, 5)
         body.append(
             f"<tr><td>{r.pos}</td><td><strong>{escape(r.short_name)}</strong></td><td>{r.P}</td><td>{r.W}</td>"
             f"<td>{r.D}</td><td>{r.L}</td><td>{r.GD:+d}</td><td><strong>{r.Pts}</strong></td><td>{form}</td></tr>"
@@ -1025,7 +1029,7 @@ with tab_fixtures:
         html(
             f'<div class="sr-cond sr-h2">Premier League table</div>'
             + standings_html(league)
-            + f'<p class="sr-note">Calculated from every finished match (including ones already played in the current GW). Form = last 5, oldest first.</p>'
+            + f'<p class="sr-note">Calculated from every finished match (including ones already played in the current GW). Form = last 5, oldest first (hover for score and opponent).</p>'
         )
         html('<div class="sr-cond sr-h2" style="margin-top:28px">Team form &amp; strength</div>' + strength_html(strength))
 

@@ -120,13 +120,38 @@ POS_MIX = {"GKP": {"att": 0.0, "cs": 0.7, "flat": 0.3}, "DEF": {"att": 0.3, "cs"
            "MID": {"att": 0.6, "cs": 0.1, "flat": 0.3}, "FWD": {"att": 0.75, "cs": 0.0, "flat": 0.25}}
 
 
+def played_fixtures(fixtures: pd.DataFrame) -> pd.DataFrame:
+    """Fixtures with a result: finished, or provisionally finished (full time, bonus not yet confirmed)."""
+    done = fixtures["finished"].fillna(False).astype(bool)
+    if "finished_provisional" in fixtures.columns:
+        done |= fixtures["finished_provisional"].fillna(False).astype(bool)
+    return fixtures[done].dropna(subset=["team_h_score", "team_a_score"]).copy()
+
+
+def result_log(fixtures: pd.DataFrame, teams: pd.DataFrame, n: int) -> dict[int, list[tuple[str, str]]]:
+    """Per team, last n results oldest first as (W/D/L, tooltip), e.g. ('W', 'GW14 · W 2–1 vs ARS (H) · 6 Dec')."""
+    r = _match_records(fixtures)
+    short = teams.set_index("team_id")["short_name"]
+    out = {}
+    for tid, g in r.groupby("team_id"):
+        items = []
+        for x in g.sort_values("kickoff").tail(n).itertuples():
+            res = "W" if x.pts == 3 else "D" if x.pts == 1 else "L"
+            opp = str(short.get(x.opp_id, "?"))
+            gw = f"GW{int(x.gameweek)} · " if pd.notna(x.gameweek) else ""
+            items.append((res, f"{gw}{res} {int(x.gf)}–{int(x.ga)} vs {opp.upper() if x.venue == 'H' else opp.lower()} "
+                               f"({x.venue}) · {x.kickoff:%a %d %b}"))
+        out[tid] = items
+    return out
+
+
 def _match_records(fixtures: pd.DataFrame) -> pd.DataFrame:
-    f = fixtures[fixtures["finished"].astype(bool)].dropna(subset=["team_h_score", "team_a_score"]).copy()
+    f = played_fixtures(fixtures)
     f["kickoff_time"] = pd.to_datetime(f["kickoff_time"], utc=True)
     home = pd.DataFrame({"team_id": f["team_h_id"], "opp_id": f["team_a_id"], "venue": "H", "gf": f["team_h_score"],
-                         "ga": f["team_a_score"], "kickoff": f["kickoff_time"]})
+                         "ga": f["team_a_score"], "kickoff": f["kickoff_time"], "gameweek": f["gameweek"]})
     away = pd.DataFrame({"team_id": f["team_a_id"], "opp_id": f["team_h_id"], "venue": "A", "gf": f["team_a_score"],
-                         "ga": f["team_h_score"], "kickoff": f["kickoff_time"]})
+                         "ga": f["team_h_score"], "kickoff": f["kickoff_time"], "gameweek": f["gameweek"]})
     r = pd.concat([home, away], ignore_index=True).sort_values("kickoff")
     r["recent_rank"] = r.groupby("team_id")["kickoff"].rank(ascending=False, method="first")
     r["w"] = np.where(r["recent_rank"] <= RECENT_MATCHES, RECENT_WEIGHT, 1.0)
@@ -283,7 +308,7 @@ def fdr_grid(long: pd.DataFrame, teams: pd.DataFrame, next_gw: int, horizon: int
 
 def standings(fixtures: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
     """Premier League table computed from finished fixtures (the API's own table fields are unreliable)."""
-    f = fixtures[fixtures["finished"].astype(bool)].dropna(subset=["team_h_score", "team_a_score"])
+    f = played_fixtures(fixtures)
     home = pd.DataFrame({"team_id": f["team_h_id"], "gf": f["team_h_score"], "ga": f["team_a_score"], "kickoff": f["kickoff_time"]})
     away = pd.DataFrame({"team_id": f["team_a_id"], "gf": f["team_a_score"], "ga": f["team_h_score"], "kickoff": f["kickoff_time"]})
     r = pd.concat([home, away], ignore_index=True)

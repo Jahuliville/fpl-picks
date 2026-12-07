@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Form tooltips & provisional results**: hover any W/D/L badge (league table and Team form & strength) for GW, score, opponent (H/A) and date. Results count from full time (`finished_provisional`), not only once FPL confirms bonus. *(2026-12-07)*
 - [x] **Step 1: team-strength model**: attack/defence home & away from results, recent 6 weighted 2×; per-fixture expected goals, clean-sheet and win chance; own difficulty replaces FPL FDR; position-weighted projections; Team form & strength table. *(2026-12-07)*
 - [x] **Yellow/red cards & ban risk**: card icons with counts on player rows and cards; 1 YELLOW FROM BAN tag (5 by club game 19, 10 by 32, 15 by season end); finder toggle and sort by cards; Yellows/Reds in the full table; warning tags moved to their own line. *(2026-12-04)*
 - [x] **Step 4: chip planner** (Chips tab): chips left per half (from FPL or ticked), recommended GW per chip with reason and runner-up (one chip per GW), first-half expiry warning, GW-by-GW XI/bench/captain/blank/double table for your squad. *(2026-12-04)*
@@ -62,7 +63,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 ## Next ideas
 
 - [ ] Decide whether midweek games should lower projected points (rotation risk), once we've seen how it plays out.
-- [ ] Run the extract more often on matchdays (e.g. every 4 hours) so scores appear sooner. Needs a one-line change to `.github/workflows/extract.yml`.
+- [ ] Run the extract more often (e.g. `17 */6 * * *`): GitHub has been starting the 05:17 UTC run at ~14:20, so a day's results can be a day late. One-line change to `.github/workflows/extract.yml`; until then use Actions → FPL extract → Run workflow.
 - [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.
 - [ ] Two-transfer planner, including −4 point hits.
 - [ ] Fixture-only ranking option (ignore form) for long-term planning.

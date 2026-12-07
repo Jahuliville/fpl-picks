@@ -116,7 +116,8 @@ Replaces FPL's fixture difficulty rating (FDR) everywhere: grids, chips, project
 - **Difficulty** = 3 − (xG for − xG against) / `MDR_STEP` (0.9), clipped to 1–5. FPL's rating is kept as `fpl_fdr`.
 - **Projections**: each position takes a mix (`POS_MIX`) of team attack (xG vs average fixture), clean-sheet chance (vs average) and a flat part: GKP 0/70/30, DEF 30/50/20, MID 60/10/30, FWD 75/0/25 (%). So a defender gains from a clean-sheet-friendly fixture and a forward from a high-scoring one.
 - Falls back to FPL's FDR if there are no results yet (start of season).
-- Fixtures tab: **Team form & strength** table (last 6, PPG, attack and defence home/away).
+- Fixtures tab: **Team form & strength** table (last 6, PPG, attack and defence home/away). Hover any W/D/L for GW, score, opponent and date.
+- A result counts from full time (`finished_provisional`); FPL only sets `finished` once bonus is confirmed.
 
 **League table** is calculated from finished fixtures in `fixtures.parquet` (the API's own table fields aren't reliable). Ties are sorted by points, goal difference, goals scored, then name.
 
