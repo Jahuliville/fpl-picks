@@ -1,0 +1,94 @@
+{
+  "gameweek": 2,
+  "source": "backtest",
+  "squad": [
+    1,
+    8,
+    423,
+    334,
+    337,
+    426,
+    542,
+    427,
+    557,
+    411,
+    165,
+    497,
+    112,
+    194,
+    173
+  ],
+  "xi": [
+    1,
+    8,
+    334,
+    173,
+    557,
+    427,
+    542,
+    426,
+    337,
+    165,
+    411
+  ],
+  "bench": [
+    423,
+    194,
+    112,
+    497
+  ],
+  "captain": 165,
+  "vice": 8,
+  "xi_pts": 72.3,
+  "formation": "3-5-2",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 112,
+      "in": 115,
+      "gain": 22.39,
+      "out_name": "Van Hecke",
+      "in_name": "De Cuyper"
+    },
+    {
+      "kind": "needed",
+      "out": 542,
+      "in": 123,
+      "gain": 15.41,
+      "out_name": "E.Le F\u00e9e",
+      "in_name": "Hinshelwood"
+    },
+    {
+      "kind": "needed",
+      "out": 426,
+      "in": 367,
+      "gain": 13.84,
+      "out_name": "B.Fernandes",
+      "in_name": "Gakpo"
+    },
+    {
+      "kind": "needed",
+      "out": 427,
+      "in": 565,
+      "gain": 9.89,
+      "out_name": "Mbeumo",
+      "in_name": "M.Sangar\u00e9"
+    },
+    {
+      "kind": "needed",
+      "out": 411,
+      "in": 316,
+      "gain": 6.08,
+      "out_name": "Haaland",
+      "in_name": "Emersonn"
+    },
+    {
+      "kind": "optional",
+      "out": 1,
+      "in": 385,
+      "gain": 2.95,
+      "out_name": "Raya",
+      "in_name": "Trafford"
+    }
+  ]
+}

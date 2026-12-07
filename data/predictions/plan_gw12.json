@@ -1,0 +1,62 @@
+{
+  "gameweek": 12,
+  "source": "backtest",
+  "squad": [
+    1,
+    112,
+    8,
+    504,
+    40,
+    94,
+    13,
+    124,
+    79,
+    411,
+    166,
+    497,
+    330,
+    449,
+    268
+  ],
+  "xi": [
+    1,
+    504,
+    330,
+    8,
+    112,
+    124,
+    13,
+    40,
+    166,
+    79,
+    411
+  ],
+  "bench": [
+    94,
+    268,
+    449,
+    497
+  ],
+  "captain": 504,
+  "vice": 1,
+  "xi_pts": 81.9,
+  "formation": "4-3-3",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 94,
+      "in": 366,
+      "gain": 4.31,
+      "out_name": "Schade",
+      "in_name": "Wirtz"
+    },
+    {
+      "kind": "optional",
+      "out": 449,
+      "in": 115,
+      "gain": 4.56,
+      "out_name": "Hall",
+      "in_name": "De Cuyper"
+    }
+  ]
+}

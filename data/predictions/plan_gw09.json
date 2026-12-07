@@ -1,0 +1,70 @@
+{
+  "gameweek": 9,
+  "source": "backtest",
+  "squad": [
+    1,
+    8,
+    330,
+    449,
+    268,
+    13,
+    124,
+    40,
+    94,
+    569,
+    411,
+    497,
+    165,
+    650,
+    504
+  ],
+  "xi": [
+    1,
+    504,
+    8,
+    650,
+    449,
+    330,
+    124,
+    13,
+    40,
+    94,
+    411
+  ],
+  "bench": [
+    165,
+    268,
+    569,
+    497
+  ],
+  "captain": 411,
+  "vice": 124,
+  "xi_pts": 77.9,
+  "formation": "5-4-1",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 449,
+      "in": 115,
+      "gain": 5.63,
+      "out_name": "Hall",
+      "in_name": "De Cuyper"
+    },
+    {
+      "kind": "needed",
+      "out": 569,
+      "in": 138,
+      "gain": 4.36,
+      "out_name": "Gonzalo",
+      "in_name": "Kostoulas"
+    },
+    {
+      "kind": "optional",
+      "out": 268,
+      "in": 68,
+      "gain": 3.71,
+      "out_name": "King",
+      "in_name": "Tavernier"
+    }
+  ]
+}

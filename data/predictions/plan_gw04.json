@@ -1,0 +1,70 @@
+{
+  "gameweek": 4,
+  "source": "backtest",
+  "squad": [
+    1,
+    8,
+    423,
+    334,
+    337,
+    426,
+    565,
+    399,
+    557,
+    411,
+    165,
+    497,
+    112,
+    194,
+    173
+  ],
+  "xi": [
+    1,
+    8,
+    334,
+    173,
+    112,
+    426,
+    399,
+    565,
+    557,
+    411,
+    165
+  ],
+  "bench": [
+    423,
+    337,
+    194,
+    497
+  ],
+  "captain": 411,
+  "vice": 8,
+  "xi_pts": 89.8,
+  "formation": "4-4-2",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 337,
+      "in": 237,
+      "gain": 6.42,
+      "out_name": "Aaronson",
+      "in_name": "Ndiaye"
+    },
+    {
+      "kind": "needed",
+      "out": 194,
+      "in": 249,
+      "gain": 4.37,
+      "out_name": "Thomas-Asante",
+      "in_name": "Barry"
+    },
+    {
+      "kind": "needed",
+      "out": 112,
+      "in": 279,
+      "gain": 3.86,
+      "out_name": "Van Hecke",
+      "in_name": "Ajayi"
+    }
+  ]
+}

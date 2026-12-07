@@ -1,0 +1,70 @@
+{
+  "gameweek": 3,
+  "source": "backtest",
+  "squad": [
+    1,
+    8,
+    423,
+    334,
+    337,
+    426,
+    542,
+    427,
+    557,
+    411,
+    165,
+    497,
+    112,
+    194,
+    173
+  ],
+  "xi": [
+    1,
+    8,
+    334,
+    173,
+    423,
+    426,
+    427,
+    557,
+    542,
+    411,
+    165
+  ],
+  "bench": [
+    337,
+    112,
+    194,
+    497
+  ],
+  "captain": 8,
+  "vice": 426,
+  "xi_pts": 79.8,
+  "formation": "4-4-2",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 112,
+      "in": 279,
+      "gain": 9.47,
+      "out_name": "Van Hecke",
+      "in_name": "Ajayi"
+    },
+    {
+      "kind": "needed",
+      "out": 542,
+      "in": 565,
+      "gain": 8.99,
+      "out_name": "E.Le F\u00e9e",
+      "in_name": "M.Sangar\u00e9"
+    },
+    {
+      "kind": "needed",
+      "out": 337,
+      "in": 86,
+      "gain": 8.71,
+      "out_name": "Aaronson",
+      "in_name": "Lewis-Potter"
+    }
+  ]
+}

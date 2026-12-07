@@ -1,0 +1,62 @@
+{
+  "gameweek": 14,
+  "source": "backtest",
+  "squad": [
+    572,
+    504,
+    112,
+    449,
+    366,
+    13,
+    124,
+    40,
+    79,
+    166,
+    411,
+    1,
+    268,
+    8,
+    330
+  ],
+  "xi": [
+    1,
+    330,
+    112,
+    504,
+    449,
+    366,
+    124,
+    40,
+    79,
+    166,
+    411
+  ],
+  "bench": [
+    268,
+    8,
+    13,
+    572
+  ],
+  "captain": 366,
+  "vice": 79,
+  "xi_pts": 70.1,
+  "formation": "4-3-3",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 8,
+      "in": 60,
+      "gain": 2.84,
+      "out_name": "Calafiori",
+      "in_name": "Hill"
+    },
+    {
+      "kind": "needed",
+      "out": 40,
+      "in": 480,
+      "gain": 2.0,
+      "out_name": "Rogers",
+      "in_name": "Gibbs-White"
+    }
+  ]
+}

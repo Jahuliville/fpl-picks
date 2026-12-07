@@ -1,0 +1,62 @@
+{
+  "gameweek": 13,
+  "source": "backtest",
+  "squad": [
+    572,
+    112,
+    504,
+    330,
+    8,
+    366,
+    124,
+    40,
+    79,
+    166,
+    411,
+    1,
+    13,
+    268,
+    449
+  ],
+  "xi": [
+    1,
+    112,
+    330,
+    449,
+    8,
+    366,
+    40,
+    124,
+    79,
+    411,
+    166
+  ],
+  "bench": [
+    504,
+    13,
+    268,
+    572
+  ],
+  "captain": 112,
+  "vice": 366,
+  "xi_pts": 73.8,
+  "formation": "4-3-3",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 8,
+      "in": 31,
+      "gain": 3.09,
+      "out_name": "Calafiori",
+      "in_name": "Konsa"
+    },
+    {
+      "kind": "optional",
+      "out": 268,
+      "in": 453,
+      "gain": 1.47,
+      "out_name": "King",
+      "in_name": "Barnes"
+    }
+  ]
+}

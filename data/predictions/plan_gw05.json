@@ -1,0 +1,70 @@
+{
+  "gameweek": 5,
+  "source": "backtest",
+  "squad": [
+    1,
+    8,
+    173,
+    334,
+    112,
+    40,
+    565,
+    154,
+    557,
+    411,
+    165,
+    497,
+    194,
+    337,
+    423
+  ],
+  "xi": [
+    1,
+    8,
+    112,
+    334,
+    173,
+    565,
+    40,
+    154,
+    557,
+    411,
+    165
+  ],
+  "bench": [
+    337,
+    423,
+    194,
+    497
+  ],
+  "captain": 411,
+  "vice": 8,
+  "xi_pts": 73.1,
+  "formation": "4-4-2",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 337,
+      "in": 124,
+      "gain": 7.85,
+      "out_name": "Aaronson",
+      "in_name": "Gro\u00df"
+    },
+    {
+      "kind": "needed",
+      "out": 112,
+      "in": 391,
+      "gain": 5.7,
+      "out_name": "Van Hecke",
+      "in_name": "Gvardiol"
+    },
+    {
+      "kind": "needed",
+      "out": 194,
+      "in": 346,
+      "gain": 4.22,
+      "out_name": "Thomas-Asante",
+      "in_name": "Calvert-Lewin"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "gameweek": 6,
+  "source": "backtest",
+  "squad": [
+    1,
+    8,
+    391,
+    334,
+    173,
+    565,
+    154,
+    557,
+    40,
+    464,
+    411,
+    497,
+    165,
+    337,
+    423
+  ],
+  "xi": [
+    1,
+    8,
+    391,
+    334,
+    173,
+    40,
+    154,
+    565,
+    411,
+    165,
+    464
+  ],
+  "bench": [
+    557,
+    423,
+    337,
+    497
+  ],
+  "captain": 1,
+  "vice": 8,
+  "xi_pts": 78.4,
+  "formation": "4-3-3",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 337,
+      "in": 124,
+      "gain": 10.04,
+      "out_name": "Aaronson",
+      "in_name": "Gro\u00df"
+    },
+    {
+      "kind": "optional",
+      "out": 464,
+      "in": 138,
+      "gain": 3.1,
+      "out_name": "Wissa",
+      "in_name": "Kostoulas"
+    },
+    {
+      "kind": "optional",
+      "out": 334,
+      "in": 330,
+      "gain": 2.37,
+      "out_name": "Muharemovi\u0107",
+      "in_name": "Bogle"
+    }
+  ]
+}
