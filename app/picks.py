@@ -155,13 +155,35 @@ def result_log(fixtures: pd.DataFrame, teams: pd.DataFrame, n: int) -> dict[int,
     return out
 
 
+XG_WEIGHT = 0.7   # ratings use this share of expected goals and the rest actual goals (xG predicts better)
+
+
+def with_team_xg(fixtures: pd.DataFrame, history: pd.DataFrame | None) -> pd.DataFrame:
+    """Add team_h_xg / team_a_xg per played fixture: the sum of each side's players' expected goals
+    (player_gw_history). Fixtures without player data keep NaN and fall back to actual goals."""
+    f = fixtures.copy()
+    need = {"fixture_id", "was_home", "expected_goals"}
+    if history is None or history.empty or not need <= set(history.columns) or "fixture_id" not in f.columns:
+        return f
+    side = history["was_home"].astype(bool).map({True: "team_h_xg", False: "team_a_xg"})
+    xg = history.assign(side=side).groupby(["fixture_id", "side"])["expected_goals"].sum().unstack()
+    return f.drop(columns=[c for c in ("team_h_xg", "team_a_xg") if c in f.columns]).merge(
+        xg.reindex(columns=["team_h_xg", "team_a_xg"]), left_on="fixture_id", right_index=True, how="left")
+
+
 def _match_records(fixtures: pd.DataFrame) -> pd.DataFrame:
+    """One row per team per played match. gf/ga = actual goals (results, form); gf_m/ga_m = what the
+    ratings use: XG_WEIGHT x team xG + the rest actual goals (just goals where xG is missing)."""
     f = played_fixtures(fixtures)
     f["kickoff_time"] = pd.to_datetime(f["kickoff_time"], utc=True)
+    hx = f["team_h_xg"] if "team_h_xg" in f.columns else pd.Series(np.nan, index=f.index)
+    ax = f["team_a_xg"] if "team_a_xg" in f.columns else pd.Series(np.nan, index=f.index)
+    blend = lambda goals, xg: (XG_WEIGHT * xg + (1 - XG_WEIGHT) * goals).fillna(goals)
+    hm, am = blend(f["team_h_score"], hx), blend(f["team_a_score"], ax)
     home = pd.DataFrame({"team_id": f["team_h_id"], "opp_id": f["team_a_id"], "venue": "H", "gf": f["team_h_score"],
-                         "ga": f["team_a_score"], "kickoff": f["kickoff_time"], "gameweek": f["gameweek"]})
+                         "ga": f["team_a_score"], "gf_m": hm, "ga_m": am, "kickoff": f["kickoff_time"], "gameweek": f["gameweek"]})
     away = pd.DataFrame({"team_id": f["team_a_id"], "opp_id": f["team_h_id"], "venue": "A", "gf": f["team_a_score"],
-                         "ga": f["team_h_score"], "kickoff": f["kickoff_time"], "gameweek": f["gameweek"]})
+                         "ga": f["team_h_score"], "gf_m": am, "ga_m": hm, "kickoff": f["kickoff_time"], "gameweek": f["gameweek"]})
     r = pd.concat([home, away], ignore_index=True).sort_values("kickoff")
     r["recent_rank"] = r.groupby("team_id")["kickoff"].rank(ascending=False, method="first")
     r["w"] = np.where(r["recent_rank"] <= RECENT_MATCHES, RECENT_WEIGHT, 1.0)
@@ -182,6 +204,8 @@ def team_strength(fixtures: pd.DataFrame, teams: pd.DataFrame) -> tuple[pd.DataF
 
     attack  = weighted goals scored / league average for that venue
     defence = weighted goals conceded / league average for that venue (lower = better)
+    "Goals" = XG_WEIGHT x team expected goals + the rest actual goals, when the fixtures carry team xG
+    (with_team_xg); actual goals otherwise. Form (W/D/L, PPG) always uses real results.
     Returns (ratings, league averages {"home": goals per home side, "away": per away side}).
     """
     r = _match_records(fixtures)
@@ -189,9 +213,9 @@ def team_strength(fixtures: pd.DataFrame, teams: pd.DataFrame) -> tuple[pd.DataF
         rat = teams[["team_id"]].assign(att=1.0, defn=1.0, att_H=1.0, att_A=1.0, def_H=1.0, def_A=1.0,
                                         form_ppg=np.nan, form="", played=0)
         return rat, {"home": 1.5, "away": 1.2}
-    mu = {"H": r.loc[r["venue"] == "H", "gf"].mean(), "A": r.loc[r["venue"] == "A", "gf"].mean()}
-    r["gf_n"] = r["gf"] / r["venue"].map(mu)                                # scored vs average for that venue
-    r["ga_n"] = r["ga"] / r["venue"].map({"H": mu["A"], "A": mu["H"]})      # conceded vs average for that venue
+    mu = {"H": r.loc[r["venue"] == "H", "gf_m"].mean(), "A": r.loc[r["venue"] == "A", "gf_m"].mean()}
+    r["gf_n"] = r["gf_m"] / r["venue"].map(mu)                              # scored vs average for that venue
+    r["ga_n"] = r["ga_m"] / r["venue"].map({"H": mu["A"], "A": mu["H"]})    # conceded vs average for that venue
 
     def wmean(g, col):
         return (g[col] * g["w"]).sum(), g["w"].sum()
@@ -246,6 +270,8 @@ DERBIES = [
     ("newcastle united", "middlesbrough", 0.5, "Tees–Tyne derby"),
     ("sunderland", "middlesbrough", 0.5, "Tees–Wear derby"),
     ("burnley", "blackburn rovers", 1.0, "East Lancashire derby"),
+    ("coventry city", "aston villa", 0.5, "Coventry–Villa derby"),
+    ("hull city", "leeds united", 0.5, "Yorkshire derby"),
 ]
 _NAME_ALIASES = {
     "man city": "manchester city", "man utd": "manchester united", "spurs": "tottenham hotspur", "tottenham": "tottenham hotspur",
@@ -254,7 +280,7 @@ _NAME_ALIASES = {
     "bournemouth": "afc bournemouth", "leeds": "leeds united", "ipswich": "ipswich town", "leicester": "leicester city",
     "norwich": "norwich city", "sheffield utd": "sheffield united", "sheffield wed": "sheffield wednesday",
     "west brom": "west bromwich albion", "derby": "derby county", "birmingham": "birmingham city",
-    "boro": "middlesbrough", "blackburn": "blackburn rovers",
+    "boro": "middlesbrough", "blackburn": "blackburn rovers", "coventry": "coventry city", "hull": "hull city",
 }
 
 
@@ -872,7 +898,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
         season_mins=("minutes", "sum"),
         season_pts=("total_points", "sum"),
     ).reset_index()
-    fx = upcoming(team_fixtures_long(data["fixtures"], teams), next_gw, horizon)
+    fx = upcoming(team_fixtures_long(with_team_xg(data["fixtures"], data.get("player_gw_history")), teams), next_gw, horizon)
 
     df = (
         players[[

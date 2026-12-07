@@ -153,10 +153,11 @@ last_finished, next_gw = picks.gw_context(data["gameweeks"])
 _top_price = float(data["players"]["now_cost"].max()) / 10 if "now_cost" in data["players"] else 0.0
 PRICE_CAP = max(20.0, math.ceil(_top_price * 2) / 2)
 last_played = picks.last_played_gw(data["player_gw_history"])  # may be the current GW before FPL marks it finished
-long = picks.team_fixtures_long(data["fixtures"], data["teams"])
-strength, league_mu = picks.team_strength(data["fixtures"], data["teams"])
+fixtures_xg = picks.with_team_xg(data["fixtures"], data["player_gw_history"])   # team xG feeds the ratings
+long = picks.team_fixtures_long(fixtures_xg, data["teams"])
+strength, league_mu = picks.team_strength(fixtures_xg, data["teams"])
 derby_next = picks.next_derby(long, next_gw)
-strength_hist = picks.strength_history(data["fixtures"], data["teams"])
+strength_hist = picks.strength_history(fixtures_xg, data["teams"])
 TREND_GWS = 3
 strength_tr = picks.strength_trend(strength_hist, TREND_GWS).set_index("team_id") if len(strength_hist) else pd.DataFrame()
 results = picks.result_log(data["fixtures"], data["teams"], max(picks.RECENT_MATCHES, 5))
@@ -699,7 +700,8 @@ def strength_html(stn: pd.DataFrame) -> str:
                     f"<td>{(r.form_ppg if pd.notna(r.form_ppg) else 0):.1f}</td>"
                     + tone(r.att_H) + tone(r.att_A) + tone(r.def_H, False) + tone(r.def_A, False) + trend(r.team_id) + "</tr>")
     return (f'<table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
-            f'<p class="sr-note">From this season\'s results: attack = goals scored and defence = goals conceded, vs the league average '
+            f'<p class="sr-note">From this season\'s matches: attack = goals scored and defence = goals conceded ({picks.XG_WEIGHT:.0%} expected goals, '
+            f'{1 - picks.XG_WEIGHT:.0%} actual goals, since xG is a better guide to what comes next), vs the league average '
             f'for that venue (1.00 = average; green = strong, red = weak; for defence lower is better). The last '
             f'{picks.RECENT_MATCHES} matches count {picks.RECENT_WEIGHT:g}× as much, and small samples are pulled towards the '
             f'team\'s overall rating. These drive each fixture\'s expected goals, clean-sheet and win chance (hover any fixture) '

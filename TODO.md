@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Real-data check & fixes**: ratings now blend 70% team xG with 30% goals (`XG_WEIGHT`); goals alone made Brighton's defence elite and captained Vuskovic over Haaland. Added Coventry–Villa and Hull–Leeds derbies. Checked GW15 Best XI for team 596480: 4-3-3, C Haaland, V Vuskovic. *(2026-12-07)*
+- [x] **Housekeeping**: players CSV once a day, monthly roll-up of daily snapshots, stale CSVs deleted; season-end history reset documented. *(2026-12-07)*
 - [x] **Extract every 6 hours** (`17 */6 * * *`) and **CSV copies** of all data in `data/csv/*.csv.gz` (readable without pyarrow; unchanged tables aren't re-committed). *(2026-12-07)*
 - [x] **Step 4: History**: team strength rebuilt after every gameweek from results (Trend column ▲▼ over the last 3 GWs, and a Team strength over time chart on Fixtures, defaulting to your squad's clubs); daily player snapshot in the extract (`extract/history.py` → `data/history/players/YYYY-MM-DD.parquet`: price, status, news, chance of playing, form, transfers in/out); Player tab → Player history: price chart (per GW from FPL, daily from snapshots), points per GW, injury & availability news timeline. *(2026-12-07)*
 - [x] **Step 3: Derbies**: rivalry list (`DERBIES`, matched on full club names so promoted clubs work); in a derby, expected goals are pulled `DERBY_PULL` (30% × intensity) towards an even game, which lowers the favourite's win and clean-sheet chance and raises difficulty; DERBY tag on players (tooltip: which derby, card risk, ban warning); DERBY marker and full tooltips on the fixture grid; derby named in Best XI reasons. *(2026-12-07)*
@@ -52,7 +54,6 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
-- [ ] **Next: check the model against the real data** (via `data/csv/`): team strength & difficulty, derby list vs this season's clubs, Best XI & captain for my squad, and the items below.
 - [ ] After the next extract run: a file appears in `data/history/players/` and `player_snapshot` in `_run_metadata.json` row counts; Player history shows a daily price point and news from then on.
 - [ ] Derbies: every real rivalry in this season's league is marked (check promoted clubs' names match); tune `DERBY_PULL` or a pair's intensity in `DERBIES` if they look too strong or weak.
 - [ ] Best XI & captain with your real squad: captain and bench order look sensible; closest-call note useful. Tune `CAPTAIN_OPTIONS`, `CLOSE_CALL`.
@@ -70,6 +71,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
+- [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).
 - [ ] Decide whether midweek games should lower projected points (rotation risk), once we've seen how it plays out.
 - [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.
 - [ ] Two-transfer planner, including −4 point hits.

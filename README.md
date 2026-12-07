@@ -111,13 +111,13 @@ Fixture labels: `CHE (H)` = home (caps), `che (A)` = away (lower case). Colour =
 
 Replaces FPL's fixture difficulty rating (FDR) everywhere: grids, chips, projections, transfer reasons, chip planner.
 
-- **Ratings** from this season's finished league results: attack = goals scored, defence = goals conceded, each vs the league average for that venue (1.00 = average), overall and split **home / away**.
+- **Ratings** from this season's finished league matches: attack = goals scored, defence = goals conceded, each vs the league average for that venue (1.00 = average), overall and split **home / away**. "Goals" here = `XG_WEIGHT` (70%) **team expected goals** + 30% actual goals. Team xG per match is the sum of each side's players' `expected_goals` in `player_gw_history` (`with_team_xg()`). After 14 GWs actual goals are noisy (per match they correlate only ~0.5 with xG): on goals alone Brighton's defence rated 0.50 and Brentford 2nd overall; on the blend they're 0.80 and 8th. Form (W/D/L, PPG) and the league table always use real results.
 - **Form**: each team's last `RECENT_MATCHES` (6) count `RECENT_WEIGHT` (2×) as much as older matches. A team on a losing run is rated lower even if its next opponent looks easy.
 - **Small samples**: home/away ratings are pulled towards the team's overall rating (`SHRINK_VENUE` = 3 matches' worth), and that towards average (`SHRINK_OVERALL` = 2).
 - **Per fixture**: expected goals for = league home (or away) average × my attack at that venue × opponent's defence at theirs; against likewise. Clean-sheet chance = e^(−xG against); win chance from Poisson scorelines.
 - **Difficulty** = 3 − (xG for − xG against) / `MDR_STEP` (0.9), clipped to 1–5. FPL's rating is kept as `fpl_fdr`.
 - **Projections**: each position takes a mix (`POS_MIX`) of team attack (xG vs average fixture), clean-sheet chance (vs average) and a flat part: GKP 0/70/30, DEF 30/50/20, MID 60/10/30, FWD 75/0/25 (%). So a defender gains from a clean-sheet-friendly fixture and a forward from a high-scoring one.
-- **Derbies** (`DERBIES`, `DERBY_PULL`): each rivalry has an intensity (1.0 for the big ones such as Merseyside, North London, Manchester, Tyne–Wear; 0.5–0.8 for lesser London, Midlands and North-West ones). In a derby both sides' expected goals are pulled `DERBY_PULL` × intensity (30% at 1.0) of the way towards an even game; total goals are unchanged. So the favourite's edge and home advantage count for less, and win chance, clean-sheet chance and difficulty follow. Clubs are matched on normalised full names, so a pair applies whenever both are in the league. Players whose next fixture is a derby get a **DERBY** tag (hover: which derby, bookings ~30% higher, ban warning if 1 yellow away); the fixture grid marks derbies and every cell now has a tooltip.
+- **Derbies** (`DERBIES`, `DERBY_PULL`): each rivalry has an intensity (1.0 for the big ones such as Merseyside, North London, Manchester, Tyne–Wear; 0.5–0.8 for lesser London, Midlands, North-West, Coventry–Villa and Yorkshire (Hull–Leeds) ones). In a derby both sides' expected goals are pulled `DERBY_PULL` × intensity (30% at 1.0) of the way towards an even game; total goals are unchanged. So the favourite's edge and home advantage count for less, and win chance, clean-sheet chance and difficulty follow. Clubs are matched on normalised full names, so a pair applies whenever both are in the league. Players whose next fixture is a derby get a **DERBY** tag (hover: which derby, bookings ~30% higher, ban warning if 1 yellow away); the fixture grid marks derbies and every cell now has a tooltip.
 - Falls back to FPL's FDR if there are no results yet (start of season).
 - Fixtures tab: **Team form & strength** table (last 6, PPG, attack and defence home/away). Hover any W/D/L for GW, score, opponent and date.
 - A result counts from full time (`finished_provisional`); FPL only sets `finished` once bonus is confirmed.
@@ -161,7 +161,18 @@ Shown once all 15 players are in, for the next GW (trial transfers included).
 
 ## CSV copies
 
-Every extract run also writes a gzipped CSV copy of each parquet file to `data/csv/` (same names and folders, e.g. `data/csv/players.csv.gz`, `data/csv/history/players/2026-12-07.csv.gz`), so the data can be read without a parquet library: `pd.read_csv("data/csv/players.csv.gz")`. The gzip timestamp is fixed, so a run where a table hasn't changed leaves its file byte-identical and git commits nothing for it. The app still reads the parquet files.
+Every extract run also writes a gzipped CSV copy of each parquet file to `data/csv/` (same names and folders, e.g. `data/csv/players.csv.gz`, `data/csv/history/players/2026-12-07.csv.gz`), so the data can be read without a parquet library: `pd.read_csv("data/csv/players.csv.gz")`. The app still reads the parquet files.
+
+## Housekeeping
+
+Files in `data/` and `data/csv/` are **overwritten** each run (same names), so the working folder doesn't grow, apart from the daily snapshots. What grows is **git history**, which keeps every committed version: about 0.35 MB per run on a quiet day, 0.6 MB after matches. To keep that down:
+
+- **Unchanged data isn't recommitted**: parquet output is deterministic and the CSV gzip timestamp is fixed, so a table that hasn't changed gives identical bytes.
+- **`players` CSV once a day** (`CSV_DAILY_ONLY`): it's the only table that changes every run (transfer counts). Its parquet, which the app reads, is always current. Tracked in `data/csv/_exported.json`.
+- **Snapshot roll-up** (`history.compact_snapshots()`): once a month ends, its daily snapshot files become one `data/history/players/YYYY-MM.parquet` (one row per player per day; a late re-run for a day replaces it). The app reads monthly and daily files together.
+- **No stale CSVs**: a CSV whose parquet no longer exists is deleted.
+- Counts per run in `_run_metadata.json`: `csv_written`, `csv_skipped`, `csv_removed`, `months_rolled`, `daily_files_removed`.
+- **Season end (manual, optional)**: expect a few hundred MB of history per season. To reset it, squash `data/` history once the season is over (e.g. start a fresh orphan branch from the current files, or archive the repo and start a new one). Not automated, since it rewrites git history.
 
 ## History
 

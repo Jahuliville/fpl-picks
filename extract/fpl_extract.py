@@ -162,20 +162,46 @@ def write(df: pd.DataFrame, name: str) -> int:
     return len(df)
 
 
-def export_csv(out_dir: Path = OUT_DIR) -> int:
+# Tables whose CSV copy is refreshed at most once per UTC day: players changes on every run (transfer
+# counts), and its ~100 KB CSV would otherwise add to git history four times a day. The parquet (what the
+# app reads) is always current.
+CSV_DAILY_ONLY = {"players.parquet"}
+
+
+def export_csv(out_dir: Path = OUT_DIR, today: str | None = None) -> dict:
     """Gzipped CSV copy of every parquet file under data/ (same relative path, under data/csv/), so the data
-    can be read without a parquet library. The gzip timestamp is fixed, so unchanged data gives identical
-    bytes and git has nothing to commit for that file. Returns the number of files written."""
+    can be read without a parquet library.
+
+    Housekeeping: the gzip timestamp is fixed, so unchanged data gives identical bytes and git commits
+    nothing for that file; CSV_DAILY_ONLY tables are refreshed once a day (tracked in data/csv/_exported.json);
+    a CSV whose parquet no longer exists (e.g. daily snapshots rolled into a month) is deleted.
+    Returns {"csv_written": n, "csv_skipped": n, "csv_removed": n}."""
     csv_dir = out_dir / "csv"
-    n = 0
+    csv_dir.mkdir(parents=True, exist_ok=True)
+    today = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    log_path = csv_dir / "_exported.json"
+    exported = json.loads(log_path.read_text()) if log_path.exists() else {}
+    wanted, written, skipped = set(), 0, 0
     for f in sorted(out_dir.rglob("*.parquet")):
         if csv_dir in f.parents:
             continue
+        rel = f.relative_to(out_dir).as_posix()
         dest = csv_dir / f.relative_to(out_dir).with_suffix(".csv.gz")
+        wanted.add(dest)
+        if rel in CSV_DAILY_ONLY and dest.exists() and exported.get(rel) == today:
+            skipped += 1
+            continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         pd.read_parquet(f).to_csv(dest, index=False, compression={"method": "gzip", "mtime": 0})
-        n += 1
-    return n
+        exported[rel] = today
+        written += 1
+    removed = 0
+    for old in csv_dir.rglob("*.csv.gz"):
+        if old not in wanted:
+            old.unlink()
+            removed += 1
+    log_path.write_text(json.dumps(dict(sorted(exported.items())), indent=2))
+    return {"csv_written": written, "csv_skipped": skipped, "csv_removed": removed}
 
 
 def main() -> None:
@@ -204,16 +230,19 @@ def main() -> None:
     except Exception as exc:
         log.warning("cup extract failed (FPL data still written): %s", exc)
 
-    # Daily player snapshot (price, status, news, transfers). Optional, like the cup extract.
+    # Daily player snapshot (price, status, news, transfers), then roll finished months into one file.
+    # Optional, like the cup extract.
     try:
         import history
-        counts["player_snapshot"] = history.snapshot_players(players, OUT_DIR, datetime.now(timezone.utc))
+        now = datetime.now(timezone.utc)
+        counts["player_snapshot"] = history.snapshot_players(players, OUT_DIR, now)
+        counts.update(history.compact_snapshots(OUT_DIR, now))
     except Exception as exc:
         log.warning("player snapshot failed (FPL data still written): %s", exc)
 
     # CSV copies of everything (data/csv/...csv.gz). Optional: never stops the extract.
     try:
-        counts["csv_files"] = export_csv()
+        counts.update(export_csv())
     except Exception as exc:
         log.warning("CSV export failed (parquet data still written): %s", exc)
 
