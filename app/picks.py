@@ -31,6 +31,16 @@ def load(data_dir: Path = DATA_DIR) -> dict[str, pd.DataFrame]:
     return data
 
 
+def load_snapshots(data_dir: Path = DATA_DIR) -> pd.DataFrame:
+    """All daily player snapshots (data/history/players/*.parquet), oldest first; empty if none yet."""
+    files = sorted((data_dir / "history" / "players").glob("*.parquet"))
+    if not files:
+        return pd.DataFrame()
+    snaps = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    snaps["snapshot_utc"] = pd.to_datetime(snaps["snapshot_utc"], utc=True)
+    return snaps.sort_values(["player_id", "snapshot_utc"]).reset_index(drop=True)
+
+
 def load_metadata(data_dir: Path = DATA_DIR) -> dict:
     p = data_dir / "_run_metadata.json"
     return json.loads(p.read_text()) if p.exists() else {}
@@ -265,6 +275,64 @@ def derby_pairs(teams: pd.DataFrame) -> dict[frozenset, tuple[float, str]]:
         if a in ids and b in ids:
             out[frozenset((ids[a], ids[b]))] = (w, name)
     return out
+
+
+def strength_history(fixtures: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
+    """Team ratings as they stood after each finished gameweek, rebuilt from results (nothing stored).
+    Columns: gameweek, team_id, att, defn, overall (= att / defn; 1.0 = average), form_ppg."""
+    played = played_fixtures(fixtures)
+    if played.empty:
+        return pd.DataFrame(columns=["gameweek", "team_id", "att", "defn", "overall", "form_ppg"])
+    out = []
+    for gw in sorted(played["gameweek"].dropna().unique().astype(int)):
+        f = fixtures[fixtures["gameweek"] <= gw]
+        rat, _ = team_strength(f, teams)
+        out.append(rat[["team_id", "att", "defn", "form_ppg"]].assign(gameweek=gw))
+    h = pd.concat(out, ignore_index=True)
+    h["overall"] = h["att"] / h["defn"]
+    return h
+
+
+def strength_trend(hist: pd.DataFrame, gws_back: int = 3) -> pd.DataFrame:
+    """Per team: overall rating now vs `gws_back` gameweeks earlier (change, and the GW compared with)."""
+    if hist.empty:
+        return pd.DataFrame(columns=["team_id", "overall_now", "overall_then", "change", "since_gw"])
+    last = hist["gameweek"].max()
+    then_gw = max(hist["gameweek"].min(), last - gws_back)
+    now = hist[hist["gameweek"] == last].set_index("team_id")["overall"]
+    then = hist[hist["gameweek"] == then_gw].set_index("team_id")["overall"]
+    t = pd.DataFrame({"overall_now": now, "overall_then": then}).reset_index()
+    t["change"] = t["overall_now"] - t["overall_then"]
+    t["since_gw"] = then_gw
+    return t
+
+
+def price_history(player_id: int, snaps: pd.DataFrame, gw_hist: pd.DataFrame) -> pd.DataFrame:
+    """Price over time for one player: per-GW prices from FPL (player_gw_history, at kickoff), plus a point
+    per day from the daily snapshots where they exist. Columns: when (UTC), price, source."""
+    parts = []
+    g = gw_hist[gw_hist["player_id"] == player_id] if len(gw_hist) else gw_hist
+    if len(g) and {"price", "kickoff_time"} <= set(g.columns):
+        parts.append(pd.DataFrame({"when": pd.to_datetime(g["kickoff_time"], utc=True), "price": g["price"], "source": "GW"}))
+    s_ = snaps[snaps["player_id"] == player_id] if len(snaps) else snaps
+    if len(s_):
+        parts.append(pd.DataFrame({"when": s_["snapshot_utc"], "price": s_["price"], "source": "daily"}))
+    if not parts:
+        return pd.DataFrame(columns=["when", "price", "source"])
+    return pd.concat(parts, ignore_index=True).sort_values("when").drop_duplicates("when", keep="last").reset_index(drop=True)
+
+
+def news_timeline(player_id: int, snaps: pd.DataFrame) -> pd.DataFrame:
+    """Days a player's status or news changed (from daily snapshots): when, status, chance, news."""
+    s_ = snaps[snaps["player_id"] == player_id] if len(snaps) else snaps
+    if s_.empty or "news" not in s_.columns:
+        return pd.DataFrame(columns=["when", "status", "chance", "news"])
+    s_ = s_.assign(news=s_["news"].fillna(""), status=s_.get("status", pd.Series("", index=s_.index)).fillna(""))
+    key = s_["status"] + "|" + s_["news"]
+    changed = s_[key != key.shift()]
+    chance = changed["chance_of_playing_next_round"] if "chance_of_playing_next_round" in changed else np.nan
+    return pd.DataFrame({"when": changed["snapshot_utc"], "status": changed["status"], "chance": chance,
+                         "news": changed["news"]}).reset_index(drop=True)
 
 
 def _poisson_pmf(lmbda: float, kmax: int = 10) -> np.ndarray:

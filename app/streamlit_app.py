@@ -142,7 +142,9 @@ if not check_password():
 @st.cache_data(ttl=3600)
 def get_data(version: str):
     """Cached per data version, so a new extract run (new run_utc) is picked up straight away."""
-    return picks.load(), picks.load_metadata()
+    d = picks.load()
+    d["snapshots"] = picks.load_snapshots()
+    return d, picks.load_metadata()
 
 
 data, meta = get_data(picks.load_metadata().get("run_utc", ""))
@@ -154,6 +156,9 @@ last_played = picks.last_played_gw(data["player_gw_history"])  # may be the curr
 long = picks.team_fixtures_long(data["fixtures"], data["teams"])
 strength, league_mu = picks.team_strength(data["fixtures"], data["teams"])
 derby_next = picks.next_derby(long, next_gw)
+strength_hist = picks.strength_history(data["fixtures"], data["teams"])
+TREND_GWS = 3
+strength_tr = picks.strength_trend(strength_hist, TREND_GWS).set_index("team_id") if len(strength_hist) else pd.DataFrame()
 results = picks.result_log(data["fixtures"], data["teams"], max(picks.RECENT_MATCHES, 5))
 fx_detail = ({(int(r.gameweek), r.opp_id, r.label): {"xg_for": r.xg_for, "xg_against": r.xg_against, "cs_prob": r.cs_prob,
                                                      "win_prob": r.win_prob, "fpl_fdr": r.fpl_fdr,
@@ -654,6 +659,7 @@ def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
     )
 
 
+STATUS_NAMES = {"a": "Available", "d": "Doubtful", "i": "Injured", "s": "Suspended", "u": "Unavailable", "n": "Not in squad"}
 FORM_COLOURS = {"W": ("#1B7A3D", "#FFFFFF"), "D": ("#D6D0C2", INK), "L": ("#A3172B", "#FFFFFF")}
 
 
@@ -668,7 +674,17 @@ def strength_html(stn: pd.DataFrame) -> str:
     if stn.empty or stn["played"].sum() == 0:
         return '<p class="sr-note">No results yet.</p>'
     t = stn.assign(overall=stn["att"] / stn["defn"]).sort_values("overall", ascending=False)
-    head = "".join(f"<th>{h}</th>" for h in ["#", "Team", f"Last {picks.RECENT_MATCHES}", "PPG", "Att H", "Att A", "Def H", "Def A"])
+    head = "".join(f"<th>{h}</th>" for h in ["#", "Team", f"Last {picks.RECENT_MATCHES}", "PPG", "Att H", "Att A", "Def H", "Def A", "Trend"])
+
+    def trend(tid):
+        if strength_tr.empty or tid not in strength_tr.index:
+            return "<td>–</td>"
+        r = strength_tr.loc[tid]
+        ch = r["change"]
+        arrow, c = ("▲", "#1B7A3D") if ch >= 0.05 else ("▼", "#A3172B") if ch <= -0.05 else ("▶", MUTED)
+        tip = f"Overall rating {r['overall_then']:.2f} after GW{int(r['since_gw'])} → {r['overall_now']:.2f} now ({ch:+.2f})"
+        return f'<td style="color:{c} !important;font-weight:700;cursor:help" title="{escape(tip, quote=True)}">{arrow} {ch:+.2f}</td>'
+
 
     def tone(v, good_high=True):
         good = v >= 1.1 if good_high else v <= 0.9
@@ -681,13 +697,14 @@ def strength_html(stn: pd.DataFrame) -> str:
         form = form_badges(r.team_id, picks.RECENT_MATCHES)
         body.append(f"<tr><td>{i}</td><td><strong>{escape(str(team_short.get(r.team_id)))}</strong></td><td>{form}</td>"
                     f"<td>{(r.form_ppg if pd.notna(r.form_ppg) else 0):.1f}</td>"
-                    + tone(r.att_H) + tone(r.att_A) + tone(r.def_H, False) + tone(r.def_A, False) + "</tr>")
+                    + tone(r.att_H) + tone(r.att_A) + tone(r.def_H, False) + tone(r.def_A, False) + trend(r.team_id) + "</tr>")
     return (f'<table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
             f'<p class="sr-note">From this season\'s results: attack = goals scored and defence = goals conceded, vs the league average '
             f'for that venue (1.00 = average; green = strong, red = weak; for defence lower is better). The last '
             f'{picks.RECENT_MATCHES} matches count {picks.RECENT_WEIGHT:g}× as much, and small samples are pulled towards the '
             f'team\'s overall rating. These drive each fixture\'s expected goals, clean-sheet and win chance (hover any fixture) '
-            f'and the difficulty colours, replacing FPL\'s own rating.</p>')
+            f'and the difficulty colours, replacing FPL\'s own rating. Trend = change in overall rating (attack ÷ defence) over the '
+            f'last {TREND_GWS} gameweeks.</p>')
 
 
 def standings_html(t: pd.DataFrame) -> str:
@@ -1079,6 +1096,51 @@ with tab_player:
             st.dataframe(h, hide_index=True, width="stretch")
 
 # ------------------------------------------------------------------ fixtures
+with tab_player:
+    html('<div class="sr-cond sr-h2" style="margin-top:36px">Player history</div>')
+    opts = r if len(r) else table
+    labels_ph = {int(p_.player_id): f"{p_.web_name} ({p_.team}, {p_.position}, £{p_.price:.1f}m)" for p_ in opts.head(200).itertuples()}
+    pid = st.selectbox("Player", list(labels_ph), format_func=labels_ph.get, key="ph_player",
+                       help="Lists the players matching the filters above (top 200).")
+    if pid is not None:
+        hist = data["player_gw_history"]
+        ph = picks.price_history(pid, data["snapshots"], hist)
+        gh = hist[hist["player_id"] == pid].groupby("gameweek").agg(points=("total_points", "sum"), minutes=("minutes", "sum"))
+        c1, c2 = st.columns(2, gap="large")
+        with c1:
+            html('<div class="sr-meta">Price (£m)</div>')
+            if len(ph) >= 2:
+                st.line_chart(ph.set_index("when")["price"], height=240, x_label="", y_label="£m")
+            else:
+                st.caption("Not enough price points yet.")
+            if len(ph):
+                first, last_ = ph.iloc[0], ph.iloc[-1]
+                html(f'<p class="sr-note">£{first.price:.1f}m at {first.when:%d %b} → £{last_.price:.1f}m now '
+                     f'({last_.price - first.price:+.1f}). Per GW from FPL; daily from {ph.loc[ph.source == "daily", "when"].min():%d %b} '
+                     f'where snapshots exist.</p>' if (ph.source == "daily").any() else
+                     f'<p class="sr-note">£{first.price:.1f}m at {first.when:%d %b} → £{last_.price:.1f}m '
+                     f'({last_.price - first.price:+.1f}). Per GW from FPL; daily points start once snapshots build up.</p>')
+        with c2:
+            html('<div class="sr-meta">Points per gameweek</div>')
+            if len(gh):
+                st.bar_chart(gh["points"], height=240, x_label="Gameweek", y_label="Points")
+            else:
+                st.caption("No appearances yet.")
+        nt = picks.news_timeline(pid, data["snapshots"])
+        nt = nt[(nt["news"] != "") | (nt.index > 0)]
+        if len(nt):
+            rows_nt = "".join(
+                f'<tr><td>{x.when:%a %d %b}</td><td>{escape(STATUS_NAMES.get(x.status, x.status or "–"))}</td>'
+                f'<td>{"" if pd.isna(x.chance) else f"{x.chance:.0f}%"}</td><td style="text-align:left">{escape(x.news) or "cleared"}</td></tr>'
+                for x in nt.iloc[::-1].itertuples())
+            html('<div class="sr-meta" style="margin-top:10px">Injury &amp; availability news</div>'
+                 f'<table class="sr-tbl"><thead><tr><th>Date</th><th>Status</th><th>Chance</th><th style="text-align:left">News</th></tr></thead>'
+                 f'<tbody>{rows_nt}</tbody></table>')
+        else:
+            since = (f'daily snapshots since {data["snapshots"]["snapshot_utc"].min():%d %b}' if len(data["snapshots"])
+                     else "daily snapshots start with the next extract run")
+            html(f'<p class="sr-note">No injury or availability news recorded ({since}).</p>')
+
 with tab_fixtures:
     labels, fdr = picks.fdr_grid(long, data["teams"], next_gw, horizon)
     c_grid, c_table = st.columns([3, 2], gap="large")
@@ -1124,6 +1186,24 @@ with tab_fixtures:
             + f'<p class="sr-note">Calculated from every finished match (including ones already played in the current GW). Form = last 5, oldest first (hover for score and opponent).</p>'
         )
         html('<div class="sr-cond sr-h2" style="margin-top:28px">Team form &amp; strength</div>' + strength_html(strength))
+        if strength_hist["gameweek"].nunique() >= 2:
+            html('<div class="sr-cond sr-h2" style="margin-top:28px">Team strength over time</div>')
+            names = data["teams"].set_index("team_id")["short_name"]
+            own = table[table["player_id"].isin(squad_now())]["team"].value_counts().index.tolist()[:4]
+            default = own or names.loc[strength_tr["change"].abs().sort_values(ascending=False).index[:4]].tolist()
+            c1, c2 = st.columns([3, 2], vertical_alignment="bottom")
+            with c1:
+                pick_t = st.multiselect("Teams", sorted(names), default=sorted(default), key="sh_teams")
+            with c2:
+                measure = st.radio("Measure", ["Overall", "Attack", "Defence"], horizontal=True, key="sh_measure",
+                                   help="Overall = attack ÷ defence. Defence: lower = better.")
+            colm = {"Overall": "overall", "Attack": "att", "Defence": "defn"}[measure]
+            sh = strength_hist.assign(team=strength_hist["team_id"].map(names))
+            sh = sh[sh["team"].isin(pick_t)].pivot(index="gameweek", columns="team", values=colm)
+            if len(sh.columns):
+                st.line_chart(sh, x_label="Gameweek", y_label=f"{measure} (1.00 = average)", height=320)
+            html('<p class="sr-note">Ratings as they stood after each gameweek, rebuilt from that point\'s results with the same '
+                 'model (recent matches weighted more), so the whole season is covered. Defaults to your squad\'s clubs.</p>')
 
 # ------------------------------------------------------------------ my squad
 with tab_squad:

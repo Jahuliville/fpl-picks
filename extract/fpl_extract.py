@@ -8,6 +8,7 @@ Outputs (data/):
     fixtures.parquet          one row per fixture (season), incl. difficulty ratings
     player_gw_history.parquet one row per player per fixture played this season
     _run_metadata.json        run timestamp, current gameweek, row counts
+    history/players/YYYY-MM-DD.parquet  daily player snapshot (price, status, news, transfers): extract/history.py
 
 Usage:
     python extract/fpl_extract.py
@@ -185,6 +186,13 @@ def main() -> None:
         counts.update(cup_extract.run(tables["teams"], tables["gameweeks"], OUT_DIR, session))
     except Exception as exc:
         log.warning("cup extract failed (FPL data still written): %s", exc)
+
+    # Daily player snapshot (price, status, news, transfers). Optional, like the cup extract.
+    try:
+        import history
+        counts["player_snapshot"] = history.snapshot_players(players, OUT_DIR, datetime.now(timezone.utc))
+    except Exception as exc:
+        log.warning("player snapshot failed (FPL data still written): %s", exc)
 
     current = next((e["id"] for e in bootstrap["events"] if e.get("is_current")), None)
     metadata = {

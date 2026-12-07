@@ -157,6 +157,14 @@ Shown once all 15 players are in, for the next GW (trial transfers included).
 - **Bench** best first (FPL auto-subs in bench order), backup GK last. **Closest call** shown if a benched player is within `CLOSE_CALL` (0.5) pts of a starter he could replace.
 - The chip planner uses the same per-GW points.
 
+## History
+
+Nothing is stored that can be rebuilt; only what FPL overwrites is snapshotted.
+
+- **Team strength over time** (`strength_history()`): the team-strength model re-run on the results available after each finished gameweek, so the whole season is covered from day one. Fixtures tab: **Trend** column in Team form & strength (change in overall rating, attack ÷ defence, over the last 3 GWs; hover for the numbers) and a **Team strength over time** chart (overall, attack or defence; defaults to your squad's clubs).
+- **Daily player snapshot** (`extract/history.py`, run by the daily extract): price, status, news, chance of playing, FPL form, ep_next, total points, transfers in/out this GW, price change this GW. One file per UTC day in `data/history/players/YYYY-MM-DD.parquet` (~25 KB; a re-run the same day overwrites it), so git doesn't store a growing file every day. A failure here never stops the main extract.
+- **Player tab → Player history** (pick a player from the current filter results): price over time (per GW from FPL's own history, plus daily points once snapshots exist), points per gameweek, and an **injury & availability news** timeline (each day status or news changed).
+
 ## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
 
 - **Two chip sets**: first half GW1–19 (must be used by the GW19 deadline), second half GW20–38 (`HALF_SPLIT`). Chips played are read from FPL (`entry/<ID>/history/` → `chips`) when a team ID is imported; others can be ticked (saved in the URL as `chips=`).

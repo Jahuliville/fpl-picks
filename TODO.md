@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Step 4: History**: team strength rebuilt after every gameweek from results (Trend column ▲▼ over the last 3 GWs, and a Team strength over time chart on Fixtures, defaulting to your squad's clubs); daily player snapshot in the extract (`extract/history.py` → `data/history/players/YYYY-MM-DD.parquet`: price, status, news, chance of playing, form, transfers in/out); Player tab → Player history: price chart (per GW from FPL, daily from snapshots), points per GW, injury & availability news timeline. *(2026-12-07)*
 - [x] **Step 3: Derbies**: rivalry list (`DERBIES`, matched on full club names so promoted clubs work); in a derby, expected goals are pulled `DERBY_PULL` (30% × intensity) towards an even game, which lowers the favourite's win and clean-sheet chance and raises difficulty; DERBY tag on players (tooltip: which derby, card risk, ban warning); DERBY marker and full tooltips on the fixture grid; derby named in Best XI reasons. *(2026-12-07)*
 - [x] **Step 2: Best XI, captain & bench** (My Squad): pitch view of the best XI for the next GW (valid formation, max 5 DEF / 5 MID / 3 FWD), C and V badges, bench in auto-sub order (backup GK last), top 3 captain options with reasons, closest bench call flagged, hover any player for why. Uses the team-strength model per position. Also fixed: a player whose team blanks was dropped from the chip planner instead of scoring 0 (Free Hit undercounted blanks). *(2026-12-07)*
 - [x] **Form tooltips & provisional results**: hover any W/D/L badge (league table and Team form & strength) for GW, score, opponent (H/A) and date. Results count from full time (`finished_provisional`), not only once FPL confirms bonus. *(2026-12-07)*
@@ -50,6 +51,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] After the next extract run: a file appears in `data/history/players/` and `player_snapshot` in `_run_metadata.json` row counts; Player history shows a daily price point and news from then on.
 - [ ] Derbies: every real rivalry in this season's league is marked (check promoted clubs' names match); tune `DERBY_PULL` or a pair's intensity in `DERBIES` if they look too strong or weak.
 - [ ] Best XI & captain with your real squad: captain and bench order look sensible; closest-call note useful. Tune `CAPTAIN_OPTIONS`, `CLOSE_CALL`.
 - [ ] Team form & strength table looks right against the real season (e.g. a side on a losing run rated down); difficulty colours feel sensible vs FPL's. Tune `RECENT_WEIGHT`, `MDR_STEP`, `POS_MIX` if not.
@@ -71,6 +73,5 @@ Maintained alongside the code. Newest decisions at the top of each section.
 - [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.
 - [ ] Two-transfer planner, including −4 point hits.
 - [ ] Fixture-only ranking option (ignore form) for long-term planning.
-- [ ] **Next (optional): History snapshots** (team ratings, prices) to track over the season (optional).
 - [ ] Tune score weights (`WEIGHTS` in `app/picks.py`).
 - [ ] Your key metrics: *to be added*.
