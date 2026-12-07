@@ -1149,43 +1149,160 @@ def chips_available(chips_played: list[dict] | None, manual_used: set[str] | Non
     return out
 
 
+def _pos_mult(rows: pd.DataFrame, pos: str) -> pd.Series:
+    """Per-fixture multiplier for a position: team-strength mix if available, else the FDR formula."""
+    if "att_f" in rows.columns and rows["att_f"].notna().any():
+        m = POS_MIX[pos]
+        return (m["att"] * rows["att_f"].fillna(1.0) + m["cs"] * rows["cs_f"].fillna(1.0) + m["flat"])
+    return FDR_MULT[0] - FDR_MULT[1] * (rows["fdr"].fillna(3) - 1)
+
+
 def team_gw_factor(long: pd.DataFrame, outlook: dict, gws: list[int]) -> pd.DataFrame:
-    """Expected fixture factor per team per GW: sum of fixture-difficulty multipliers for confirmed
-    fixtures, reduced by predicted blank chances and increased by predicted double chances."""
-    mult = lambda fdr: FDR_MULT[0] - FDR_MULT[1] * (fdr - 1)
-    up = long[long["gameweek"].isin(gws) & ~long["finished"]]
-    f = up.assign(m=up["fdr"].fillna(3).map(mult)).groupby(["team_id", "gameweek"])["m"].sum()
+    """Expected fixture factor per team per GW. `factor` = expected number of fixtures (blank 0, double 2;
+    predicted blanks/doubles weighted by their chance); `f_GKP` .. `f_FWD` = that GW's points multiplier
+    for each position from the team-strength model (sum over its fixtures, 1.0 = one average fixture)."""
+    up = long[long["gameweek"].isin(gws) & ~long["finished"]].copy()
+    for pos in POS_MIX:
+        up[f"f_{pos}"] = _pos_mult(up, pos)
+    cols = ["factor"] + [f"f_{p}" for p in POS_MIX]
+    up["factor"] = 1.0
+    f = up.groupby(["team_id", "gameweek"])[cols].sum()
     grid = pd.MultiIndex.from_product([sorted(long["team_id"].unique()), gws], names=["team_id", "gameweek"])
     f = f.reindex(grid, fill_value=0.0)
-    pred = outlook.get("predicted")
+    pred = outlook.get("predicted") if outlook else None
     if pred is not None and len(pred):
         for r in pred.itertuples():
             key = (r.team_id, r.gameweek)
             if key not in f.index:
                 continue
-            if r.kind == "blank":
-                f[key] = max(0.0, f[key] - r.prob * mult(3))
-            else:
-                f[key] = f[key] + r.prob * mult(3)
-    return f.rename("factor").reset_index()
+            sign = -1 if r.kind == "blank" else 1
+            for c in cols:  # an average fixture is worth 1.0
+                f.loc[key, c] = max(0.0, f.loc[key, c] + sign * r.prob)
+    return f.reset_index()
 
 
 def squad_gw_points(squad: pd.DataFrame, factors: pd.DataFrame) -> pd.DataFrame:
-    """Expected points per squad player per GW = underlying pts/GW (xp_base) x that GW's fixture factor."""
+    """Expected points per squad player per GW = underlying pts/GW (xp_base) x that GW's multiplier
+    for the player's position."""
+    gws = factors["gameweek"].unique()
+    grid = pd.MultiIndex.from_product([squad["team_id"].unique(), gws], names=["team_id", "gameweek"])
+    factors = factors.set_index(["team_id", "gameweek"]).reindex(grid, fill_value=0.0).reset_index()  # teams with no fixtures = blank
     m = squad[["player_id", "web_name", "position", "team_id", "xp_base"]].merge(factors, on="team_id")
-    m["pts"] = (m["xp_base"] * m["factor"]).round(2)
+    mult = m.apply(lambda r: r[f"f_{r['position']}"], axis=1) if len(m) else pd.Series(dtype=float)
+    m["pts"] = (m["xp_base"] * mult).round(2)
     return m
 
 
+FORMATION_MAX = {"GKP": 1, "DEF": 5, "MID": 5, "FWD": 3}
+
+
 def best_xi(pts: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Best valid XI (1 GK, 3+ DEF, 2+ MID, 1+ FWD) and the bench, by expected points."""
+    """Best valid XI by expected points (1 GK, 3-5 DEF, 2-5 MID, 1-3 FWD) and the bench, best first
+    (backup keeper last). Greedy is optimal here: fill each position's minimum with its best players,
+    then the best remaining players that keep every position under its maximum."""
     p = pts.sort_values("pts", ascending=False)
     xi = []
     for pos, k in FORMATION_MIN.items():
         xi += list(p[p["position"] == pos].head(k).index)
-    rest = p[~p.index.isin(xi) & (p["position"] != "GKP")]
-    xi += list(rest.head(XI_SIZE - len(xi)).index)
-    return p.loc[xi], p.drop(index=xi)
+    count = p.loc[xi, "position"].value_counts().to_dict()
+    for idx, r in p.drop(index=xi).iterrows():
+        if len(xi) >= XI_SIZE:
+            break
+        if count.get(r["position"], 0) < FORMATION_MAX[r["position"]]:
+            xi.append(idx)
+            count[r["position"]] = count.get(r["position"], 0) + 1
+    bench = p.drop(index=xi)
+    bench = pd.concat([bench[bench["position"] != "GKP"], bench[bench["position"] == "GKP"]])
+    return p.loc[xi], bench
+
+
+CAPTAIN_OPTIONS = 3   # captaincy candidates shown with reasons
+CLOSE_CALL = 0.5      # bench vs XI gap (expected pts) worth flagging as a close call
+
+
+def _fixture_note(long: pd.DataFrame, team_id: int, gw: int) -> tuple[str, list[dict]]:
+    """'che (A)' style labels for a team's fixtures in a GW, plus each fixture's model numbers."""
+    rows = long[(long["team_id"] == team_id) & (long["gameweek"] == gw) & ~long["finished"]]
+    info = [{"label": r.label, "xg_for": getattr(r, "xg_for", np.nan), "cs_prob": getattr(r, "cs_prob", np.nan),
+             "win_prob": getattr(r, "win_prob", np.nan), "fdr": r.fdr} for r in rows.itertuples()]
+    return (" + ".join(i["label"] for i in info) or "no fixture"), info
+
+
+def _why(p, info: list[dict]) -> str:
+    """Short reason for a player's expected points in one GW."""
+    bits = []
+    if not info:
+        bits.append("blank: no fixture")
+    elif len(info) > 1:
+        bits.append(f"double: {' + '.join(i['label'] for i in info)}")
+    for i in info[:2]:
+        if pd.notna(i["xg_for"]):
+            if p.position in ("GKP", "DEF"):
+                bits.append(f"{i['label']}: clean sheet {i['cs_prob']:.0%}")
+            else:
+                bits.append(f"{i['label']}: team xG {i['xg_for']:.1f}, win {i['win_prob']:.0%}")
+        else:
+            bits.append(f"{i['label']}: difficulty {i['fdr']:.0f}")
+    if pd.notna(getattr(p, "pts_trim", np.nan)):
+        bits.append(f"form {p.pts_trim:.1f}")
+    if getattr(p, "minutes_share", 1) < 0.8:
+        bits.append(f"starts {p.minutes_share:.0%}")
+    ch = getattr(p, "chance_of_playing_next_round", np.nan)
+    if pd.notna(ch) and ch < 100:
+        bits.append(f"{ch:.0f}% chance of playing")
+    return " · ".join(bits)
+
+
+def gw_lineup(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict | None, gw: int) -> dict:
+    """Best XI, captain, vice-captain and bench order for one GW, with reasons.
+
+    Expected points per player = underlying pts/GW (xp_base: model + robust form + season, x start share and
+    chance of playing) x the GW's fixture multiplier for the player's position (team-strength model;
+    0 for a blank, ~2 for a double). Captain = highest in the XI; vice = next.
+    """
+    factors = team_gw_factor(long, outlook or {}, [gw])
+    pts = squad_gw_points(squad, factors)
+    if pts.empty:
+        return {}
+    extra = [c for c in ("pts_trim", "minutes_share", "chance_of_playing_next_round") if c in squad.columns]
+    pts = pts.merge(squad[["player_id"] + extra], on="player_id", how="left")
+    notes = {tid: _fixture_note(long, tid, gw) for tid in pts["team_id"].unique()}
+    pts["fixture"] = pts["team_id"].map(lambda t: notes[t][0])
+    pts["why"] = [_why(r, notes[r.team_id][1]) for r in pts.itertuples()]
+    xi, bench = best_xi(pts)
+    order = {"GKP": 0, "DEF": 1, "MID": 2, "FWD": 3}
+    ranked = xi.sort_values("pts", ascending=False)
+    cap, vice = ranked.iloc[0], ranked.iloc[1]
+    out = {
+        "gw": gw,
+        "xi": xi.assign(o=xi["position"].map(order)).sort_values(["o", "pts"], ascending=[True, False]).drop(columns="o"),
+        "bench": bench,
+        "captain": cap, "vice": vice,
+        "options": ranked.head(CAPTAIN_OPTIONS),
+        "formation": "-".join(str(int((xi["position"] == p).sum())) for p in ("DEF", "MID", "FWD")),
+        "xi_pts": round(xi["pts"].sum() + cap["pts"], 1),   # captain counted twice
+    }
+    # closest call: best outfield bench player vs weakest starter he could replace (formation permitting)
+    calls = []
+    for b in bench[bench["position"] != "GKP"].itertuples():
+        for s_ in xi.sort_values("pts").itertuples():
+            if s_.position == "GKP":
+                continue
+            cnt = xi["position"].value_counts().to_dict()
+            cnt[s_.position] -= 1
+            cnt[b.position] = cnt.get(b.position, 0) + 1
+            if all(FORMATION_MIN[k] <= cnt.get(k, 0) <= FORMATION_MAX[k] for k in FORMATION_MIN):
+                calls.append((s_.pts - b.pts, b, s_))
+                break
+    if calls:
+        gap, b, s_ = min(calls, key=lambda c: c[0])
+        if gap <= CLOSE_CALL:
+            out["close_call"] = {"bench": b.web_name, "bench_pts": b.pts, "starter": s_.web_name, "starter_pts": s_.pts}
+    gk = bench[bench["position"] == "GKP"]
+    if len(gk):
+        g_xi = xi[xi["position"] == "GKP"].iloc[0]
+        out["gk_gap"] = round(g_xi["pts"] - gk.iloc[0]["pts"], 2)
+    return out
 
 
 def chip_plan(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict, from_gw: int, last_gw: int = 38) -> pd.DataFrame:
@@ -1206,7 +1323,7 @@ def chip_plan(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict, from_gw: i
             "gameweek": gw, "half": chip_half(gw),
             "xi_pts": round(xi["pts"].sum(), 1), "bench_pts": round(bench["pts"].sum(), 1),
             "captain": cap["web_name"], "captain_pts": round(cap["pts"], 1),
-            "blanking": int((g["factor"] < 0.5).sum()), "doubling": int((g["factor"] > 1.6).sum()),
+            "blanking": int((g["factor"] < 0.5).sum()), "doubling": int((g["factor"] > 1.5).sum()),
             "bench_names": ", ".join(bench["web_name"]),
         })
     plan = pd.DataFrame(rows)

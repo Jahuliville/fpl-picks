@@ -60,6 +60,14 @@ CSS = f"""
 .sr-tbl td {{ text-align: right; padding: 6px; border-bottom: 1px solid {RULE}; }}
 .sr-tbl th:nth-child(-n+2), .sr-tbl td:nth-child(-n+2) {{ text-align: left; }}
 .sr-form {{ display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 3px; font-size: 10px; font-weight: 700; margin-left: 2px; }}
+.sr-pitch {{ border: 1px solid {RULE}; background: #EEF3EA; padding: 10px 6px; margin: 8px 0 6px; }}
+.sr-prow {{ display: flex; justify-content: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }}
+.sr-pl {{ position: relative; width: 112px; background: #fff; border: 1px solid {RULE}; padding: 6px 4px 5px; text-align: center; cursor: default; }}
+.sr-pl .n {{ font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+.sr-pl .f {{ font-size: 11px; color: {MUTED} !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+.sr-pl .x {{ font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 700; line-height: 1.1; }}
+.sr-cv {{ position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; line-height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700; color: #fff !important; }}
+.sr-benchrow {{ display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 8px 6px; border: 1px dashed {RULE}; }}
 .sr-out {{ color: {MUTED} !important; text-decoration: line-through; font-weight: 500; }}
 .sr-stat {{ display: flex; flex-wrap: wrap; gap: 36px; margin: 6px 0 10px; }}
 .sr-stat-v {{ font-size: 44px; line-height: 1; }}
@@ -340,6 +348,60 @@ COUNT_STATS = {
 def _num(p, col):
     v = getattr(p, col, None) if p is not None else None
     return None if v is None or pd.isna(v) else float(v)
+
+
+def lineup_html(lu: dict) -> str:
+    """Best XI on a pitch (GK to FWD), bench below in order, captain options with reasons."""
+    cap_id, vice_id = lu["captain"]["player_id"], lu["vice"]["player_id"]
+
+    def pl(r, bench_no=None):
+        badge = ""
+        if r.player_id == cap_id:
+            badge = f'<span class="sr-cv" style="background:{INK}">C</span>'
+        elif r.player_id == vice_id:
+            badge = f'<span class="sr-cv" style="background:{MUTED}">V</span>'
+        num = (f"{bench_no}. " if isinstance(bench_no, int) else f"{bench_no} ") if bench_no else ""
+        x = r.pts * (2 if r.player_id == cap_id else 1)
+        colour = "#A3172B" if r.pts < 2 else INK
+        return (f'<div class="sr-pl" title="{escape(f"{r.web_name}: {r.pts:.1f} expected pts · {r.why}", quote=True)}">{badge}'
+                f'<div class="n">{num}{escape(r.web_name)}</div><div class="f">{escape(r.fixture)}</div>'
+                f'<div class="x" style="color:{colour} !important">{x:.1f}</div></div>')
+
+    rows = "".join(f'<div class="sr-prow">{"".join(pl(r) for r in lu["xi"][lu["xi"]["position"] == pos].itertuples())}</div>'
+                   for pos in ("GKP", "DEF", "MID", "FWD"))
+    bench = lu["bench"]
+    out_b = [pl(r, i) for i, r in enumerate(bench[bench["position"] != "GKP"].itertuples(), 1)]
+    out_b += [pl(r, "GK") for r in bench[bench["position"] == "GKP"].itertuples()]
+    opts = "".join(
+        f'<tr><td><strong>{"C" if r.player_id == cap_id else "V" if r.player_id == vice_id else ""}</strong></td>'
+        f'<td><strong>{escape(r.web_name)}</strong></td><td>{r.pts:.1f}</td>'
+        f'<td style="text-align:left">{escape(r.why)}</td></tr>' for r in lu["options"].itertuples())
+    notes = []
+    cc = lu.get("close_call")
+    if cc:
+        notes.append(f'Closest call: {escape(cc["starter"])} ({cc["starter_pts"]:.1f}) starts over {escape(cc["bench"])} '
+                     f'({cc["bench_pts"]:.1f}), close enough to go on news or a gut feel.')
+    gap = lu["options"]["pts"].iloc[0] - lu["options"]["pts"].iloc[1] if len(lu["options"]) > 1 else 9
+    if gap < 0.5:
+        notes.append(f'Captain is close: {escape(lu["options"].iloc[0]["web_name"])} and '
+                     f'{escape(lu["options"].iloc[1]["web_name"])} are within {gap:.1f} pts.')
+    return (
+        f'<div class="sr-stat"><div><div class="sr-meta">Formation</div><div class="sr-cond sr-stat-v">{lu["formation"]}</div></div>'
+        f'<div><div class="sr-meta">Expected pts (incl. captain)</div><div class="sr-cond sr-stat-v">{lu["xi_pts"]:.1f}</div></div>'
+        f'<div><div class="sr-meta">Captain</div><div class="sr-cond sr-stat-v">{escape(lu["captain"]["web_name"])}</div></div>'
+        f'<div><div class="sr-meta">Vice</div><div class="sr-cond sr-stat-v">{escape(lu["vice"]["web_name"])}</div></div></div>'
+        f'<div class="sr-pitch">{rows}</div>'
+        f'<div class="sr-meta" style="margin-top:6px">Bench, in order</div><div class="sr-benchrow">{"".join(out_b)}</div>'
+        f'<div class="sr-meta" style="margin-top:14px">Captain options</div>'
+        f'<table class="sr-tbl"><thead><tr><th></th><th>Player</th><th>Exp pts</th><th style="text-align:left">Why</th></tr></thead>'
+        f'<tbody>{opts}</tbody></table>'
+        + "".join(f'<p class="sr-note"><strong>{n}</strong></p>' for n in notes)
+        + '<p class="sr-note">Expected points for this GW = each player\'s underlying points per game (model, form with best and worst '
+        'GW dropped, season average; × how often he starts and his chance of playing) × this fixture for his position from the '
+        'team-strength model (defenders and keepers on clean-sheet chance, attackers on the team\'s expected goals; doubles count '
+        'twice, blanks zero). The captain\'s figure is doubled. Hover a player for the reasons. Bench order = best first, '
+        'so the first sub is the one most likely to score if a starter doesn\'t play.</p>'
+    )
 
 
 def squad_card(p, fixtures, vs=None, show_next: int = 3, reserve: bool = False) -> str:
@@ -1150,6 +1212,14 @@ with tab_squad:
     else:
         if issues:
             st.warning(" · ".join(issues))
+
+        if len(squad) == sum(picks.SQUAD_SLOTS.values()):
+            lu = picks.gw_lineup(squad, long, bd, next_gw)
+            if lu:
+                html(f'<div class="sr-cond sr-h2" style="margin-top:32px">Best XI &amp; captain · GW{next_gw}</div>'
+                     + lineup_html(lu))
+        else:
+            st.caption("Best XI and captain appear once all 15 players are in.")
 
         sugg, flagged = picks.transfer_suggestions(table, squad_ids, bank, n, horizon, min_minutes=min_minutes)
         html(

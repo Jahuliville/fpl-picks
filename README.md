@@ -147,6 +147,15 @@ Replaces FPL's fixture difficulty rating (FDR) everywhere: grids, chips, project
 
 Thresholds are constants at the top of the squad section in `app/picks.py` (`SELL`, `MIN_XP_GAIN`, `MIN_XP_GAIN_PCT`, `MIN_BASE_GAIN`, `MIN_WINS`, `MARGINS`, `MAX_WORSE`, `FDR_MULT` (fallback only), `BLEND`, `GOAL_PTS`, `CS_PTS`, `DC_THRESHOLD`, `RETURN_PTS`, `ALTERNATIVES`, `MAX_SUGGESTIONS` = None for no cap, `BENCH_FODDER_PRICE`). Prices are current prices, not FPL selling prices.
 
+## Best XI & captain (My Squad; `gw_lineup()` in `app/picks.py`)
+
+Shown once all 15 players are in, for the next GW (trial transfers included).
+
+- **Expected points** = underlying pts/GW (`xp_base`: model + robust form + season, × start share and chance of playing) × that GW's multiplier for the player's position from the team-strength model (`POS_MIX`; doubles add, blanks score 0, predicted blanks/doubles weighted by their chance).
+- **XI**: best valid formation (1 GK, 3–5 DEF, 2–5 MID, 1–3 FWD). **Captain** = highest expected points in the XI, **vice** = next; top `CAPTAIN_OPTIONS` (3) listed with reasons (fixture, clean-sheet chance or team xG and win chance, form, starts, chance of playing).
+- **Bench** best first (FPL auto-subs in bench order), backup GK last. **Closest call** shown if a benched player is within `CLOSE_CALL` (0.5) pts of a starter he could replace.
+- The chip planner uses the same per-GW points.
+
 ## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
 
 - **Two chip sets**: first half GW1–19 (must be used by the GW19 deadline), second half GW20–38 (`HALF_SPLIT`). Chips played are read from FPL (`entry/<ID>/history/` → `chips`) when a team ID is imported; others can be ticked (saved in the URL as `chips=`).
