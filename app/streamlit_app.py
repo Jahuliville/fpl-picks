@@ -142,6 +142,10 @@ _top_price = float(data["players"]["now_cost"].max()) / 10 if "now_cost" in data
 PRICE_CAP = max(20.0, math.ceil(_top_price * 2) / 2)
 last_played = picks.last_played_gw(data["player_gw_history"])  # may be the current GW before FPL marks it finished
 long = picks.team_fixtures_long(data["fixtures"], data["teams"])
+strength, league_mu = picks.team_strength(data["fixtures"], data["teams"])
+fx_detail = ({(int(r.gameweek), r.opp_id, r.label): {"xg_for": r.xg_for, "xg_against": r.xg_against, "cs_prob": r.cs_prob,
+                                                     "win_prob": r.win_prob, "fpl_fdr": r.fpl_fdr}
+              for r in long.itertuples()} if "xg_for" in long.columns else {})
 league = picks.standings(data["fixtures"], data["teams"])
 rank_by_id = dict(zip(league["team_id"], league["pos"]))
 rank_by_short = dict(zip(league["short_name"], league["pos"]))
@@ -166,15 +170,21 @@ def html(s: str) -> None:
     st.markdown(f'<div class="sr">{s}</div>', unsafe_allow_html=True)
 
 
+def fx_tip(label, fdr, gw, opp_id) -> str:
+    """Tooltip for a fixture: league position, model expected goals / clean sheet / win chance, difficulty."""
+    rank = ordinal(rank_by_id[opp_id]) if opp_id in rank_by_id else "?"
+    d = fx_detail.get((gw, opp_id, label))
+    if d is None or pd.isna(d["xg_for"]):
+        return f"GW{gw} {label} · {rank} in table · difficulty {fdr:.1f}"
+    return (f"GW{gw} {label} · opp {rank} in table · expected goals {d['xg_for']:.1f}–{d['xg_against']:.1f} · "
+            f"clean sheet {d['cs_prob']:.0%} · win {d['win_prob']:.0%} · difficulty {fdr:.1f} (FPL {d['fpl_fdr']:.0f})")
+
+
 def dots(fixtures) -> str:
     out = []
     for label, fdr, gw, opp_id in fixtures:
         bg, _ = FDR_COLOURS[int(round(fdr))]
-        rank = ordinal(rank_by_id[opp_id]) if opp_id in rank_by_id else "?"
-        out.append(
-            f'<span class="sr-dot" style="background:{bg}" '
-            f'title="GW{gw} {escape(label)} · {rank} in table · FDR {fdr:.0f}"></span>'
-        )
+        out.append(f'<span class="sr-dot" style="background:{bg}" title="{escape(fx_tip(label, fdr, gw, opp_id), quote=True)}"></span>')
     return f'<span class="sr-dots">{"".join(out)}</span>'
 
 
@@ -306,9 +316,8 @@ def fixture_chips(fixtures, k: int = 3) -> str:
     out = []
     for label, fdr, gw, opp_id in fixtures[:k]:
         bg, fg = FDR_COLOURS[int(round(fdr))]
-        rank = ordinal(rank_by_id[opp_id]) if opp_id in rank_by_id else "?"
         out.append(f'<span class="sr-chip-fx" style="background:{bg};color:{fg}" '
-                   f'title="GW{gw} {escape(label)} · {rank} in table · FDR {fdr:.0f}">{escape(label)}</span>')
+                   f'title="{escape(fx_tip(label, fdr, gw, opp_id), quote=True)}">{escape(label)}</span>')
     return f'<span class="sr-pts">{"".join(out) or "<span class=sr-meta>No fixtures</span>"}</span>'
 
 
@@ -555,6 +564,33 @@ def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
 FORM_COLOURS = {"W": ("#1B7A3D", "#FFFFFF"), "D": ("#D6D0C2", INK), "L": ("#A3172B", "#FFFFFF")}
 
 
+def strength_html(stn: pd.DataFrame) -> str:
+    """Team-strength model table: recent form, attack and defence home/away (1.00 = league average)."""
+    if stn.empty or stn["played"].sum() == 0:
+        return '<p class="sr-note">No results yet.</p>'
+    t = stn.assign(overall=stn["att"] / stn["defn"]).sort_values("overall", ascending=False)
+    head = "".join(f"<th>{h}</th>" for h in ["#", "Team", f"Last {picks.RECENT_MATCHES}", "PPG", "Att H", "Att A", "Def H", "Def A"])
+
+    def tone(v, good_high=True):
+        good = v >= 1.1 if good_high else v <= 0.9
+        bad = v <= 0.9 if good_high else v >= 1.1
+        c = "#1B7A3D" if good else "#A3172B" if bad else INK
+        return f'<td style="color:{c} !important;font-weight:{700 if good or bad else 400}">{v:.2f}</td>'
+
+    body = []
+    for i, r in enumerate(t.itertuples(), 1):
+        form = "".join(f'<span class="sr-form" style="background:{FORM_COLOURS[c][0]};color:{FORM_COLOURS[c][1]}">{c}</span>' for c in r.form)
+        body.append(f"<tr><td>{i}</td><td><strong>{escape(str(team_short.get(r.team_id)))}</strong></td><td>{form}</td>"
+                    f"<td>{(r.form_ppg if pd.notna(r.form_ppg) else 0):.1f}</td>"
+                    + tone(r.att_H) + tone(r.att_A) + tone(r.def_H, False) + tone(r.def_A, False) + "</tr>")
+    return (f'<table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
+            f'<p class="sr-note">From this season\'s results: attack = goals scored and defence = goals conceded, vs the league average '
+            f'for that venue (1.00 = average; green = strong, red = weak; for defence lower is better). The last '
+            f'{picks.RECENT_MATCHES} matches count {picks.RECENT_WEIGHT:g}× as much, and small samples are pulled towards the '
+            f'team\'s overall rating. These drive each fixture\'s expected goals, clean-sheet and win chance (hover any fixture) '
+            f'and the difficulty colours, replacing FPL\'s own rating.</p>')
+
+
 def standings_html(t: pd.DataFrame) -> str:
     head = "".join(f"<th>{h}</th>" for h in ["#", "Team", "P", "W", "D", "L", "GD", "Pts", "Form"])
     body = []
@@ -574,7 +610,7 @@ def candidates_html(rows, out_p) -> str:
     """Top candidates checked for this transfer, with why any didn't qualify."""
     if not rows:
         return ""
-    head = "".join(f"<th>{h}</th>" for h in ["Player", "£", "Proj", "Model", "Form*", "Season", "FDR", "xGI/90", "Status"])
+    head = "".join(f"<th>{h}</th>" for h in ["Player", "£", "Proj", "Model", "Form*", "Season", "Diff", "xGI/90", "Status"])
     body = [
         f'<tr style="color:{MUTED}"><td><em>{escape(out_p.web_name)} (out)</em></td><td>{out_p.price:.1f}</td>'
         f'<td>{out_p.xp:.1f}</td><td>{out_p.model_ppm:.1f}</td><td>{out_p.pts_trim:.1f}</td><td>{out_p.season_ppg:.1f}</td>'
@@ -811,7 +847,7 @@ with tab_picks:
     html(
         f'<div class="sr-cond sr-h2" style="margin-top:32px">Easiest runs · GW{next_gw}–{next_gw + horizon - 1}</div>'
         + fdr_grid_html(labels.head(6), fdr.head(6))
-        + '<p class="sr-note">CAPS = home · lower = away · colour = FDR 1 (easy) to 5 (hard)</p>'
+        + '<p class="sr-note">CAPS = home · lower = away · colour = difficulty 1 (easy) to 5 (hard), from our team-strength model (hover for expected goals, clean-sheet and win chance)</p>'
     )
 
     with st.expander("Full table"):
@@ -830,7 +866,7 @@ with tab_picks:
                 "xgi_per_90": st.column_config.NumberColumn("xGI/90", format="%.2f"),
                 "minutes_share": st.column_config.NumberColumn("Mins %", format="percent"),
                 "total_points": "Season pts",
-                "avg_fdr": st.column_config.NumberColumn(f"Avg FDR (N{horizon})", format="%.1f"),
+                "avg_fdr": st.column_config.NumberColumn(f"Avg difficulty (N{horizon})", format="%.1f"),
                 "next_fixtures": "Next fixtures", "news": "News",
                 "yellow_cards": "Yellows", "red_cards": "Reds",
             },
@@ -991,6 +1027,7 @@ with tab_fixtures:
             + standings_html(league)
             + f'<p class="sr-note">Calculated from every finished match (including ones already played in the current GW). Form = last 5, oldest first.</p>'
         )
+        html('<div class="sr-cond sr-h2" style="margin-top:28px">Team form &amp; strength</div>' + strength_html(strength))
 
 # ------------------------------------------------------------------ my squad
 with tab_squad:

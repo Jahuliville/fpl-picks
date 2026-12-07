@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Step 1: team-strength model**: attack/defence home & away from results, recent 6 weighted 2×; per-fixture expected goals, clean-sheet and win chance; own difficulty replaces FPL FDR; position-weighted projections; Team form & strength table. *(2026-12-07)*
 - [x] **Yellow/red cards & ban risk**: card icons with counts on player rows and cards; 1 YELLOW FROM BAN tag (5 by club game 19, 10 by 32, 15 by season end); finder toggle and sort by cards; Yellows/Reds in the full table; warning tags moved to their own line. *(2026-12-04)*
 - [x] **Step 4: chip planner** (Chips tab): chips left per half (from FPL or ticked), recommended GW per chip with reason and runner-up (one chip per GW), first-half expiry warning, GW-by-GW XI/bench/captain/blank/double table for your squad. *(2026-12-04)*
 - [x] **Fix: app crash in Blanks & doubles** (TypeError on NA): cup matches against non-PL clubs have blank team ids; `cup_status()` now compares them NA-safely. Tests now use the real nullable id type. *(2026-12-04)*
@@ -46,6 +47,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] Team form & strength table looks right against the real season (e.g. a side on a losing run rated down); difficulty colours feel sensible vs FPL's. Tune `RECENT_WEIGHT`, `MDR_STEP`, `POS_MIX` if not.
 - [ ] Chips tab: chips you've played are read correctly from FPL; recommended weeks look sensible for your squad.
 - [ ] Blanks & doubles: the Carabao final lands in the GW forecasters call BGW30 and the FA Cup semis in BGW33; if not, check the PL fixtures that weekend.
 - [ ] UCL games appear in the app (GW14 column, MIDWEEK lines, ROTATION RISK flags).
@@ -64,6 +66,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 - [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.
 - [ ] Two-transfer planner, including −4 point hits.
 - [ ] Fixture-only ranking option (ignore form) for long-term planning.
-- [ ] Captaincy view.
+- [ ] **Next: Best XI, captain & vice, bench order** in My Squad, with reasons.
+- [ ] Derbies: pair list, pull expected goals towards even, less home advantage, DERBY tag with card risk.
+- [ ] History snapshots (team ratings, prices) to track over the season (optional).
 - [ ] Tune score weights (`WEIGHTS` in `app/picks.py`).
 - [ ] Your key metrics: *to be added*.

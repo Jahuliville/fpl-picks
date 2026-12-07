@@ -106,6 +106,113 @@ def recent_form(history: pd.DataFrame, last_gw: int, n: int) -> pd.DataFrame:
     return agg.reset_index()
 
 
+# --------------------------------------------------------------------------- team strength model
+
+# Team ratings from this season's results (FPL fixtures): attack and defence, home and away, recent
+# matches weighted more, small samples shrunk towards the team's overall rating (and that towards 1).
+RECENT_MATCHES = 6      # a team's last N league matches ...
+RECENT_WEIGHT = 2.0     # ... count this many times as much as older ones
+SHRINK_VENUE = 3.0      # matches' worth of pull from venue rating towards the team's overall rating
+MDR_STEP = 0.9         # expected goal difference per difficulty step (1 easy .. 5 hard, 3 = even)
+SHRINK_OVERALL = 2.0    # matches' worth of pull from the overall rating towards league average (1.0)
+# How much of each position's points depend on team attack vs clean sheets vs neither (appearance etc.)
+POS_MIX = {"GKP": {"att": 0.0, "cs": 0.7, "flat": 0.3}, "DEF": {"att": 0.3, "cs": 0.5, "flat": 0.2},
+           "MID": {"att": 0.6, "cs": 0.1, "flat": 0.3}, "FWD": {"att": 0.75, "cs": 0.0, "flat": 0.25}}
+
+
+def _match_records(fixtures: pd.DataFrame) -> pd.DataFrame:
+    f = fixtures[fixtures["finished"].astype(bool)].dropna(subset=["team_h_score", "team_a_score"]).copy()
+    f["kickoff_time"] = pd.to_datetime(f["kickoff_time"], utc=True)
+    home = pd.DataFrame({"team_id": f["team_h_id"], "opp_id": f["team_a_id"], "venue": "H", "gf": f["team_h_score"],
+                         "ga": f["team_a_score"], "kickoff": f["kickoff_time"]})
+    away = pd.DataFrame({"team_id": f["team_a_id"], "opp_id": f["team_h_id"], "venue": "A", "gf": f["team_a_score"],
+                         "ga": f["team_h_score"], "kickoff": f["kickoff_time"]})
+    r = pd.concat([home, away], ignore_index=True).sort_values("kickoff")
+    r["recent_rank"] = r.groupby("team_id")["kickoff"].rank(ascending=False, method="first")
+    r["w"] = np.where(r["recent_rank"] <= RECENT_MATCHES, RECENT_WEIGHT, 1.0)
+    r["pts"] = np.select([r["gf"] > r["ga"], r["gf"] == r["ga"]], [3, 1], 0)
+    return r
+
+
+def team_strength(fixtures: pd.DataFrame, teams: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """Per team: attack/defence ratings (overall, home, away; 1.0 = league average) and recent form.
+
+    attack  = weighted goals scored / league average for that venue
+    defence = weighted goals conceded / league average for that venue (lower = better)
+    Returns (ratings, league averages {"home": goals per home side, "away": per away side}).
+    """
+    r = _match_records(fixtures)
+    if r.empty:
+        rat = teams[["team_id"]].assign(att=1.0, defn=1.0, att_H=1.0, att_A=1.0, def_H=1.0, def_A=1.0,
+                                        form_ppg=np.nan, form="", played=0)
+        return rat, {"home": 1.5, "away": 1.2}
+    mu = {"H": r.loc[r["venue"] == "H", "gf"].mean(), "A": r.loc[r["venue"] == "A", "gf"].mean()}
+    r["gf_n"] = r["gf"] / r["venue"].map(mu)                                # scored vs average for that venue
+    r["ga_n"] = r["ga"] / r["venue"].map({"H": mu["A"], "A": mu["H"]})      # conceded vs average for that venue
+
+    def wmean(g, col):
+        return (g[col] * g["w"]).sum(), g["w"].sum()
+
+    rows = []
+    for tid in teams["team_id"]:
+        g = r[r["team_id"] == tid]
+        out = {"team_id": tid, "played": len(g)}
+        for col, name in (("gf_n", "att"), ("ga_n", "def")):
+            tot, w = wmean(g, col)
+            overall = (tot + SHRINK_OVERALL * 1.0) / (w + SHRINK_OVERALL)
+            out["att" if name == "att" else "defn"] = overall
+            for v in ("H", "A"):
+                gv = g[g["venue"] == v]
+                tv, wv = wmean(gv, col)
+                out[f"{name}_{v}"] = (tv + SHRINK_VENUE * overall) / (wv + SHRINK_VENUE)
+        last = g.sort_values("kickoff").tail(RECENT_MATCHES)
+        out["form_ppg"] = last["pts"].mean() if len(last) else np.nan
+        out["form"] = "".join("W" if p == 3 else "D" if p == 1 else "L" for p in last["pts"])
+        rows.append(out)
+    return pd.DataFrame(rows), {"home": mu["H"], "away": mu["A"]}
+
+
+def _poisson_pmf(lmbda: float, kmax: int = 10) -> np.ndarray:
+    k = np.arange(kmax + 1)
+    from math import factorial
+    return np.exp(-lmbda) * lmbda ** k / np.array([factorial(int(i)) for i in k])
+
+
+def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict) -> pd.DataFrame:
+    """Add expected goals for/against, clean-sheet and win chance, and a model difficulty (1-5) per
+    team-fixture. `fdr` becomes the model difficulty; FPL's own rating is kept as `fpl_fdr`."""
+    rt = ratings.set_index("team_id")
+    out = long.copy()
+    xf, xa = [], []
+    for r in out.itertuples():
+        me, opp = r.team_id, r.opp_id
+        if me not in rt.index or opp not in rt.index:
+            xf.append(np.nan); xa.append(np.nan); continue
+        if r.venue == "H":
+            xf.append(mu["home"] * rt.at[me, "att_H"] * rt.at[opp, "def_A"])
+            xa.append(mu["away"] * rt.at[opp, "att_A"] * rt.at[me, "def_H"])
+        else:
+            xf.append(mu["away"] * rt.at[me, "att_A"] * rt.at[opp, "def_H"])
+            xa.append(mu["home"] * rt.at[opp, "att_H"] * rt.at[me, "def_A"])
+    out["xg_for"], out["xg_against"] = np.round(xf, 2), np.round(xa, 2)
+    out["cs_prob"] = np.exp(-out["xg_against"]).round(3)
+    wins = []
+    for a, b in zip(out["xg_for"], out["xg_against"]):
+        if pd.isna(a) or pd.isna(b):
+            wins.append(np.nan); continue
+        pa, pb = _poisson_pmf(a), _poisson_pmf(b)
+        wins.append(float(np.tril(np.outer(pa, pb), -1).sum()))
+    out["win_prob"] = np.round(wins, 3)
+    # model difficulty: expected goal difference -> 1 (easy) .. 5 (hard), MDR_STEP goals per step
+    gd = out["xg_for"] - out["xg_against"]
+    out["fpl_fdr"] = out["fdr"]
+    out["fdr"] = (3 - (gd / MDR_STEP)).clip(1, 5).round(1).fillna(out["fpl_fdr"])
+    # factors vs the average fixture (1.0 = average attacking / clean-sheet prospects)
+    out["att_f"] = (out["xg_for"] / out["xg_for"].mean()).round(3)
+    out["cs_f"] = (out["cs_prob"] / out["cs_prob"].mean()).round(3)
+    return out
+
+
 def team_fixtures_long(fixtures: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
     """One row per team per fixture, from that team's point of view."""
     short = teams.set_index("team_id")["short_name"]
@@ -126,16 +233,24 @@ def team_fixtures_long(fixtures: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFr
     long["label"] = long.apply(
         lambda r: f"{r['opp'].upper()} (H)" if r["venue"] == "H" else f"{r['opp'].lower()} (A)", axis=1
     )
+    # Our own difficulty from the team-strength model (form, home/away); FPL's kept as fpl_fdr
+    if {"team_h_score", "team_a_score", "kickoff_time"} <= set(fixtures.columns):
+        ratings, mu = team_strength(fixtures, teams)
+        long = fixture_model(long, ratings, mu)
     return long.sort_values(["team_id", "gameweek"])
 
 
 def upcoming(long: pd.DataFrame, next_gw: int, horizon: int) -> pd.DataFrame:
     """Per team: fixture count, average FDR and a label over the next `horizon` gameweeks."""
     window = long[(long["gameweek"] >= next_gw) & (long["gameweek"] < next_gw + horizon) & ~long["finished"]]
+    extra = {}
+    if "att_f" in window.columns:
+        extra = {"att_sum": ("att_f", "sum"), "cs_sum": ("cs_f", "sum")}
     agg = window.groupby("team_id").agg(
         n_fix=("fdr", "size"),
         avg_fdr=("fdr", "mean"),
         next_fixtures=("label", lambda s: ", ".join(s)),
+        **extra,
     ).reset_index()
     # Ease: rewards more fixtures (doubles) and lower difficulty; blanks drag it down
     agg["fixture_ease"] = agg["n_fix"] / horizon * (6 - agg["avg_fdr"])
@@ -268,7 +383,7 @@ def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
         r.append(f"no fixtures in the next {horizon} GWs")
     elif p.pct_fixtures < SELL["fixtures_pct"]:
         blank = f", {horizon - int(p.n_fix)} blank" if p.n_fix < horizon else ""
-        r.append(f"tough run: avg FDR {p.avg_fdr:.1f} over the next {horizon}{blank} ({_first_fixtures(p)})")
+        r.append(f"tough run: avg difficulty {p.avg_fdr:.1f} over the next {horizon}{blank} ({_first_fixtures(p)})")
     return r
 
 
@@ -285,7 +400,7 @@ def compare(i, o, n: int, horizon: int) -> tuple[int, list[str], list[str]]:
         (i.model_ppm, o.model_ppm, f"underlying {i.model_ppm:.1f} vs {o.model_ppm:.1f} expected pts/match "
                                    f"(xG, xA, clean sheets, bonus, def con)", m["model"]),
         (-i.avg_fdr if pd.notna(i.avg_fdr) else -5, -o.avg_fdr if pd.notna(o.avg_fdr) else -5,
-         f"fixtures avg FDR {i.avg_fdr:.1f} vs {o.avg_fdr:.1f} ({_first_fixtures(i)})", m["fixtures"]),
+         f"fixture difficulty {i.avg_fdr:.1f} vs {o.avg_fdr:.1f} ({_first_fixtures(i)})", m["fixtures"]),
     ]
     if i.position != "GKP":
         checks.append((i.xgi_per_90, o.xgi_per_90, f"xGI/90 {i.xgi_per_90:.2f} vs {o.xgi_per_90:.2f}", m["xgi"]))
@@ -632,11 +747,22 @@ def projected_points(df: pd.DataFrame, horizon: int) -> pd.Series:
     """Projected points per GW over the fixture horizon.
 
     base  = see underlying_points (underlying model, robust recent form, season pts/match)
-    x fixtures  : 1.25 - 0.13 * (avg FDR - 1), times fixtures in horizon / horizon (blanks, doubles)
+    x fixtures  : team-strength model per fixture (POS_MIX of team expected goals vs average, clean-sheet
+                  chance vs average, and a flat part), summed over the horizon / horizon (blanks, doubles);
+                  falls back to FPL's FDR (1.25 - 0.13 * (FDR - 1)) if there are no results yet
     x playing   : start share (60+ mins = 1, 1-59 = 0.5); flagged players x chance of playing (0 if red)
     """
-    fdr = df["avg_fdr"].fillna(3.0)
-    fixtures = (FDR_MULT[0] - FDR_MULT[1] * (fdr - 1)) * (df["n_fix"] / max(horizon, 1))
+    if "att_sum" in df.columns and df["att_sum"].notna().any():
+        # team-strength model: attack share x team expected goals, CS share x clean-sheet chance
+        mix = df["position"].map(POS_MIX)
+        att = df["att_sum"].fillna(df["n_fix"])
+        cs = df["cs_sum"].fillna(df["n_fix"])
+        fixtures = (mix.map(lambda m: m["att"]) * att + mix.map(lambda m: m["cs"]) * cs
+                    + mix.map(lambda m: m["flat"]) * df["n_fix"]) / max(horizon, 1)
+        fixtures = fixtures.clip(lower=0, upper=2.5)
+    else:
+        fdr = df["avg_fdr"].fillna(3.0)
+        fixtures = (FDR_MULT[0] - FDR_MULT[1] * (fdr - 1)) * (df["n_fix"] / max(horizon, 1))
     return (underlying_points(df) * fixtures).round(2)
 
 
