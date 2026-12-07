@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-07T09:14:45+00:00",
+  "run_utc": "2026-12-07T11:08:16+00:00",
   "current_gameweek": 14,
   "row_counts": {
     "players": 679,
@@ -19,7 +19,8 @@
       "Europa League": 24,
       "Conference League": 6
     },
-    "cup_errors": {}
+    "cup_errors": {},
+    "player_snapshot": 679
   },
-  "duration_s": 9.5
+  "duration_s": 23.2
 }
