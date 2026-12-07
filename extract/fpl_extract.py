@@ -220,11 +220,25 @@ def write_predictions(tables: dict) -> dict:
     my = debrief.load_my_team(OUT_DIR)
     folder = OUT_DIR / "predictions"
     _, next_gw = picks.gw_context(data["gameweeks"])
-    ids, bank = debrief.squad_before(my, next_gw)
-    debrief.write_predictions(debrief.predict(data, next_gw, ids, bank, source="live"), folder)
-    done = debrief.backtest(data, folder, my)
-    tuned = debrief.maybe_tune(data, OUT_DIR / "debrief")
-    return {"predictions_live_gw": next_gw, "predictions_backtest_gws": done, "tuned_through_gw": tuned}
+    out = {}
+    # each stage on its own, so one failure doesn't block the others; full trace in the log
+    try:
+        ids, bank = debrief.squad_before(my, next_gw)
+        log.info("my squad for GW%s: %s players, bank %s", next_gw, len(ids or []), bank)
+        debrief.write_predictions(debrief.predict(data, next_gw, ids, bank, source="live"), folder)
+        out["predictions_live_gw"] = next_gw
+    except Exception:
+        log.exception("live predictions failed")
+    try:
+        out["predictions_backtest_gws"] = debrief.backtest(data, folder, my)
+        log.info("back-test wrote GWs %s", out["predictions_backtest_gws"])
+    except Exception:
+        log.exception("back-test failed")
+    try:
+        out["tuned_through_gw"] = debrief.maybe_tune(data, OUT_DIR / "debrief")
+    except Exception:
+        log.exception("tuning failed")
+    return out
 
 
 def main() -> None:
@@ -258,12 +272,12 @@ def main() -> None:
     try:
         import my_team
         counts.update(my_team.run(lambda path: get_json(session, path), OUT_DIR))
-    except Exception as exc:
-        log.warning("my team fetch failed (FPL data still written): %s", exc)
+    except Exception:
+        log.exception("my team fetch failed (FPL data still written)")
     try:
         counts.update(write_predictions(tables))
-    except Exception as exc:
-        log.warning("predictions failed (FPL data still written): %s", exc)
+    except Exception:
+        log.exception("predictions failed (FPL data still written)")
 
     # Daily player snapshot (price, status, news, transfers), then roll finished months into one file.
     # Optional, like the cup extract.
