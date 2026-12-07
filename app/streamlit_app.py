@@ -93,7 +93,9 @@ CSS = f"""
 .sr-cupmark {{ display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; opacity: .85; margin-top: 2px; cursor: help; }}
 .sr-cuptag {{ display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid {INK}; border-radius: 3px; opacity: 1; vertical-align: 1px; }}
 .sr-tags {{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: -2px; }}
-.sr-tags .sr-rot, .sr-tags .sr-ban, .sr-tags .sr-cuptag {{ margin-left: 0; }}
+.sr-tags .sr-rot, .sr-tags .sr-ban, .sr-tags .sr-cuptag, .sr-tags .sr-derby {{ margin-left: 0; }}
+.sr-dmark {{ display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; color: #fff !important; background: #5B2A86; margin: 2px auto 0; width: fit-content; padding: 0 3px; border-radius: 2px; }}
+.sr-derby {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #5B2A86; color: #fff !important; font-size: 10px; font-weight: 700; letter-spacing: .04em; cursor: help; }}
 .sr-cards {{ display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-size: 11px; font-weight: 700; cursor: help; }}
 .sr-ban {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #C8102E; color: #fff !important;
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
@@ -151,9 +153,11 @@ PRICE_CAP = max(20.0, math.ceil(_top_price * 2) / 2)
 last_played = picks.last_played_gw(data["player_gw_history"])  # may be the current GW before FPL marks it finished
 long = picks.team_fixtures_long(data["fixtures"], data["teams"])
 strength, league_mu = picks.team_strength(data["fixtures"], data["teams"])
+derby_next = picks.next_derby(long, next_gw)
 results = picks.result_log(data["fixtures"], data["teams"], max(picks.RECENT_MATCHES, 5))
 fx_detail = ({(int(r.gameweek), r.opp_id, r.label): {"xg_for": r.xg_for, "xg_against": r.xg_against, "cs_prob": r.cs_prob,
-                                                     "win_prob": r.win_prob, "fpl_fdr": r.fpl_fdr}
+                                                     "win_prob": r.win_prob, "fpl_fdr": r.fpl_fdr,
+                                                     "derby": getattr(r, "derby", "")}
               for r in long.itertuples()} if "xg_for" in long.columns else {})
 league = picks.standings(data["fixtures"], data["teams"])
 rank_by_id = dict(zip(league["team_id"], league["pos"]))
@@ -185,7 +189,8 @@ def fx_tip(label, fdr, gw, opp_id) -> str:
     d = fx_detail.get((gw, opp_id, label))
     if d is None or pd.isna(d["xg_for"]):
         return f"GW{gw} {label} · {rank} in table · difficulty {fdr:.1f}"
-    return (f"GW{gw} {label} · opp {rank} in table · expected goals {d['xg_for']:.1f}–{d['xg_against']:.1f} · "
+    dn = f"{d['derby'].upper()} · " if d.get("derby") else ""
+    return (f"{dn}GW{gw} {label} · opp {rank} in table · expected goals {d['xg_for']:.1f}–{d['xg_against']:.1f} · "
             f"clean sheet {d['cs_prob']:.0%} · win {d['win_prob']:.0%} · difficulty {fdr:.1f} (FPL {d['fpl_fdr']:.0f})")
 
 
@@ -299,9 +304,20 @@ def ban_html(p) -> str:
     return f'<span class="sr-ban" title="{escape(tip, quote=True)}">1 YELLOW FROM BAN</span>' if on else ""
 
 
+def derby_html(p) -> str:
+    d = derby_next.get(p.team_id)
+    if not d:
+        return ""
+    tip = (f"{d}. Derbies are less predictable: expected goals are pulled towards an even game, so the favourite's "
+           f"edge and home advantage count for less. Bookings run about {picks.DERBY_CARDS - 1:.0%} higher.")
+    if ban_risk(p)[0]:
+        tip += " He is one yellow from a ban."
+    return f'<span class="sr-derby" title="{escape(tip, quote=True)}">DERBY</span>'
+
+
 def tags_html(p, cup: bool = False) -> str:
     """Warning tags on their own line so they never get cut off by long names."""
-    t = (cup_tag(p.team_id) if cup else "") + rotation_html(p) + ban_html(p)
+    t = (cup_tag(p.team_id) if cup else "") + derby_html(p) + rotation_html(p) + ban_html(p)
     return f'<div class="sr-tags">{t}</div>' if t else ""
 
 
@@ -599,7 +615,17 @@ def blank_double_html(bd: dict) -> str:
     )
 
 
+def _cell_tips():
+    tips, derbies = {}, set()
+    for r in long[~long["finished"]].itertuples():
+        tips.setdefault((r.team_id, r.gameweek), []).append(fx_tip(r.label, r.fdr, r.gameweek, r.opp_id))
+        if getattr(r, "derby", ""):
+            derbies.add((r.team_id, r.gameweek))
+    return tips, derbies
+
+
 def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
+    cell_tips, derby_cells = _cell_tips()
     cols = len(labels.columns)
     parts = ['<span></span>'] + [f'<span class="sr-gw">GW{gw}</span>' for gw in labels.columns]
     for team in labels.index:
@@ -613,11 +639,15 @@ def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
             if cg is not None and not cg.empty:
                 tip = escape(" | ".join(cg["detail"]), quote=True)
                 cup_html = f'<span class="sr-cupmark" title="{tip}">+{escape(" +".join(cg["short"]))}</span>'
+            tid = team_id_by_short.get(team)
             if pd.isna(v):
-                parts.append(f'<span class="sr-cell" style="background:#EAE4D6;color:#55524B">—{cup_html}</span>')
+                parts.append(f'<span class="sr-cell" style="background:#EAE4D6;color:#55524B" title="GW{gw}: no league fixture">—{cup_html}</span>')
             else:
                 bg, fg = FDR_COLOURS[int(round(v))]
-                parts.append(f'<span class="sr-cell" style="background:{bg};color:{fg}">{escape(labels.loc[team, gw])}{cup_html}</span>')
+                tip = " | ".join(cell_tips.get((tid, gw), []))
+                dmark = '<span class="sr-dmark">DERBY</span>' if (tid, gw) in derby_cells else ""
+                parts.append(f'<span class="sr-cell" style="background:{bg};color:{fg}" title="{escape(tip, quote=True)}">'
+                             f'{escape(labels.loc[team, gw])}{dmark}{cup_html}</span>')
     return (
         f'<div class="sr-grid-wrap"><div class="sr-grid" style="grid-template-columns:96px repeat({cols}, minmax(0,1fr))">'
         f'{"".join(parts)}</div></div>'
@@ -913,7 +943,7 @@ with tab_picks:
     html(
         f'<div class="sr-cond sr-h2" style="margin-top:32px">Easiest runs · GW{next_gw}–{next_gw + horizon - 1}</div>'
         + fdr_grid_html(labels.head(6), fdr.head(6))
-        + '<p class="sr-note">CAPS = home · lower = away · colour = difficulty 1 (easy) to 5 (hard), from our team-strength model (hover for expected goals, clean-sheet and win chance)</p>'
+        + '<p class="sr-note">CAPS = home · lower = away · DERBY = local derby (hover for which) · colour = difficulty 1 (easy) to 5 (hard), from our team-strength model (hover for expected goals, clean-sheet and win chance)</p>'
     )
 
     with st.expander("Full table"):

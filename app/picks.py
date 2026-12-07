@@ -159,6 +159,14 @@ def _match_records(fixtures: pd.DataFrame) -> pd.DataFrame:
     return r
 
 
+def next_derby(long: pd.DataFrame, next_gw: int) -> dict[int, str]:
+    """team_id -> e.g. 'Merseyside derby: eve (A), GW15' when the team's next-GW fixture is a derby."""
+    if "derby" not in long.columns:
+        return {}
+    w = long[(long["gameweek"] == next_gw) & ~long["finished"] & (long["derby"] != "")]
+    return {r.team_id: f"{r.derby}: {r.label}, GW{next_gw}" for r in w.itertuples()}
+
+
 def team_strength(fixtures: pd.DataFrame, teams: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Per team: attack/defence ratings (overall, home, away; 1.0 = league average) and recent form.
 
@@ -197,13 +205,75 @@ def team_strength(fixtures: pd.DataFrame, teams: pd.DataFrame) -> tuple[pd.DataF
     return pd.DataFrame(rows), {"home": mu["H"], "away": mu["A"]}
 
 
+# Local derbies: form and quality count for less, so expected goals are pulled towards an even game
+# (which also shrinks home advantage). Matched on normalised full club names, so promoted clubs work too;
+# a pair only applies when both clubs are in the league. (club, club, intensity 0-1, name)
+DERBY_PULL = 0.30   # at intensity 1.0, close 30% of the expected-goal gap between the sides
+DERBY_CARDS = 1.3   # rough uplift in bookings in derbies (shown in the tag, not in points)
+DERBIES = [
+    ("arsenal", "tottenham hotspur", 1.0, "North London derby"),
+    ("liverpool", "everton", 1.0, "Merseyside derby"),
+    ("manchester city", "manchester united", 1.0, "Manchester derby"),
+    ("newcastle united", "sunderland", 1.0, "Tyne–Wear derby"),
+    ("aston villa", "birmingham city", 1.0, "Second City derby"),
+    ("wolverhampton wanderers", "west bromwich albion", 1.0, "Black Country derby"),
+    ("ipswich town", "norwich city", 1.0, "East Anglian derby"),
+    ("sheffield united", "sheffield wednesday", 1.0, "Steel City derby"),
+    ("liverpool", "manchester united", 0.8, "North-West derby"),
+    ("leeds united", "manchester united", 0.8, "Roses rivalry"),
+    ("brighton and hove albion", "crystal palace", 0.8, "M23 derby"),
+    ("nottingham forest", "derby county", 0.8, "East Midlands derby"),
+    ("nottingham forest", "leicester city", 0.6, "East Midlands derby"),
+    ("chelsea", "tottenham hotspur", 0.6, "London derby"),
+    ("arsenal", "chelsea", 0.6, "London derby"),
+    ("west ham united", "tottenham hotspur", 0.6, "London derby"),
+    ("west ham united", "chelsea", 0.6, "London derby"),
+    ("crystal palace", "millwall", 0.6, "South London derby"),
+    ("southampton", "afc bournemouth", 0.6, "South Coast derby"),
+    ("aston villa", "wolverhampton wanderers", 0.5, "West Midlands derby"),
+    ("chelsea", "fulham", 0.5, "West London derby"),
+    ("brentford", "fulham", 0.5, "West London derby"),
+    ("newcastle united", "middlesbrough", 0.5, "Tees–Tyne derby"),
+    ("sunderland", "middlesbrough", 0.5, "Tees–Wear derby"),
+    ("burnley", "blackburn rovers", 1.0, "East Lancashire derby"),
+]
+_NAME_ALIASES = {
+    "man city": "manchester city", "man utd": "manchester united", "spurs": "tottenham hotspur", "tottenham": "tottenham hotspur",
+    "nott'm forest": "nottingham forest", "nottm forest": "nottingham forest", "wolves": "wolverhampton wanderers",
+    "newcastle": "newcastle united", "brighton": "brighton and hove albion", "west ham": "west ham united",
+    "bournemouth": "afc bournemouth", "leeds": "leeds united", "ipswich": "ipswich town", "leicester": "leicester city",
+    "norwich": "norwich city", "sheffield utd": "sheffield united", "sheffield wed": "sheffield wednesday",
+    "west brom": "west bromwich albion", "derby": "derby county", "birmingham": "birmingham city",
+    "boro": "middlesbrough", "blackburn": "blackburn rovers",
+}
+
+
+def _club_key(name: str) -> str:
+    n = re.sub(r"[^a-z' ]+", " ", str(name).lower().replace("&", "and"))
+    n = re.sub(r"\b(fc|afc)\b", "", n)
+    n = re.sub(r"\s+", " ", n).strip()
+    n = _NAME_ALIASES.get(n, n)
+    return "afc bournemouth" if n == "bournemouth" else n
+
+
+def derby_pairs(teams: pd.DataFrame) -> dict[frozenset, tuple[float, str]]:
+    """{frozenset({team_id, team_id}): (intensity, name)} for derbies between clubs in this season's league."""
+    col = "name" if "name" in teams.columns else "short_name"
+    ids = {_club_key(r[col]): r["team_id"] for _, r in teams.iterrows()}
+    out = {}
+    for a, b, w, name in DERBIES:
+        if a in ids and b in ids:
+            out[frozenset((ids[a], ids[b]))] = (w, name)
+    return out
+
+
 def _poisson_pmf(lmbda: float, kmax: int = 10) -> np.ndarray:
     k = np.arange(kmax + 1)
     from math import factorial
     return np.exp(-lmbda) * lmbda ** k / np.array([factorial(int(i)) for i in k])
 
 
-def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict) -> pd.DataFrame:
+def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict, derbies: dict | None = None) -> pd.DataFrame:
     """Add expected goals for/against, clean-sheet and win chance, and a model difficulty (1-5) per
     team-fixture. `fdr` becomes the model difficulty; FPL's own rating is kept as `fpl_fdr`."""
     rt = ratings.set_index("team_id")
@@ -219,6 +289,14 @@ def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict) -> pd.Dat
         else:
             xf.append(mu["away"] * rt.at[me, "att_A"] * rt.at[opp, "def_H"])
             xa.append(mu["home"] * rt.at[opp, "att_H"] * rt.at[me, "def_A"])
+    xf, xa = np.array(xf, dtype=float), np.array(xa, dtype=float)
+    # derbies: pull both sides' expected goals towards the average of the two (total unchanged)
+    derbies = derbies or {}
+    d = [derbies.get(frozenset((a, b))) for a, b in zip(out["team_id"], out["opp_id"])]
+    out["derby"] = [x[1] if x else "" for x in d]
+    pull = np.array([DERBY_PULL * x[0] if x else 0.0 for x in d])
+    mid = (xf + xa) / 2
+    xf, xa = xf + (mid - xf) * pull, xa + (mid - xa) * pull
     out["xg_for"], out["xg_against"] = np.round(xf, 2), np.round(xa, 2)
     out["cs_prob"] = np.exp(-out["xg_against"]).round(3)
     wins = []
@@ -261,7 +339,10 @@ def team_fixtures_long(fixtures: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFr
     # Our own difficulty from the team-strength model (form, home/away); FPL's kept as fpl_fdr
     if {"team_h_score", "team_a_score", "kickoff_time"} <= set(fixtures.columns):
         ratings, mu = team_strength(fixtures, teams)
-        long = fixture_model(long, ratings, mu)
+        long = fixture_model(long, ratings, mu, derby_pairs(teams))
+    else:
+        dp = derby_pairs(teams)
+        long["derby"] = [dp.get(frozenset((a, b)), (0, ""))[1] for a, b in zip(long["team_id"], long["opp_id"])]
     return long.sort_values(["team_id", "gameweek"])
 
 
@@ -1223,7 +1304,7 @@ CLOSE_CALL = 0.5      # bench vs XI gap (expected pts) worth flagging as a close
 def _fixture_note(long: pd.DataFrame, team_id: int, gw: int) -> tuple[str, list[dict]]:
     """'che (A)' style labels for a team's fixtures in a GW, plus each fixture's model numbers."""
     rows = long[(long["team_id"] == team_id) & (long["gameweek"] == gw) & ~long["finished"]]
-    info = [{"label": r.label, "xg_for": getattr(r, "xg_for", np.nan), "cs_prob": getattr(r, "cs_prob", np.nan),
+    info = [{"label": r.label, "derby": getattr(r, "derby", ""), "xg_for": getattr(r, "xg_for", np.nan), "cs_prob": getattr(r, "cs_prob", np.nan),
              "win_prob": getattr(r, "win_prob", np.nan), "fdr": r.fdr} for r in rows.itertuples()]
     return (" + ".join(i["label"] for i in info) or "no fixture"), info
 
@@ -1236,6 +1317,8 @@ def _why(p, info: list[dict]) -> str:
     elif len(info) > 1:
         bits.append(f"double: {' + '.join(i['label'] for i in info)}")
     for i in info[:2]:
+        if i.get("derby"):
+            bits.append(i["derby"])
         if pd.notna(i["xg_for"]):
             if p.position in ("GKP", "DEF"):
                 bits.append(f"{i['label']}: clean sheet {i['cs_prob']:.0%}")

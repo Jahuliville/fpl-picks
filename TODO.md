@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Step 3: Derbies**: rivalry list (`DERBIES`, matched on full club names so promoted clubs work); in a derby, expected goals are pulled `DERBY_PULL` (30% × intensity) towards an even game, which lowers the favourite's win and clean-sheet chance and raises difficulty; DERBY tag on players (tooltip: which derby, card risk, ban warning); DERBY marker and full tooltips on the fixture grid; derby named in Best XI reasons. *(2026-12-07)*
 - [x] **Step 2: Best XI, captain & bench** (My Squad): pitch view of the best XI for the next GW (valid formation, max 5 DEF / 5 MID / 3 FWD), C and V badges, bench in auto-sub order (backup GK last), top 3 captain options with reasons, closest bench call flagged, hover any player for why. Uses the team-strength model per position. Also fixed: a player whose team blanks was dropped from the chip planner instead of scoring 0 (Free Hit undercounted blanks). *(2026-12-07)*
 - [x] **Form tooltips & provisional results**: hover any W/D/L badge (league table and Team form & strength) for GW, score, opponent (H/A) and date. Results count from full time (`finished_provisional`), not only once FPL confirms bonus. *(2026-12-07)*
 - [x] **Step 1: team-strength model**: attack/defence home & away from results, recent 6 weighted 2×; per-fixture expected goals, clean-sheet and win chance; own difficulty replaces FPL FDR; position-weighted projections; Team form & strength table. *(2026-12-07)*
@@ -49,6 +50,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] Derbies: every real rivalry in this season's league is marked (check promoted clubs' names match); tune `DERBY_PULL` or a pair's intensity in `DERBIES` if they look too strong or weak.
 - [ ] Best XI & captain with your real squad: captain and bench order look sensible; closest-call note useful. Tune `CAPTAIN_OPTIONS`, `CLOSE_CALL`.
 - [ ] Team form & strength table looks right against the real season (e.g. a side on a losing run rated down); difficulty colours feel sensible vs FPL's. Tune `RECENT_WEIGHT`, `MDR_STEP`, `POS_MIX` if not.
 - [ ] Chips tab: chips you've played are read correctly from FPL; recommended weeks look sensible for your squad.
@@ -69,7 +71,6 @@ Maintained alongside the code. Newest decisions at the top of each section.
 - [ ] Selling prices (FPL only refunds half of any rise) need a logged-in FPL session; not possible with public endpoints. Budget checks use current prices.
 - [ ] Two-transfer planner, including −4 point hits.
 - [ ] Fixture-only ranking option (ignore form) for long-term planning.
-- [ ] **Next: Derbies**: pair list, pull expected goals towards even, less home advantage, DERBY tag with card risk.
-- [ ] History snapshots (team ratings, prices) to track over the season (optional).
+- [ ] **Next (optional): History snapshots** (team ratings, prices) to track over the season (optional).
 - [ ] Tune score weights (`WEIGHTS` in `app/picks.py`).
 - [ ] Your key metrics: *to be added*.
