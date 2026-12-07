@@ -410,7 +410,7 @@ def lineup_html(lu: dict) -> str:
         notes.append(f'Closest call: {escape(cc["starter"])} ({cc["starter_pts"]:.1f}) starts over {escape(cc["bench"])} '
                      f'({cc["bench_pts"]:.1f}), close enough to go on news or a gut feel.')
     gap = lu["options"]["pts"].iloc[0] - lu["options"]["pts"].iloc[1] if len(lu["options"]) > 1 else 9
-    if gap < 0.5:
+    if gap < picks.CLOSE_CALL:
         notes.append(f'Captain is close: {escape(lu["options"].iloc[0]["web_name"])} and '
                      f'{escape(lu["options"].iloc[1]["web_name"])} are within {gap:.1f} pts.')
     return (
@@ -843,6 +843,14 @@ html(
     f'<div class="sr-cond sr-h1">Gameweek <span>{next_gw}</span></div></div>'
 )
 
+@st.cache_data(show_spinner=False)
+def _calibration(version: str, next_gw_: int):
+    """Calibration learned from stored predictions before the next GW (None until there's enough evidence)."""
+    return debrief.fit_calibration(data["predictions"]["players"], data["player_gw_history"], next_gw_)
+
+
+cal_fit = _calibration(meta.get("run_utc", ""), next_gw)
+
 f1, f2 = st.columns([4, 1], vertical_alignment="center")
 with f1:
     positions = st.pills(
@@ -857,7 +865,16 @@ with f2:
         min_minutes = st.slider("Min minutes share", 0.0, 1.0, 0.5, 0.05)
         top_n = st.slider("Players per position", 3, 10, 5)
         only_available = st.toggle("Available only", value=True)
+        use_cal = st.toggle("Calibrated points", value=True, key="use_cal",
+                            help="Correct projections with what past gameweeks showed they're worth (see Debrief and LEARNING.md). "
+                                 "Off = raw model, which overstates differences between players.")
+        if cal_fit:
+            st.caption(f"Learned from GW3–{cal_fit['through_gw']} ({cal_fit['n']} starts): actual ≈ "
+                       f"{cal_fit['intercept']:.2f} + {cal_fit['slope']:.2f} × raw prediction (if he starts).")
+        else:
+            st.caption("Not enough past predictions yet to calibrate: using the raw model.")
 
+picks.set_calibration(cal_fit if use_cal else None)
 table = picks.pick_table(data, n, horizon)
 fx_by_team = picks.team_fixture_list(long, next_gw, horizon)
 recent = picks.recent_points(data["player_gw_history"], last_played, n)
@@ -999,14 +1016,14 @@ def squad_now() -> list[int]:
 
 
 @st.cache_data(max_entries=32, show_spinner="Working out transfers and ban scenarios…")
-def _suggestions(version, squad_key, bank, n_, horizon_, min_minutes_, _table, _long, _bd, _fixtures, next_gw_):
+def _suggestions(version, squad_key, bank, n_, horizon_, min_minutes_, calibrated, _table, _long, _bd, _fixtures, next_gw_):
     """Transfer suggestions (with ban scenarios), cached per data version, squad and settings."""
     return picks.transfer_suggestions(_table, list(squad_key), bank, n_, horizon_, min_minutes=min_minutes_,
                                       long=_long, next_gw=next_gw_, outlook=_bd, fixtures=_fixtures)
 
 
 def cached_suggestions(squad_key, bank, n_, horizon_, min_minutes_):
-    return _suggestions(meta.get("run_utc", ""), squad_key, bank, n_, horizon_, min_minutes_,
+    return _suggestions(meta.get("run_utc", ""), squad_key, bank, n_, horizon_, min_minutes_, picks.CALIBRATION is not None,
                         table, long, bd, data["fixtures"], next_gw)
 
 
@@ -1597,7 +1614,8 @@ with tab_debrief:
 
             # ---- your week
             my = data["my"]
-            wk = debrief.my_week(gw_d, my, data["predictions"]["players"], data["player_gw_history"], data["players"])
+            cal_gw = debrief.fit_calibration(data["predictions"]["players"], data["player_gw_history"], gw_d)
+            wk = debrief.my_week(gw_d, my, data["predictions"]["players"], data["player_gw_history"], data["players"], cal_gw)
             html('<div class="sr-cond sr-h2" style="margin-top:24px">Your week</div>')
             if wk is None:
                 html('<p class="sr-note">Your team isn\'t loaded yet: add your FPL team ID as the <code>FPL_TEAM_ID</code> '
@@ -1607,7 +1625,8 @@ with tab_debrief:
                                   + (f" · hits −{wk['hits']:.0f}" if wk.get("hits") else ""))]
                 if "our_pts" in wk:
                     boxes.append(stat_box("Our XI & captain", f"{wk['our_pts']:.0f}",
-                                          f"captain {wk['our_captain']} {wk['our_captain_pts']:.0f}×2 · predicted {wk['predicted_xi_pts']:.0f}"))
+                                          f"captain {wk['our_captain']} {wk['our_captain_pts']:.0f}×2 · predicted {wk['predicted_xi_pts']:.0f}"
+                                          + (" (calibrated)" if wk.get("predicted_calibrated") else " (raw)")))
                 boxes.append(stat_box("Best possible", f"{wk['best_pts']:.0f}", f"captain {wk['best_captain']} {wk['best_captain_pts']:.0f}×2"))
                 boxes.append(stat_box("Bench points", f"{wk['bench_pts']:.0f}"))
                 html('<div class="sr-stat">' + "".join(boxes) + '</div>'
@@ -1698,6 +1717,21 @@ with tab_debrief:
                 bt = bands.groupby("band", observed=True).agg(n=("actual", "size"), pred=("pts_gw", "mean"), actual=("actual", "mean")).reset_index()
                 html(tbl(bt.assign(band=bt["band"].astype(str)), {"band": ("Predicted", None), "n": ("Starts", "{:.0f}"),
                                                                  "pred": ("Avg predicted", "{:.2f}"), "actual": ("Avg actual", "{:.2f}")}, left=("band",)))
+            rec = debrief.suggestion_record(plans, data["player_gw_history"], data["players"], gw_d)
+            if len(rec):
+                rc = rec[rec["calibrated"]]
+                band = rc.assign(band=pd.cut(rc["predicted_gain"], [-9, 0.5, 1, 2, 99], labels=["under 0.5", "0.5–1", "1–2", "2+"]))
+                bt2 = band.groupby("band", observed=True).agg(n=("actual_per_gw", "size"), pred=("predicted_gain", "mean"),
+                                                              act=("actual_per_gw", "mean"), won=("actual_per_gw", lambda x: (x > 0).mean())).reset_index()
+                html(f'<div class="sr-meta" style="margin-top:10px">Our transfer suggestions so far (GW3–{gw_d})</div>'
+                     f'<p class="sr-note">{len(rec)} suggestions: actual gain <strong>{rec["actual_per_gw"].mean():+.2f}</strong> pts/GW each '
+                     f'(won {(rec["actual_per_gw"] > 0).mean():.0%}). Calibrated ones ({len(rc)}): predicted '
+                     f'<strong>{rc["predicted_gain"].mean():+.2f}</strong> vs actual <strong>{rc["actual_per_gw"].mean():+.2f}</strong>.</p>'
+                     + (tbl(bt2.assign(band=bt2["band"].astype(str)), {"band": ("Predicted gain/GW", None), "n": ("Suggestions", "{:.0f}"),
+                            "pred": ("Avg predicted", "{:+.2f}"), "act": ("Avg actual", "{:+.2f}"), "won": ("Won", "{:.0%}")}, left=("band",))
+                        if len(bt2) else "")
+                     + '<p class="sr-note">If low predicted-gain bands keep losing, the transfer threshold should rise; if they keep '
+                       'winning, it can stay. Decided in LEARNING.md once there are enough suggestions.</p>')
             fnd = debrief.findings(by[by["gameweek"] <= gw_d], dd["by_pos"][dd["by_pos"]["gameweek"] <= gw_d],
                                    dd["teams"][dd["teams"]["gameweek"] <= gw_d] if len(dd["teams"]) else dd["teams"])
             if fnd:

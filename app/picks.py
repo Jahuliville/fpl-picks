@@ -525,6 +525,35 @@ SELL = {"form_pct": 0.35, "form_ppg": 3.0, "fixtures_pct": 0.30, "minutes": 0.60
 MIN_XP_GAIN = 1.0      # projected pts/GW the replacement must add ...
 MIN_XP_GAIN_PCT = 0.25 # ... or this share of the outgoing player's projection, whichever is larger
 MIN_BASE_GAIN = 0.5    # underlying pts/GW gain ignoring fixtures: fixtures alone never justify a transfer
+
+# Calibration (LEARNING.md P1). The raw model separates players far more than reality does (back-test:
+# actual ≈ a + b x predicted with b ~0.2), so projections are corrected with a calibration learned from past
+# gameweeks: expected = a x chance of playing x fixtures + b x raw. Raw columns (xp_raw, xp_base_raw) are kept,
+# and stored predictions are always raw so the calibration keeps being re-learned.
+# Gain thresholds scale with the slope, so the same transfers qualify as before and only the numbers shown
+# become realistic: the back-test (GW5-14) found the raw rules' suggestions earned +0.93 pts/GW each, while
+# stricter rules dropped several that paid off. Too few suggestions (25) to tighten yet: see LEARNING.md.
+CALIBRATION: dict | None = None      # {"intercept": a, "slope": b} or None for raw projections
+MIN_CAL_SLOPE = 0.05                  # below this the fit carries no usable signal: stay raw
+RAW_THRESHOLDS = {"MIN_XP_GAIN": 1.0, "MIN_XP_GAIN_PCT": 0.25, "MIN_BASE_GAIN": 0.5, "CLOSE_CALL": 0.5}
+SCALED = {"MIN_XP_GAIN", "MIN_BASE_GAIN", "CLOSE_CALL"}   # absolute pts: scale by the slope (PCT is a ratio)
+
+
+def set_calibration(cal: dict | None) -> None:
+    """Switch projections (and the gain thresholds that go with them) to calibrated or raw."""
+    global CALIBRATION
+    # a slope near 0 means no usable signal (thresholds would collapse): fall back to raw
+    ok = cal is not None and pd.notna(cal.get("slope")) and MIN_CAL_SLOPE <= cal["slope"] <= 1.5
+    CALIBRATION = {"intercept": float(cal["intercept"]), "slope": float(cal["slope"])} if ok else None
+    for k, v in RAW_THRESHOLDS.items():
+        globals()[k] = round(v * CALIBRATION["slope"], 3) if CALIBRATION and k in SCALED else v
+
+
+def play_factor(df: pd.DataFrame) -> pd.Series:
+    """Chance he plays: start share x chance of playing (as used in underlying_points)."""
+    play = df["minutes_share"].clip(0, 1)
+    chance = df["chance_of_playing_next_round"].where(~df["available"])
+    return play * (chance.fillna(100) / 100).where(~df["available"], 1)
 MIN_WINS = 3           # replacement must be clearly better on at least this many of the compared stats
 MAX_WORSE = 0.5        # and not worse than this (pts) on robust recent form, season pts/match or the underlying model
 ALTERNATIVES = 3       # other qualifying replacements listed on each recommendation
@@ -648,7 +677,10 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str,
     cost = cost_fn or (lambda pl, is_out: (ban_loss_per_gw(pl, cover_xp, horizon), cover))
     out_loss, out_info = cost(out, True)
     out_xp = out.xp - out_loss
-    need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * out_xp)
+    # the % rule is relative to his projection; calibrated projections carry a flat a x play part, so take the
+    # % of the slope-scaled raw projection to keep the rule as strict as it was
+    pct_base = CALIBRATION["slope"] * getattr(out, "xp_raw", out.xp) if CALIBRATION else out_xp
+    need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * pct_base)
     options, shown = [], []
     # ban costs only lower a projection, so only price candidates who could still clear the gain test
     # (and only the top 60 are checked at all)
@@ -1096,6 +1128,12 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["model_ppm"] = underlying_model(df, data["player_gw_history"], data["fixtures"])
     df["xp"] = projected_points(df, horizon)
     df["xp_base"] = underlying_points(df)
+    df["play"] = play_factor(df).round(3)
+    df["xp_raw"], df["xp_base_raw"] = df["xp"], df["xp_base"]
+    if CALIBRATION:
+        a, b = CALIBRATION["intercept"], CALIBRATION["slope"]
+        df["xp"] = (a * df["play"] * df["n_fix"] / max(horizon, 1) + b * df["xp_raw"]).round(2)
+        df["xp_base"] = (a * df["play"] + b * df["xp_base_raw"]).round(2)
     played = team_games_played(data["fixtures"])
     bo = [ban_outlook(getattr(r, "yellow_cards", np.nan), getattr(r, "minutes", np.nan), r.minutes_share,
                       played.get(r.team_id, 0), r.n_fix) for r in df.itertuples()]
@@ -1531,7 +1569,14 @@ def squad_gw_points(squad: pd.DataFrame, factors: pd.DataFrame) -> pd.DataFrame:
     factors = factors.set_index(["team_id", "gameweek"]).reindex(grid, fill_value=0.0).reset_index()  # teams with no fixtures = blank
     m = squad[["player_id", "web_name", "position", "team_id", "xp_base"]].merge(factors, on="team_id")
     mult = m.apply(lambda r: r[f"f_{r['position']}"], axis=1) if len(m) else pd.Series(dtype=float)
-    m["pts"] = (m["xp_base"] * mult).round(2)
+    if CALIBRATION and {"xp_base_raw", "play"} <= set(squad.columns):
+        # calibrated: a x chance of playing x expected fixtures that GW + b x raw points
+        extra = squad.set_index("player_id")[["xp_base_raw", "play"]]
+        raw = m["player_id"].map(extra["xp_base_raw"]) * mult
+        m["pts"] = (CALIBRATION["intercept"] * m["player_id"].map(extra["play"]) * m["factor"]
+                    + CALIBRATION["slope"] * raw).round(2)
+    else:
+        m["pts"] = (m["xp_base"] * mult).round(2)
     return m
 
 

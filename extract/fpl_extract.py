@@ -221,19 +221,21 @@ def write_predictions(tables: dict) -> dict:
     folder = OUT_DIR / "predictions"
     _, next_gw = picks.gw_context(data["gameweeks"])
     out = {}
-    # each stage on its own, so one failure doesn't block the others; full trace in the log
-    try:
-        ids, bank = debrief.squad_before(my, next_gw)
-        log.info("my squad for GW%s: %s players, bank %s", next_gw, len(ids or []), bank)
-        debrief.write_predictions(debrief.predict(data, next_gw, ids, bank, source="live"), folder)
-        out["predictions_live_gw"] = next_gw
-    except Exception:
-        log.exception("live predictions failed")
-    try:
+    try:   # back-test first, so a first run's live calibration can learn from it
         out["predictions_backtest_gws"] = debrief.backtest(data, folder, my)
         log.info("back-test wrote GWs %s", out["predictions_backtest_gws"])
     except Exception:
         log.exception("back-test failed")
+    # each stage on its own, so one failure doesn't block the others; full trace in the log
+    try:
+        ids, bank = debrief.squad_before(my, next_gw)
+        log.info("my squad for GW%s: %s players, bank %s", next_gw, len(ids or []), bank)
+        cal = debrief.fit_calibration(debrief.load_predictions(folder)["players"], data["player_gw_history"], next_gw)
+        log.info("calibration for GW%s: %s", next_gw, cal)
+        debrief.write_predictions(debrief.predict(data, next_gw, ids, bank, source="live", calibration=cal), folder)
+        out["predictions_live_gw"] = next_gw
+    except Exception:
+        log.exception("live predictions failed")
     try:
         out["tuned_through_gw"] = debrief.maybe_tune(data, OUT_DIR / "debrief")
     except Exception:

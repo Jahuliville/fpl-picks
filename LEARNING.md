@@ -53,4 +53,35 @@ GW2 only one match, so judged on GW3–14.
   small (first ~6 GWs). Low priority mid-season; matters next August.
 - **P3: fixture damping 0.5.** Small MAE gain, no ranking cost. Low priority; revisit after P1.
 
-**Decision:** _pending_
+**Decision (2026-12-07): P1 adopted; P2 and P3 deferred.** Details in the next entry.
+
+---
+
+## 2026-12-07 · P1 applied: calibrated projections
+
+**What changed**
+- Projections everywhere (Picks, Best XI, captain, transfers, ban scenarios, chips) use
+  *expected = a × chance of playing × fixtures + b × raw*, with a and b refitted each run from all stored
+  predictions before the next GW (`debrief.fit_calibration`; needs 300+ regular starts; slope must be ≥ 0.05).
+  Sidebar → Filters → *Calibrated points* switches it off to compare.
+- Stored predictions stay **raw**, so the calibration keeps being learned. Each back-tested plan uses only the
+  calibration known before that GW (slope ran 0.17–0.25 from GW5).
+- Current fit (GW3–14, 1,701 regular starts): actual ≈ 3.02 + 0.225 × predicted.
+
+**Thresholds: kept the same decisions, on purpose.** Two pieces of evidence disagreed:
+- 154 "any squad player → his best replacement" pairs (GW3–13): break-even at a raw predicted gain of ~3.6
+  pts/GW, which argues for much stricter rules.
+- Our 25 actual suggestions (GW5–14, all starting from a player with a reason to sell) earned **+0.93 pts/GW
+  each, 56–60% won** under the current rules. Stricter rules dropped several that paid off (Gonzalo → Barry +4.4,
+  King → Gomez +2.0, Wissa → Kostoulas +2.4).
+- 25 is too few to tighten on, so the absolute thresholds (`MIN_XP_GAIN`, `MIN_BASE_GAIN`, `CLOSE_CALL`) scale with
+  the slope and the % rule uses the slope-scaled raw projection. **Same transfers qualify; the gains shown are
+  now realistic:** predicted +1.20 vs actual +0.92 pts/GW (raw had predicted +4.31).
+- GW15 with calibration: same four transfers (King → Szoboszlai +1.9, Calafiori → De Cuyper +1.7, Rogers →
+  Gibbs-White +0.4, N.Jackson → Calvert-Lewin +0.6), captain Haaland, vice now Wirtz (100% starts) over Vuskovic.
+
+**Watch:** Debrief → *Our transfer suggestions so far* (by predicted-gain band). If the under-0.5 band keeps
+losing over ~40+ suggestions, raise `MIN_XP_GAIN`; if it keeps winning, leave it.
+
+**Also learned:** realised transfer gains are small (best bands ~+0.2–0.3 pts/GW for ordinary upgrades), so a −4
+hit almost never pays for an upgrade; replacing injured/non-starting players is where transfers clearly pay.

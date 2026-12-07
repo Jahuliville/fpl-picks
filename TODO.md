@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **P1 calibrated projections**: learned calibration (refit each run, point-in-time in the back-test) applied to all projections; raw predictions still stored; thresholds scaled so decisions are unchanged and gains realistic (predicted +1.20 vs actual +0.92 pts/GW); Calibrated points toggle; suggestion record in Debrief. *(2026-12-07)*
 - [x] **Debrief tab & learning loop**: prediction snapshots (live, frozen at deadline) + back-test GW1–14 from point-in-time data; my team via `FPL_TEAM_ID` secret; your week vs our XI/captain vs best possible; suggested vs actual transfers; accuracy (if-starts vs actual, by position, misses, absences, fixtures); season trend, calibration, patterns, settings back-test; `LEARNING.md` with the first findings. *(2026-12-07)*
 - [x] **Ban scenarios**: ban cost now from week-by-week forecasts (best XI re-picked each GW, ban landing in each possible week with its chance) instead of a fixed bench "cover"; scenarios panel on recommendations (keep / sign, no ban / sign, banned GWx; expected & worst case). Real data: Calafiori → De Cuyper +21.0 expected over 5 GWs, worst case +17.1 (banned GW16, Van Hecke in). Suggestions cached. *(2026-12-07)*
 - [x] **Ban risk in transfers**: projections cut by expected yellow-card ban cost over the horizon, after cover from your bench; applies to both sides of a transfer; BAN % in the candidates table. Real data: Calafiori → De Cuyper still wins after a 72% ban chance (7.5 vs 3.6 pts/GW; best ban-free option Muharemović 6.0). *(2026-12-07)*
@@ -58,7 +59,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 ## To check (after deploy)
 
 - [ ] **Add the `FPL_TEAM_ID` secret**, run the workflow: `data/my_team/` and `data/predictions/` appear; Debrief → Your week fills in.
-- [ ] **Decide LEARNING.md proposals P1–P3** (calibrated projections first).
+- [ ] Watch Debrief → Our transfer suggestions so far; revisit `MIN_XP_GAIN` at ~40+ calibrated suggestions (LEARNING.md). P2 (early-season shrinkage) before next August; P3 (fixture damping) low priority.
 - [ ] After the next extract run: a file appears in `data/history/players/` and `player_snapshot` in `_run_metadata.json` row counts; Player history shows a daily price point and news from then on.
 - [ ] Derbies: every real rivalry in this season's league is marked (check promoted clubs' names match); tune `DERBY_PULL` or a pair's intensity in `DERBIES` if they look too strong or weak.
 - [ ] Best XI & captain with your real squad: captain and bench order look sensible; closest-call note useful. Tune `CAPTAIN_OPTIONS`, `CLOSE_CALL`.

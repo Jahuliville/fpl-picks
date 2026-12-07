@@ -203,6 +203,15 @@ Looks back at a finished gameweek (default: the latest one with all matches play
 - **Scoring:** predicted points *if he starts* vs actual, for players who played 60+ minutes. That compares like with like, since projections already discount the chance of not playing.
 - **Tuning** (`tune()`, `maybe_tune()`): when a new GW completes, the extract back-tests alternative settings one at a time (`TUNING_GRID`: `FIXTURE_DAMP`, `XG_WEIGHT`, `RECENT_WEIGHT`, `BLEND`) and stores `data/debrief/tuning.parquet`. Nothing changes automatically: proposals and decisions go in **`LEARNING.md`**.
 - `FIXTURE_DAMP` (in `picks.py`, default 1.0) scales how much of a fixture's swing vs an average fixture reaches projections.
+- **Our transfer suggestions so far**: every suggestion in the stored plans, predicted vs actual gain per GW since, by predicted-gain band. The evidence for moving the transfer thresholds.
+
+## Calibrated projections (`picks.set_calibration()`, `debrief.fit_calibration()`)
+
+The raw model separates players far more than reality does (back-test: actual ≈ 3.0 + 0.22 × predicted for regular starters), so projections are corrected: **expected = a × chance of playing × fixtures + b × raw**, with a and b refitted every run from all stored predictions before the next GW (needs 300+ regular starts and a slope ≥ 0.05, else raw). Applies everywhere: Picks, Best XI and captain, transfers, ban scenarios, chips.
+- Raw values are kept (`xp_raw`, `xp_base_raw`) and **stored predictions are always raw**, so the calibration keeps being learned; each back-tested plan uses only the calibration known before its GW.
+- Transfer thresholds scale with the slope (`RAW_THRESHOLDS`; the % rule uses the slope-scaled raw projection), so the same transfers qualify as before, but gains shown are realistic. Back-test GW5–14: 25 suggestions predicted +1.20 pts/GW, actual +0.92 (raw predicted +4.31).
+- Filters → **Calibrated points** toggle (on by default) shows the fitted line; off = raw model.
+- `debrief.MODEL_VERSION` (now 2): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
 
 ## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
 

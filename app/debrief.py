@@ -88,13 +88,42 @@ def availability_after(data: dict, gw: int) -> set:
 
 # --------------------------------------------------------------------------- predictions
 
+MODEL_VERSION = 2   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
+MIN_CAL_STARTS = 300  # starts needed before a calibration is trusted
+
+
+def fit_calibration(pred_players: pd.DataFrame, history: pd.DataFrame, before_gw: int) -> dict | None:
+    """Calibration learned from every stored prediction before `before_gw` (regulars' starts, GW3 on).
+    None until there is enough evidence."""
+    if pred_players is None or pred_players.empty:
+        return None
+    acc = player_accuracy(pred_players[pred_players["gameweek"] < before_gw], history)
+    if acc.empty:
+        return None
+    cal = learned_calibration(acc, before_gw)
+    return cal if cal["n"] >= MIN_CAL_STARTS and pd.notna(cal["slope"]) else None
+
+
 def predict(data: dict, gw: int, squad_ids: list[int] | None = None, bank: float | None = None,
-            source: str = "live") -> dict:
+            source: str = "live", calibration: dict | None = None) -> dict:
     """Predictions for GW gw from `data` (already as of before the deadline for a back-test).
 
     Returns {"players": df, "teams": df, "plan": dict}. players: predicted points for that GW (pts_gw), the
     horizon projection (xp), xp_base and context. teams: each club's fixture(s) that GW with xG, CS and win
-    chance. plan (if squad_ids): best XI, captain, vice, predicted XI pts and transfer suggestions."""
+    chance. plan (if squad_ids): best XI, captain, vice, predicted XI pts and transfer suggestions.
+
+    Player and team predictions are always raw model output (so calibration can keep being learned from
+    them); the plan uses `calibration`, as the app would have shown it at the time. The module's calibration
+    setting is restored afterwards."""
+    saved = picks.CALIBRATION
+    picks.set_calibration(None)
+    try:
+        return _predict(data, gw, squad_ids, bank, source, calibration)
+    finally:
+        picks.set_calibration(saved)
+
+
+def _predict(data, gw, squad_ids, bank, source, calibration):
     table = picks.pick_table(data, N, HORIZON)
     fxg = picks.with_team_xg(data["fixtures"], data["player_gw_history"])
     long = picks.team_fixtures_long(fxg, data["teams"])
@@ -117,8 +146,11 @@ def predict(data: dict, gw: int, squad_ids: list[int] | None = None, bank: float
     teams = teams[[c for c in cols if c in teams.columns]].copy()
     teams.insert(0, "gameweek", gw)
 
-    plan = {"gameweek": gw, "source": source}
+    plan = {"gameweek": gw, "source": source, "model_version": MODEL_VERSION, "calibration": calibration}
     if squad_ids:
+        if calibration:
+            picks.set_calibration(calibration)
+            table = picks.pick_table(data, N, HORIZON)
         sq = table[table["player_id"].isin(squad_ids)]
         lu = picks.gw_lineup(sq, long, {}, gw)
         if lu:
@@ -181,15 +213,24 @@ def backtest(data: dict, folder: Path, my: dict | None = None, upto: int | None 
     if upto:
         done = [x for x in done if x <= upto]
     written = []
+    stored = load_predictions(folder)
+    pp = stored["players"]
     for gw in done:
-        if not force and (folder / f"players_gw{gw:02d}.parquet").exists():
+        plan = stored["plans"].get(gw)
+        exists = (folder / f"players_gw{gw:02d}.parquet").exists()
+        stale = plan is not None and plan.get("source") == "backtest" and plan.get("model_version") != MODEL_VERSION
+        if exists and not force and not stale:
             continue
+        if exists and plan is not None and plan.get("source") == "live" and not force:
+            continue   # never overwrite what was actually predicted before a deadline
         snap = as_of(data, gw)
         if snap["player_gw_history"].empty:   # nothing played before this deadline (GW1): nothing to predict from
             continue
         ids, bank = squad_before(my or {}, gw)
-        pred = predict(snap, gw, ids, bank, source="backtest")
+        cal = fit_calibration(pp, data["player_gw_history"], gw)   # only what was known then
+        pred = predict(snap, gw, ids, bank, source="backtest", calibration=cal)
         write_predictions(pred, folder)
+        pp = pd.concat([pp[pp["gameweek"] != gw] if len(pp) else pp, pred["players"]], ignore_index=True)
         written.append(gw)
     return written
 
@@ -265,7 +306,8 @@ def team_accuracy(teams_pred: pd.DataFrame, fixtures: pd.DataFrame, history: pd.
     return m
 
 
-def my_week(gw: int, my: dict, preds: pd.DataFrame, history: pd.DataFrame, players: pd.DataFrame) -> dict | None:
+def my_week(gw: int, my: dict, preds: pd.DataFrame, history: pd.DataFrame, players: pd.DataFrame,
+            calibration: dict | None = None) -> dict | None:
     """My GW: actual points vs what our plan would have scored with my actual 15, captain comparison, and
     the best possible XI in hindsight. All with actual points; transfer hits excluded."""
     pk = my.get("picks", pd.DataFrame())
@@ -290,7 +332,7 @@ def my_week(gw: int, my: dict, preds: pd.DataFrame, history: pd.DataFrame, playe
                    rank=h.get("overall_rank"))
     # our XI and captain for your actual 15, picked on predicted points
     p = preds[(preds["gameweek"] == gw) & preds["player_id"].isin(mine["player_id"])]
-    p = p[[c for c in ["player_id", "web_name", "position", "pts_gw", "source"] if c in p.columns]].copy()
+    p = p[[c for c in ["player_id", "web_name", "position", "pts_gw", "play", "source"] if c in p.columns]].copy()
     if "source" in p.columns and (p["source"] == "backtest").any():
         # no injury flags back then: a squad player who didn't play counts as known to be out
         mins = history[history["gameweek"] == gw].groupby("player_id")["minutes"].sum()
@@ -299,8 +341,14 @@ def my_week(gw: int, my: dict, preds: pd.DataFrame, history: pd.DataFrame, playe
         xi, _ = picks.best_xi(p.rename(columns={"pts_gw": "pts"}))
         cap = xi.sort_values("pts", ascending=False).iloc[0]
         ours = xi["player_id"].map(act).fillna(0)
+        pred_xi = float(xi["pts"].sum() + cap["pts"])
+        if calibration and "play" in xi.columns:
+            a, b = calibration["intercept"], calibration["slope"]
+            cal_pts = a * xi["play"] * (xi["pts"] > 0) + b * xi["pts"]
+            pred_xi = float(cal_pts.sum() + cal_pts.max())
         out.update(our_pts=float(ours.sum() + act.get(cap["player_id"], 0)), our_captain=cap["web_name"],
-                   our_captain_pts=float(act.get(cap["player_id"], 0)), predicted_xi_pts=float(xi["pts"].sum() + cap["pts"]))
+                   our_captain_pts=float(act.get(cap["player_id"], 0)), predicted_xi_pts=pred_xi,
+                   predicted_calibrated=bool(calibration))
     # hindsight: best valid XI and captain with actual points
     h_ = mine[["player_id", "web_name", "position"]].assign(pts=mine["actual"].values)
     xi_b, _ = picks.best_xi(h_)
@@ -329,6 +377,21 @@ def transfer_review(plan: dict, history: pd.DataFrame, players: pd.DataFrame, up
     if len(df):
         df["since_gain"] = df["since_in"] - df["since_out"]
     return df
+
+
+def suggestion_record(plans: dict, history: pd.DataFrame, players: pd.DataFrame, upto_gw: int,
+                      from_gw: int = 3) -> pd.DataFrame:
+    """Every transfer we suggested (all stored plans up to upto_gw): predicted vs actual gain per GW since.
+    The evidence for tightening or loosening the transfer thresholds (LEARNING.md)."""
+    rows = [transfer_review(p, history, players, upto_gw) for g, p in sorted(plans.items())
+            if from_gw <= g <= upto_gw and p.get("transfers")]
+    rows = [r for r in rows if len(r)]
+    if not rows:
+        return pd.DataFrame()
+    d = pd.concat(rows, ignore_index=True)
+    d["actual_per_gw"] = d["since_gain"] / d["gws"]
+    d["calibrated"] = d["gameweek"].map(lambda g: bool(plans[g].get("calibration")))
+    return d
 
 
 def my_transfers_review(my: dict, history: pd.DataFrame, players: pd.DataFrame, upto_gw: int) -> pd.DataFrame:
