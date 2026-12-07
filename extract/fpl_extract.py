@@ -9,6 +9,7 @@ Outputs (data/):
     player_gw_history.parquet one row per player per fixture played this season
     _run_metadata.json        run timestamp, current gameweek, row counts
     history/players/YYYY-MM-DD.parquet  daily player snapshot (price, status, news, transfers): extract/history.py
+    csv/...csv.gz             gzipped CSV copy of every parquet file above (readable without pyarrow)
 
 Usage:
     python extract/fpl_extract.py
@@ -161,6 +162,22 @@ def write(df: pd.DataFrame, name: str) -> int:
     return len(df)
 
 
+def export_csv(out_dir: Path = OUT_DIR) -> int:
+    """Gzipped CSV copy of every parquet file under data/ (same relative path, under data/csv/), so the data
+    can be read without a parquet library. The gzip timestamp is fixed, so unchanged data gives identical
+    bytes and git has nothing to commit for that file. Returns the number of files written."""
+    csv_dir = out_dir / "csv"
+    n = 0
+    for f in sorted(out_dir.rglob("*.parquet")):
+        if csv_dir in f.parents:
+            continue
+        dest = csv_dir / f.relative_to(out_dir).with_suffix(".csv.gz")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        pd.read_parquet(f).to_csv(dest, index=False, compression={"method": "gzip", "mtime": 0})
+        n += 1
+    return n
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -193,6 +210,12 @@ def main() -> None:
         counts["player_snapshot"] = history.snapshot_players(players, OUT_DIR, datetime.now(timezone.utc))
     except Exception as exc:
         log.warning("player snapshot failed (FPL data still written): %s", exc)
+
+    # CSV copies of everything (data/csv/...csv.gz). Optional: never stops the extract.
+    try:
+        counts["csv_files"] = export_csv()
+    except Exception as exc:
+        log.warning("CSV export failed (parquet data still written): %s", exc)
 
     current = next((e["id"] for e in bootstrap["events"] if e.get("is_current")), None)
     metadata = {

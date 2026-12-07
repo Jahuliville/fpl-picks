@@ -12,7 +12,7 @@ FPL public API ──► GitHub Actions (scheduled) ──► extract/fpl_extrac
 ```
 
 - **Source:** public FPL API (`https://fantasy.premierleague.com/api/`), no auth required.
-- **Extract:** Python script, full refresh each run (overwrite). Scheduled daily at 05:17 UTC (GitHub can delay scheduled runs by a few hours) and runnable on demand from the Actions tab. Current-season history is rebuilt from the API every time, so no snapshotting is needed.
+- **Extract:** Python script, full refresh each run (overwrite). Scheduled every 6 hours (00:17, 06:17, 12:17, 18:17 UTC; GitHub often starts late) (GitHub can delay scheduled runs by a few hours) and runnable on demand from the Actions tab. Current-season history is rebuilt from the API every time, so no snapshotting is needed.
 - **Storage:** Parquet files in `data/`, committed to the (private) repo.
 - **App:** Streamlit, reads `data/` directly.
 
@@ -20,10 +20,12 @@ FPL public API ──► GitHub Actions (scheduled) ──► extract/fpl_extrac
 
 ```
 fpl-picks/
-├── .github/workflows/extract.yml   # daily 05:17 UTC + manual trigger
-├── extract/fpl_extract.py          # API → Parquet
-├── data/                           # output tables
-├── app/streamlit_app.py            # UI: Picks, Player, Fixtures tabs
+├── .github/workflows/extract.yml   # every 6 hours + manual trigger
+├── extract/fpl_extract.py          # API → Parquet (+ gzipped CSV copies)
+├── extract/cup_extract.py          # FA Cup, Carabao, European fixtures (ESPN)
+├── extract/history.py              # daily player snapshot
+├── data/                           # output tables; data/csv/ = CSV copies; data/history/ = snapshots
+├── app/streamlit_app.py            # UI: Picks, My Squad, Player, Fixtures, Chips tabs
 ├── app/picks.py                    # scoring, standings, squad rules (no Streamlit dependency)
 ├── .streamlit/config.toml          # theme
 ├── TODO.md                         # to-do list
@@ -156,6 +158,10 @@ Shown once all 15 players are in, for the next GW (trial transfers included).
 - **XI**: best valid formation (1 GK, 3–5 DEF, 2–5 MID, 1–3 FWD). **Captain** = highest expected points in the XI, **vice** = next; top `CAPTAIN_OPTIONS` (3) listed with reasons (fixture, clean-sheet chance or team xG and win chance, form, starts, chance of playing).
 - **Bench** best first (FPL auto-subs in bench order), backup GK last. **Closest call** shown if a benched player is within `CLOSE_CALL` (0.5) pts of a starter he could replace.
 - The chip planner uses the same per-GW points.
+
+## CSV copies
+
+Every extract run also writes a gzipped CSV copy of each parquet file to `data/csv/` (same names and folders, e.g. `data/csv/players.csv.gz`, `data/csv/history/players/2026-12-07.csv.gz`), so the data can be read without a parquet library: `pd.read_csv("data/csv/players.csv.gz")`. The gzip timestamp is fixed, so a run where a table hasn't changed leaves its file byte-identical and git commits nothing for it. The app still reads the parquet files.
 
 ## History
 
