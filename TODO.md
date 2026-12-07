@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **60-minute line**: starts, played 60+ %, subbed before 60', avg mins per start (per match); clean-sheet part of the model scaled by 60+ share; EARLY SUB tag; player clean-sheet chance in Compare; Best XI reasons. Model version 3 (back-test rebuilds). *(2026-12-07)*
 - [x] **Compare players** (Player tab): up to 5 per position incl. your squad, side-by-side stats with best per row, projections and fixtures follow the 3 / 5 / 10 setting; Compare button on finder cards. *(2026-12-07)*
 - [x] **Fixtures on cards: 3 / 5 / 10** selector (Player tab, My Squad; default 5), grid layout with GW labels for 5+. *(2026-12-07)*
 - [x] **P1 calibrated projections**: learned calibration (refit each run, point-in-time in the back-test) applied to all projections; raw predictions still stored; thresholds scaled so decisions are unchanged and gains realistic (predicted +1.20 vs actual +0.92 pts/GW); Calibrated points toggle; suggestion record in Debrief. *(2026-12-07)*

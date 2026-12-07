@@ -85,3 +85,16 @@ losing over ~40+ suggestions, raise `MIN_XP_GAIN`; if it keeps winning, leave it
 
 **Also learned:** realised transfer gains are small (best bands ~+0.2–0.3 pts/GW for ordinary upgrades), so a −4
 hit almost never pays for an upgrade; replacing injured/non-starting players is where transfers clearly pay.
+
+---
+
+## 2026-12-07 · Model change: clean sheets need 60 minutes
+
+**Change:** the underlying model's clean-sheet part now scales with how often he plays 60+ (p60, per match)
+instead of the blended appearance share. Before, a start subbed at 55' counted as half a game for everything,
+clean sheet included; FPL gives no clean-sheet points before 60'. EARLY SUB tag and minutes rows added for
+visibility. `MODEL_VERSION` 3, so the back-test rebuilds on the next run.
+
+**Effect:** small and targeted. Only players with sub-60 starts lose clean-sheet credit (e.g. Calafiori 2.43 → 2.33
+underlying pts/GW; 5 regular starters league-wide have 2+ early subs in their last 5). **Watch** the debrief's DEF and
+GKP bias over the next few weeks to see whether it moves.

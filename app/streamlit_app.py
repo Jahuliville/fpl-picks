@@ -95,11 +95,13 @@ CSS = f"""
 .sr-cupmark {{ display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; opacity: .85; margin-top: 2px; cursor: help; }}
 .sr-cuptag {{ display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid {INK}; border-radius: 3px; opacity: 1; vertical-align: 1px; }}
 .sr-tags {{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: -2px; }}
-.sr-tags .sr-rot, .sr-tags .sr-ban, .sr-tags .sr-cuptag, .sr-tags .sr-derby {{ margin-left: 0; }}
+.sr-tags .sr-rot, .sr-tags .sr-ban, .sr-tags .sr-cuptag, .sr-tags .sr-derby, .sr-tags .sr-esub {{ margin-left: 0; }}
 .sr-dmark {{ display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; color: #fff !important; background: #5B2A86; margin: 2px auto 0; width: fit-content; padding: 0 3px; border-radius: 2px; }}
 .sr-derby {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #5B2A86; color: #fff !important; font-size: 10px; font-weight: 700; letter-spacing: .04em; cursor: help; }}
 .sr-cards {{ display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-size: 11px; font-weight: 700; cursor: help; }}
 .sr-ban {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #C8102E; color: #fff !important;
+           font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
+.sr-esub {{ display: inline-block; padding: 1px 5px; border-radius: 3px; background: #E07A1F; color: #fff !important;
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
 .sr-rot {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #F2B705; color: {INK} !important;
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
@@ -333,9 +335,26 @@ def derby_html(p) -> str:
     return f'<span class="sr-derby" title="{escape(tip, quote=True)}">DERBY</span>'
 
 
+EARLY_SUB_MIN = 2   # starts subbed off before 60' in the form window that earn an EARLY SUB tag
+
+
+def early_sub_html(p) -> str:
+    """EARLY SUB tag: he's regularly taken off before 60', which costs the clean sheet and an appearance point."""
+    starts, early = _num(p, "starts_n") or 0, _num(p, "early_off") or 0
+    if starts < 2 or early < EARLY_SUB_MIN:
+        return ""
+    games = picks.early_sub_games(data["player_gw_history"], int(p.player_id), last_played, n)
+    gtxt = ", ".join(f"GW{g} {m}'" for g, m in games)
+    tip = (f"Subbed off before 60 minutes in {int(early)} of his {int(starts)} starts in the last {n} GWs"
+           + (f" ({gtxt})" if gtxt else "") + ". "
+           f"Before 60' there's no clean-sheet points and only 1 appearance point, even if his team keeps a clean sheet. "
+           f"Average {(_num(p, 'start_mins') or 0):.0f} minutes per start.")
+    return f'<span class="sr-esub" title="{escape(tip, quote=True)}">EARLY SUB</span>'
+
+
 def tags_html(p, cup: bool = False) -> str:
     """Warning tags on their own line so they never get cut off by long names."""
-    t = (cup_tag(p.team_id) if cup else "") + derby_html(p) + rotation_html(p) + ban_html(p)
+    t = (cup_tag(p.team_id) if cup else "") + derby_html(p) + rotation_html(p) + early_sub_html(p) + ban_html(p)
     return f'<div class="sr-tags">{t}</div>' if t else ""
 
 
@@ -1149,6 +1168,15 @@ def compare_html(players: list, k: int) -> str:
     def val(p, col):
         return _num(p, col)
 
+    def cs_next(p):
+        if p.position == "FWD":
+            return None
+        rows_ = long[(long["team_id"] == p.team_id) & (long["gameweek"] == next_gw) & ~long["finished"]]
+        if rows_.empty or "cs_prob" not in rows_.columns:
+            return 0.0
+        p60 = _num(p, "p60")
+        return float(rows_["cs_prob"].iloc[0]) * (p60 if p60 is not None else p.minutes_share)
+
     # (label, value function, format, better: "hi" / "lo" / None, tooltip)
     rows = [
         ("Price", lambda p: p.price, "£{:.1f}m", None, "Current price"),
@@ -1156,7 +1184,16 @@ def compare_html(players: list, k: int) -> str:
          "Expected points over the next gameweeks: blanks score 0, doubles count twice"
          + (" (calibrated)" if picks.CALIBRATION else " (raw model)")),
         ("Per GW", lambda p: float(proj.get(p.player_id, 0.0)) / k, "{:.2f}", "hi", "Projected points per gameweek over the same window"),
-        ("Starts", lambda p: p.minutes_share, "{:.0%}", "hi", f"Share of the last {n} GWs he started (60+ mins)"),
+        ("Starts", lambda p: val(p, "starts_n"), lambda v, p: f"{v:.0f} of {(_num(p, 'matches') or 0):.0f}", "hi",
+         f"League starts in his club's matches over his last {n} played GWs"),
+        ("Played 60+ mins", lambda p: val(p, "p60"), "{:.0%}", "hi",
+         "Share of those matches he played 60+ minutes: needed for clean-sheet points (GKP, DEF, MID) and the 2nd appearance point"),
+        ("Subbed before 60'", lambda p: val(p, "early_off"), "{:.0f}", "lo",
+         "Starts where he went off before 60 minutes (no clean sheet, 1 appearance point): hover his EARLY SUB tag for the games"),
+        ("Avg mins per start", lambda p: val(p, "start_mins"), "{:.0f}'", "hi", "Average minutes when he starts"),
+        *([("Clean sheet chance, next GW", lambda p: cs_next(p), "{:.0%}", "hi",
+             "His club's clean-sheet chance next GW x the chance he plays 60+ (clean-sheet points need 60 minutes)")]
+          if not all(p.position == "FWD" for p in players) else []),
         ("Recent form", lambda p: p.pts_trim, "{:.1f}", "hi", f"Points per GW over his last {n} played GWs, best and worst dropped"),
         ("FPL form", lambda p: val(p, "form"), "{:.1f}", "hi", "FPL form: average points per match over the last 30 days"),
         ("Season pts/match", lambda p: p.season_ppg, "{:.1f}", "hi", "Points per appearance this season"),
@@ -1192,7 +1229,7 @@ def compare_html(players: list, k: int) -> str:
         best = (max(present) if better == "hi" else min(present)) if better and len(present) > 1 and len(set(present)) > 1 else None
         cells = "".join(
             f'<td style="text-align:center;{"color:#1B7A3D !important;font-weight:700;background:#E6F2EA" if v is not None and best is not None and v == best else ""}">'
-            f'{"–" if v is None else fmt.format(v)}</td>' for v in vals)
+            f'{"–" if v is None else (fmt(v, pl) if callable(fmt) else fmt.format(v))}</td>' for v, pl in zip(vals, players))
         body.append(f'<tr><td style="text-align:left;white-space:nowrap" title="{escape(tip, quote=True)}">{label}</td>{cells}</tr>')
     fx_row = "".join(f'<td style="vertical-align:top;min-width:150px">{fixture_chips(fx_cards.get(p.team_id, []), k, grid=k > 3, compact=True)}</td>'
                      for p in players)

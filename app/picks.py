@@ -113,7 +113,29 @@ def recent_form(history: pd.DataFrame, last_gw: int, n: int) -> pd.DataFrame:
     gw_min = h.groupby(["player_id", "gameweek"])["minutes"].sum()
     played = gw_min.groupby(level=0).apply(lambda m: float((m >= 60).sum() + 0.5 * ((m > 0) & (m < 60)).sum()))
     agg["minutes_share"] = (played / agg["gws"]).clip(upper=1)
+    # Per match (doubles counted separately): the 60-minute line decides clean-sheet points (GKP/DEF/MID)
+    # and the 2nd appearance point. p60 = share of his club's matches in the window he played 60+.
+    mins = pd.to_numeric(h["minutes"], errors="coerce").fillna(0)
+    started = (pd.to_numeric(h["starts"], errors="coerce").fillna(0) > 0) if "starts" in h.columns else mins >= 60
+    m = pd.DataFrame({"player_id": h["player_id"], "mins": mins, "started": started})
+    g = m.groupby("player_id")
+    agg["matches"] = g.size()
+    agg["starts_n"] = g["started"].sum()
+    agg["p60"] = g["mins"].apply(lambda x: float((x >= 60).mean()))
+    agg["early_off"] = m[m["started"] & (m["mins"] < 60)].groupby("player_id").size().reindex(agg.index).fillna(0)
+    agg["start_mins"] = m[m["started"]].groupby("player_id")["mins"].mean().reindex(agg.index)
     return agg.reset_index()
+
+
+def early_sub_games(history: pd.DataFrame, player_id: int, last_gw: int, n: int) -> list[tuple[int, int]]:
+    """(GW, minutes) for each start in his last n played GWs where he went off before 60."""
+    h = recent_window(history[history["player_id"] == player_id], last_gw, n)
+    if h.empty:
+        return []
+    mins = pd.to_numeric(h["minutes"], errors="coerce").fillna(0)
+    started = (pd.to_numeric(h["starts"], errors="coerce").fillna(0) > 0) if "starts" in h.columns else mins >= 60
+    e = h[started & (mins < 60)]
+    return [(int(r.gameweek), int(r.minutes)) for r in e.sort_values("gameweek").itertuples()]
 
 
 # --------------------------------------------------------------------------- team strength model
@@ -1103,7 +1125,8 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
         .merge(season, on="player_id", how="left")
         .merge(fx, on="team_id", how="left")
     )
-    num = ["pts", "mins", "xgi", "apps", "pts_per_gw", "xgi_per_90", "minutes_share", "n_fix", "fixture_ease"]
+    num = ["pts", "mins", "xgi", "apps", "pts_per_gw", "xgi_per_90", "minutes_share", "n_fix", "fixture_ease",
+           "matches", "starts_n", "early_off", "p60"]
     num += [c for c in df.columns if c.startswith("l_")] + ["season_apps", "season_mins", "season_pts", "pts_trim", "returns"]
     df[num] = df[num].fillna(0)
     df["season_ppg"] = (df["season_pts"] / df["season_apps"].where(df["season_apps"] > 0)).fillna(0)
@@ -1211,6 +1234,7 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
     else:
         dc_rate = pd.Series(0.0, index=df.index)
 
+    df["model_cs"] = (cs_rate * pos.astype(object).map(CS_PTS)).where(df["season_apps"] > 0, 0).fillna(0)
     model = (
         2
         + per90("expected_goals") * pos.map(GOAL_PTS)
@@ -1230,8 +1254,14 @@ def underlying_points(df: pd.DataFrame) -> pd.Series:
     base = BLEND["model"] * df["model_ppm"] + BLEND["recent"] * df["pts_trim"] + BLEND["season"] * df["season_ppg"]
     play = df["minutes_share"].clip(0, 1)
     chance = df["chance_of_playing_next_round"].where(~df["available"])
-    play = play * (chance.fillna(100) / 100).where(~df["available"], 1)
-    return (base * play).round(2)
+    fit = (chance.fillna(100) / 100).where(~df["available"], 1)
+    out = base * play * fit
+    # Clean-sheet points only come with 60+ minutes: the model's clean-sheet part scales with how often he
+    # reaches 60 (p60), not with the blended appearance share (which counts a sub-60 game as half).
+    if {"model_cs", "p60"} <= set(df.columns):
+        p60 = df["p60"].fillna(df["minutes_share"]).clip(0, 1)
+        out = out + BLEND["model"] * df["model_cs"] * (p60 - play) * fit
+    return out.clip(lower=0).round(2)
 
 
 # --------------------------------------------------------------------------- FPL team import
@@ -1636,6 +1666,9 @@ def _why(p, info: list[dict]) -> str:
         bits.append(f"form {p.pts_trim:.1f}")
     if getattr(p, "minutes_share", 1) < 0.8:
         bits.append(f"starts {p.minutes_share:.0%}")
+    p60 = getattr(p, "p60", None)
+    if p.position in ("GKP", "DEF", "MID") and p60 is not None and pd.notna(p60) and p60 < 0.8 and getattr(p, "minutes_share", 0) >= 0.5:
+        bits.append(f"60+ mins in only {p60:.0%} of games (clean sheet needs 60')")
     ch = getattr(p, "chance_of_playing_next_round", np.nan)
     if pd.notna(ch) and ch < 100:
         bits.append(f"{ch:.0f}% chance of playing")
@@ -1653,7 +1686,7 @@ def gw_lineup(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict | None, gw:
     pts = squad_gw_points(squad, factors)
     if pts.empty:
         return {}
-    extra = [c for c in ("pts_trim", "minutes_share", "chance_of_playing_next_round") if c in squad.columns]
+    extra = [c for c in ("pts_trim", "minutes_share", "chance_of_playing_next_round", "p60", "early_off") if c in squad.columns]
     pts = pts.merge(squad[["player_id"] + extra], on="player_id", how="left")
     notes = {tid: _fixture_note(long, tid, gw) for tid in pts["team_id"].unique()}
     pts["fixture"] = pts["team_id"].map(lambda t: notes[t][0])
