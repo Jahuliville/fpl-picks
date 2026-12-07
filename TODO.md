@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Fixtures on cards: 3 / 5 / 10** selector (Player tab, My Squad; default 5), grid layout with GW labels for 5+. *(2026-12-07)*
 - [x] **P1 calibrated projections**: learned calibration (refit each run, point-in-time in the back-test) applied to all projections; raw predictions still stored; thresholds scaled so decisions are unchanged and gains realistic (predicted +1.20 vs actual +0.92 pts/GW); Calibrated points toggle; suggestion record in Debrief. *(2026-12-07)*
 - [x] **Debrief tab & learning loop**: prediction snapshots (live, frozen at deadline) + back-test GW1–14 from point-in-time data; my team via `FPL_TEAM_ID` secret; your week vs our XI/captain vs best possible; suggested vs actual transfers; accuracy (if-starts vs actual, by position, misses, absences, fixtures); season trend, calibration, patterns, settings back-test; `LEARNING.md` with the first findings. *(2026-12-07)*
 - [x] **Ban scenarios**: ban cost now from week-by-week forecasts (best XI re-picked each GW, ban landing in each possible week with its chance) instead of a fixed bench "cover"; scenarios panel on recommendations (keep / sign, no ban / sign, banned GWx; expected & worst case). Real data: Calafiori → De Cuyper +21.0 expected over 5 GWs, worst case +17.1 (banned GW16, Van Hecke in). Suggestions cached. *(2026-12-07)*

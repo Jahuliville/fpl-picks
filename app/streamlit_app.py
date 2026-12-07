@@ -105,6 +105,10 @@ CSS = f"""
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
 .sr-cup {{ font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .sr-tag {{ align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 2px 8px; border-radius: 3px; }}
+.sr-fxgrid {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin-top: 4px; }}
+.sr-fxgrid .sr-chip-fx {{ min-width: 0; width: 100%; box-sizing: border-box; padding: 2px 1px 3px; font-size: 10.5px; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+.sr-fxgrid .sr-chip-fx small {{ display: block; font-size: 8.5px; font-weight: 600; opacity: .75; letter-spacing: .02em; }}
 .sr-chip-fx {{ display: inline-block; min-width: 50px; text-align: center; padding: 3px 4px; border-radius: 4px; font-size: 11px; font-weight: 600; }}
 .sr-pt {{ display: inline-block; min-width: 20px; height: 18px; line-height: 18px; text-align: center; border-radius: 3px; font-size: 11px; font-weight: 700; }}
 .stTabs [data-baseweb="tab-list"] {{ gap: 8px; }}
@@ -348,14 +352,37 @@ def cup_tag(team_id: int) -> str:
     return f'<span class="sr-cupmark sr-cuptag" title="{tip}">+{escape(g.iloc[0]["short"])}</span>'
 
 
-def fixture_chips(fixtures, k: int = 3) -> str:
-    """Next k fixtures as labelled FDR chips, e.g. 'bou (A)'."""
+FX_CHOICES = [3, 5, 10]   # fixtures shown on player cards
+
+
+def cards_k() -> int:
+    """How many upcoming fixtures player cards show (Fixtures on cards: 3 / 5 / 10)."""
+    return int(st.session_state.get("fx_k", 5))
+
+
+def fx_k_control(where: str) -> None:
+    """'Fixtures on cards' selector; every copy shares one setting."""
+    def sync():
+        v = st.session_state.get(f"fx_k_{where}")
+        if v:
+            st.session_state["fx_k"] = int(v)
+    st.session_state[f"fx_k_{where}"] = cards_k()
+    st.pills("Fixtures on cards", FX_CHOICES, selection_mode="single", key=f"fx_k_{where}", on_change=sync,
+             help="Upcoming fixtures shown on each player card (separate from the projection horizon in Filters).")
+
+
+def fixture_chips(fixtures, k: int = 3, grid: bool = False) -> str:
+    """Next k fixtures as labelled difficulty chips, e.g. 'bou (A)'. grid=True: 5 per row with the GW on
+    each chip (for 5 or 10 fixtures)."""
     out = []
     for label, fdr, gw, opp_id in fixtures[:k]:
         bg, fg = FDR_COLOURS[int(round(fdr))]
+        gwtxt = f"<small>GW{int(gw)}</small>" if grid else ""
         out.append(f'<span class="sr-chip-fx" style="background:{bg};color:{fg}" '
-                   f'title="{escape(fx_tip(label, fdr, gw, opp_id), quote=True)}">{escape(label)}</span>')
-    return f'<span class="sr-pts">{"".join(out) or "<span class=sr-meta>No fixtures</span>"}</span>'
+                   f'title="{escape(fx_tip(label, fdr, gw, opp_id), quote=True)}">{gwtxt}{escape(label)}</span>')
+    if not out:
+        return '<span class="sr-meta">No fixtures</span>'
+    return f'<div class="sr-fxgrid">{"".join(out)}</div>' if grid else f'<span class="sr-pts">{"".join(out)}</span>'
 
 
 def _fpl_form(p):
@@ -432,7 +459,7 @@ def lineup_html(lu: dict) -> str:
     )
 
 
-def squad_card(p, fixtures, vs=None, show_next: int = 3, reserve: bool = False) -> str:
+def squad_card(p, fixtures, vs=None, show_next: int | None = None, reserve: bool = False) -> str:
     """Stat-strip card: name line, form stats, season counting stats, last N and next fixtures.
 
     vs: another player row; when given, each stat shows the difference against it (recommendation cards).
@@ -470,6 +497,7 @@ def squad_card(p, fixtures, vs=None, show_next: int = 3, reserve: bool = False) 
         + stat("xGI/90", f"{p.xgi_per_90:.2f}", INK, f"Expected goal involvements per 90 over the last {n} GWs",
                delta(p.xgi_per_90, _num(vs, "xgi_per_90"), ".2f"))
     )
+    k = show_next or cards_k()
     row2 = ""
     for label, col, lcol, tip in COUNT_STATS["GKP" if p.position == "GKP" else "outfield"]:
         season, last = _num(p, col), _num(p, lcol)
@@ -485,8 +513,9 @@ def squad_card(p, fixtures, vs=None, show_next: int = 3, reserve: bool = False) 
         f'<div class="sr-stats4">{row1}</div>'
         f'<div class="sr-stats4 sr-stats-sub">{row2}</div>'
         f'<div class="sr-line"><span class="sr-lab">LAST {n}</span>{last_points_html(p.player_id)}</div>'
-        f'<div class="sr-line"><span class="sr-lab">NEXT {show_next}</span>{fixture_chips(fixtures, show_next)}</div>'
-        f'{midweek_html(p.team_id)}'
+        + (f'<div class="sr-line"><span class="sr-lab">NEXT {k}</span>{fixture_chips(fixtures, k)}</div>' if k <= 3 else
+           f'<div><span class="sr-lab">NEXT {k} FIXTURES</span>{fixture_chips(fixtures, k, grid=True)}</div>')
+        + f'{midweek_html(p.team_id)}'
         f'</div>'
     )
 
@@ -822,11 +851,11 @@ def rec_card(s, out_p, in_p) -> str:
         f'</div>'
         f'<div class="sr-rec-grid">'
         f'<div class="sr-rec-side"><span class="sr-tag" style="background:#D6D0C2">OUT</span>'
-        f'{squad_card(out_p, fx_by_team.get(out_p.team_id, []), reserve=True)}'
+        f'{squad_card(out_p, fx_cards.get(out_p.team_id, []), reserve=True)}'
         f'<div class="sr-why"><strong>Why sell:</strong> {escape(s.sell_reason)}</div></div>'
         f'<div class="sr-rec-arrow sr-cond" aria-hidden="true">→</div>'
         f'<div class="sr-rec-side"><span class="sr-tag" style="background:{INK};color:#F4F1EA !important">IN</span>'
-        f'{squad_card(in_p, fx_by_team.get(in_p.team_id, []), vs=out_p)}'
+        f'{squad_card(in_p, fx_cards.get(in_p.team_id, []), vs=out_p)}'
         f'<div class="sr-why"><strong>Why buy:</strong> {escape(s.buy_reason)}</div></div>'
         f'</div>'
         + (f'<div class="sr-why" style="border-top:1px solid {RULE};margin-top:10px;padding-top:8px">'
@@ -877,6 +906,7 @@ with f2:
 picks.set_calibration(cal_fit if use_cal else None)
 table = picks.pick_table(data, n, horizon)
 fx_by_team = picks.team_fixture_list(long, next_gw, horizon)
+fx_cards = picks.team_fixture_list(long, next_gw, max(FX_CHOICES) + 2)   # cards can show up to 10 fixtures
 recent = picks.recent_points(data["player_gw_history"], last_played, n)
 
 # Cup & European games for PL clubs (upcoming), by team and by (team, GW window)
@@ -1077,6 +1107,7 @@ with tab_picks:
 # ------------------------------------------------------------------ player
 with tab_player:
     html('<div class="sr-cond sr-h2">Player finder</div>')
+    fx_k_control("player")
     f1, f2, f3, f4 = st.columns([2, 3, 2, 2], vertical_alignment="bottom")
     with f1:
         q = st.text_input("Search name", placeholder="e.g. Saka", key="pf_q")
@@ -1143,7 +1174,7 @@ with tab_player:
         cols = st.columns(4, gap="medium")
         for c, p in zip(cols, rows[start:start + 4]):
             with c:
-                html(squad_card(p, fx_by_team.get(p.team_id, [])))
+                html(squad_card(p, fx_cards.get(p.team_id, [])))
                 full = len(st.session_state[f"sq_{p.position}"]) >= picks.SQUAD_SLOTS[p.position]
                 club_full = club_counts.get(p.team_id, 0) >= picks.MAX_PER_TEAM
                 if p.player_id in in_squad:
@@ -1166,7 +1197,7 @@ with tab_player:
                               placeholder="Search a player…", key="pf_detail")
         if choice is not None:
             p = by_id_row(choice)
-            html(squad_card(p, fx_by_team.get(p.team_id, []), show_next=min(horizon, 5)))
+            html(squad_card(p, fx_cards.get(p.team_id, [])))
             h = data["player_gw_history"]
             h = h[h["player_id"] == choice].groupby("gameweek", as_index=False).agg(
                 points=("total_points", "sum"), xGI=("expected_goal_involvements", "sum"), minutes=("minutes", "sum")
@@ -1376,6 +1407,7 @@ with tab_squad:
                       help="Use after making these transfers in FPL: updates your saved squad and free transfers.")
 
     by_id = table.set_index("player_id")
+    fx_k_control("squad")
     sel_cols = st.columns(4, gap="medium")
     for col, (pos, need) in zip(sel_cols, picks.SQUAD_SLOTS.items()):
         chosen = st.session_state[f"sq_{pos}"]
@@ -1386,7 +1418,7 @@ with tab_squad:
                 p = table[table["player_id"] == pid].iloc[0]
                 r1, r2 = st.columns([6, 1], vertical_alignment="top", gap="small")
                 with r1:
-                    html(squad_card(p, fx_by_team.get(p.team_id, [])))
+                    html(squad_card(p, fx_cards.get(p.team_id, [])))
                 with r2:
                     st.button("✕", key=f"rm_{pos}_{pid}", on_click=remove_player, args=(pos, pid),
                               help=f"Remove {p.web_name}")
