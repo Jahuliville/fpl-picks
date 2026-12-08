@@ -1,0 +1,152 @@
+{
+ "gameweek": 2,
+ "model_version": 11,
+ "transfers": [
+  {
+   "out": 59,
+   "in": 572,
+   "out_name": "Dennis",
+   "in_name": "Tzolakis"
+  },
+  {
+   "out": 226,
+   "in": 385,
+   "out_name": "Pickford",
+   "in_name": "Trafford"
+  },
+  {
+   "out": 566,
+   "in": 279,
+   "out_name": "Silva",
+   "in_name": "Ajayi"
+  },
+  {
+   "out": 476,
+   "in": 586,
+   "out_name": "O.Richards",
+   "in_name": "Mendy"
+  },
+  {
+   "out": 581,
+   "in": 115,
+   "out_name": "Diomande",
+   "in_name": "De Cuyper"
+  },
+  {
+   "out": 499,
+   "in": 88,
+   "out_name": "Pedro Porro",
+   "in_name": "Kayode"
+  },
+  {
+   "out": 508,
+   "in": 10,
+   "out_name": "Davies",
+   "in_name": "White"
+  },
+  {
+   "out": 78,
+   "in": 367,
+   "out_name": "Kroupi.Jr",
+   "in_name": "Gakpo"
+  },
+  {
+   "out": 604,
+   "in": 154,
+   "out_name": "Cresswell",
+   "in_name": "Palmer"
+  },
+  {
+   "out": 397,
+   "in": 123,
+   "out_name": "Semenyo",
+   "in_name": "Hinshelwood"
+  },
+  {
+   "out": 400,
+   "in": 565,
+   "out_name": "Doku",
+   "in_name": "M.Sangar\u00e9"
+  },
+  {
+   "out": 480,
+   "in": 335,
+   "out_name": "Gibbs-White",
+   "in_name": "Stach"
+  },
+  {
+   "out": 106,
+   "in": 316,
+   "out_name": "Thiago",
+   "in_name": "Emersonn"
+  },
+  {
+   "out": 411,
+   "in": 249,
+   "out_name": "Haaland",
+   "in_name": "Barry"
+  },
+  {
+   "out": 401,
+   "in": 165,
+   "out_name": "Marmoush",
+   "in_name": "Jo\u00e3o Pedro"
+  }
+ ],
+ "hits": 0,
+ "chip": "wildcard",
+ "ft_before": 1,
+ "chip_why": "10 transfers recommended vs 1 free: rebuild now instead of taking hits",
+ "xi": [
+  572,
+  115,
+  586,
+  279,
+  88,
+  123,
+  367,
+  154,
+  335,
+  565,
+  165
+ ],
+ "bench": [
+  10,
+  316,
+  249,
+  385
+ ],
+ "captain": 115,
+ "vice": 586,
+ "predicted": 70.5,
+ "squad": {
+  "279": 4.0,
+  "586": 4.0,
+  "572": 4.5,
+  "316": 5.5,
+  "249": 5.5,
+  "367": 7.0,
+  "154": 9.5,
+  "385": 5.0,
+  "115": 4.5,
+  "165": 7.5,
+  "123": 6.0,
+  "88": 4.5,
+  "10": 5.5,
+  "565": 5.5,
+  "335": 6.0
+ },
+ "bank": 15.5,
+ "chips": {
+  "wildcard1": "used GW2",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "available",
+  "bboost2": "available",
+  "3xc1": "available",
+  "3xc2": "available"
+ },
+ "ft_after": 2,
+ "source": "backtest"
+}

@@ -1,26 +1,26 @@
 {
   "gameweek": 10,
   "source": "backtest",
-  "model_version": 8,
+  "model_version": 11,
   "calibration": {
-    "slope": 0.4365880119036526,
-    "intercept": 2.382988926942586,
+    "slope": 0.444002142307601,
+    "intercept": 2.3581155207323925,
     "n": 1016,
     "through_gw": 9,
     "by_pos": {
       "DEF": {
-        "slope": 0.4545098893795513,
-        "intercept": 2.39720142996677,
+        "slope": 0.46348202178307596,
+        "intercept": 2.3717921401661948,
         "n": 387
       },
       "GKP": {
-        "slope": 0.21157297321245033,
-        "intercept": 3.0810568139190933,
+        "slope": 0.19828973637187836,
+        "intercept": 3.128854132020406,
         "n": 123
       },
       "MID": {
-        "slope": 0.2819006328148767,
-        "intercept": 2.7832490471092837,
+        "slope": 0.28798659377223984,
+        "intercept": 2.7617845871901037,
         "n": 409
       }
     }
@@ -63,38 +63,41 @@
   ],
   "captain": 504,
   "vice": 166,
-  "xi_pts": 54.6,
+  "xi_pts": 54.9,
   "formation": "5-2-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 94,
       "in": 53,
-      "gain": 1.4,
-      "real_gain": 1.4,
+      "gain": 1.39,
+      "real_gain": 1.39,
       "replacing": false,
       "out_name": "Schade",
-      "in_name": "Manzambi"
+      "in_name": "Manzambi",
+      "alt_in": 68
     },
     {
       "kind": "needed",
       "out": 330,
       "in": 115,
-      "gain": 0.88,
-      "real_gain": 0.88,
+      "gain": 0.93,
+      "real_gain": 0.93,
       "replacing": false,
       "out_name": "Bogle",
-      "in_name": "De Cuyper"
+      "in_name": "De Cuyper",
+      "alt_in": null
     },
     {
       "kind": "needed",
       "out": 268,
       "in": 68,
-      "gain": 0.48,
-      "real_gain": 0.48,
+      "gain": 0.5,
+      "real_gain": 0.5,
       "replacing": false,
       "out_name": "King",
-      "in_name": "Tavernier"
+      "in_name": "Tavernier",
+      "alt_in": 129
     }
   ]
 }

@@ -1,0 +1,71 @@
+{
+ "gameweek": 8,
+ "model_version": 11,
+ "transfers": [
+  {
+   "out": 428,
+   "in": 427,
+   "out_name": "Cunha",
+   "in_name": "Mbeumo",
+   "sell": 7.9,
+   "buy": 7.8,
+   "real_total": 3.4,
+   "kind": "free"
+  }
+ ],
+ "hits": 0,
+ "chip": null,
+ "ft_before": 1,
+ "xi": [
+  572,
+  115,
+  330,
+  279,
+  124,
+  427,
+  68,
+  154,
+  411,
+  249,
+  165
+ ],
+ "bench": [
+  391,
+  586,
+  123,
+  385
+ ],
+ "captain": 411,
+ "vice": 115,
+ "predicted": 53.6,
+ "squad": {
+  "279": 4.0,
+  "586": 4.0,
+  "572": 4.5,
+  "249": 5.5,
+  "154": 9.5,
+  "385": 5.0,
+  "115": 4.5,
+  "165": 7.5,
+  "123": 6.0,
+  "411": 15.5,
+  "330": 4.5,
+  "68": 6.0,
+  "391": 5.6,
+  "124": 5.7,
+  "427": 7.8
+ },
+ "bank": 4.5,
+ "chips": {
+  "wildcard1": "used GW2",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "available",
+  "bboost2": "available",
+  "3xc1": "used GW7",
+  "3xc2": "available"
+ },
+ "ft_after": 1,
+ "source": "backtest"
+}

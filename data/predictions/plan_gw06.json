@@ -1,21 +1,21 @@
 {
   "gameweek": 6,
   "source": "backtest",
-  "model_version": 8,
+  "model_version": 11,
   "calibration": {
-    "slope": 0.3621821022224436,
-    "intercept": 2.766574388655568,
+    "slope": 0.38307187327534337,
+    "intercept": 2.6923450091103023,
     "n": 441,
     "through_gw": 5,
     "by_pos": {
       "DEF": {
-        "slope": 0.40153698567646207,
-        "intercept": 2.8393590846169188,
+        "slope": 0.4099564549317055,
+        "intercept": 2.8185431500765388,
         "n": 167
       },
       "MID": {
-        "slope": 0.35593879986000226,
-        "intercept": 2.4905956011011807,
+        "slope": 0.35830071172333366,
+        "intercept": 2.48441584072871,
         "n": 184
       }
     }
@@ -56,40 +56,43 @@
     337,
     497
   ],
-  "captain": 391,
-  "vice": 411,
-  "xi_pts": 53.6,
+  "captain": 411,
+  "vice": 391,
+  "xi_pts": 53.9,
   "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 337,
       "in": 124,
-      "gain": 2.78,
-      "real_gain": 2.78,
+      "gain": 2.86,
+      "real_gain": 2.86,
       "replacing": false,
       "out_name": "Aaronson",
-      "in_name": "Gro\u00df"
+      "in_name": "Gro\u00df",
+      "alt_in": null
     },
     {
       "kind": "needed",
       "out": 565,
-      "in": 68,
-      "gain": 1.33,
-      "real_gain": 1.33,
+      "in": 94,
+      "gain": 1.32,
+      "real_gain": 1.32,
       "replacing": false,
       "out_name": "M.Sangar\u00e9",
-      "in_name": "Tavernier"
+      "in_name": "Schade",
+      "alt_in": 68
     },
     {
       "kind": "optional",
       "out": 334,
       "in": 330,
-      "gain": 0.54,
-      "real_gain": 0.54,
+      "gain": 0.55,
+      "real_gain": 0.55,
       "replacing": false,
       "out_name": "Muharemovi\u0107",
-      "in_name": "Bogle"
+      "in_name": "Bogle",
+      "alt_in": null
     }
   ]
 }

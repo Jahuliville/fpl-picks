@@ -1,0 +1,81 @@
+{
+ "gameweek": 3,
+ "model_version": 11,
+ "transfers": [
+  {
+   "out": 316,
+   "in": 411,
+   "out_name": "Emersonn",
+   "in_name": "Haaland",
+   "sell": 5.5,
+   "buy": 15.5,
+   "real_total": 11.2,
+   "kind": "free"
+  },
+  {
+   "out": 367,
+   "in": 426,
+   "out_name": "Gakpo",
+   "in_name": "B.Fernandes",
+   "sell": 7.0,
+   "buy": 12.0,
+   "real_total": 8.2,
+   "kind": "free"
+  }
+ ],
+ "hits": 0,
+ "chip": null,
+ "ft_before": 2,
+ "xi": [
+  572,
+  279,
+  115,
+  10,
+  88,
+  426,
+  565,
+  154,
+  335,
+  165,
+  411
+ ],
+ "bench": [
+  249,
+  586,
+  123,
+  385
+ ],
+ "captain": 572,
+ "vice": 279,
+ "predicted": 71.8,
+ "squad": {
+  "279": 4.0,
+  "586": 4.0,
+  "572": 4.5,
+  "249": 5.5,
+  "154": 9.5,
+  "385": 5.0,
+  "115": 4.5,
+  "165": 7.5,
+  "123": 6.0,
+  "88": 4.5,
+  "10": 5.5,
+  "565": 5.5,
+  "335": 6.0,
+  "411": 15.5,
+  "426": 12.0
+ },
+ "bank": 0.5,
+ "chips": {
+  "wildcard1": "used GW2",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "available",
+  "bboost2": "available",
+  "3xc1": "available",
+  "3xc2": "available"
+ },
+ "ft_after": 1,
+ "source": "backtest"
+}

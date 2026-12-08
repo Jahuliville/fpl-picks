@@ -1,31 +1,31 @@
 {
   "gameweek": 13,
   "source": "backtest",
-  "model_version": 8,
+  "model_version": 11,
   "calibration": {
-    "slope": 0.5001795661923177,
-    "intercept": 2.1248948666020246,
+    "slope": 0.49694447546917425,
+    "intercept": 2.138903484438971,
     "n": 1428,
     "through_gw": 12,
     "by_pos": {
       "DEF": {
-        "slope": 0.5302977711230317,
-        "intercept": 1.98531846526316,
+        "slope": 0.5329885678120189,
+        "intercept": 1.981932797639115,
         "n": 544
       },
       "FWD": {
-        "slope": 0.6388788448755399,
-        "intercept": 2.1960009560787865,
+        "slope": 0.6465058328332354,
+        "intercept": 2.152644200611542,
         "n": 133
       },
       "GKP": {
-        "slope": 0.24378649057842924,
-        "intercept": 2.874467039887489,
+        "slope": 0.23389139887736488,
+        "intercept": 2.9107175610589064,
         "n": 177
       },
       "MID": {
-        "slope": 0.3461286611986192,
-        "intercept": 2.6260301270804955,
+        "slope": 0.33706768669215914,
+        "intercept": 2.660378101752225,
         "n": 574
       }
     }
@@ -68,28 +68,30 @@
   ],
   "captain": 79,
   "vice": 166,
-  "xi_pts": 57.0,
+  "xi_pts": 57.2,
   "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 8,
       "in": 31,
-      "gain": 1.45,
-      "real_gain": 1.45,
+      "gain": 1.46,
+      "real_gain": 1.46,
       "replacing": false,
       "out_name": "Calafiori",
-      "in_name": "Konsa"
+      "in_name": "Konsa",
+      "alt_in": 334
     },
     {
       "kind": "needed",
       "out": 268,
       "in": 453,
-      "gain": 0.39,
-      "real_gain": 0.39,
+      "gain": 0.38,
+      "real_gain": 0.38,
       "replacing": false,
       "out_name": "King",
-      "in_name": "Barnes"
+      "in_name": "Barnes",
+      "alt_in": null
     }
   ]
 }

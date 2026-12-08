@@ -1,21 +1,21 @@
 {
   "gameweek": 5,
   "source": "backtest",
-  "model_version": 8,
+  "model_version": 11,
   "calibration": {
-    "slope": 0.5001070097188802,
-    "intercept": 2.1833293670950997,
+    "slope": 0.5370789187247991,
+    "intercept": 2.0552884363007595,
     "n": 301,
     "through_gw": 4,
     "by_pos": {
       "DEF": {
-        "slope": 0.5048133859661981,
-        "intercept": 2.365135100406474,
+        "slope": 0.55413841571426,
+        "intercept": 2.212482240355887,
         "n": 117
       },
       "MID": {
-        "slope": 0.4989623227024041,
-        "intercept": 1.9340091463850704,
+        "slope": 0.47676209716661666,
+        "intercept": 2.0267971998402587,
         "n": 123
       }
     }
@@ -52,54 +52,58 @@
   ],
   "bench": [
     423,
-    194,
     337,
+    194,
     497
   ],
   "captain": 411,
   "vice": 165,
-  "xi_pts": 54.3,
+  "xi_pts": 55.2,
   "formation": "4-4-2",
   "transfers": [
     {
       "kind": "needed",
       "out": 337,
       "in": 68,
-      "gain": 2.89,
-      "real_gain": 2.89,
+      "gain": 2.79,
+      "real_gain": 2.79,
       "replacing": false,
       "out_name": "Aaronson",
-      "in_name": "Tavernier"
+      "in_name": "Tavernier",
+      "alt_in": 124
     },
     {
       "kind": "needed",
       "out": 194,
       "in": 346,
-      "gain": 2.04,
-      "real_gain": 2.04,
+      "gain": 2.24,
+      "real_gain": 2.24,
       "replacing": false,
       "out_name": "Thomas-Asante",
-      "in_name": "Calvert-Lewin"
+      "in_name": "Calvert-Lewin",
+      "alt_in": 79
     },
     {
       "kind": "needed",
       "out": 557,
       "in": 124,
-      "gain": 1.38,
-      "real_gain": 1.38,
+      "gain": 1.44,
+      "real_gain": 1.44,
       "replacing": false,
       "out_name": "Tzolis",
-      "in_name": "Gro\u00df"
+      "in_name": "Gro\u00df",
+      "alt_in": 15
     },
     {
-      "kind": "optional",
+      "kind": "needed",
       "out": 334,
       "in": 330,
-      "gain": 1.04,
-      "real_gain": 1.04,
+      "gain": 1.14,
+      "real_gain": 1.14,
       "replacing": false,
       "out_name": "Muharemovi\u0107",
-      "in_name": "Bogle"
+      "in_name": "Bogle",
+      "alt_in": 391
     }
   ]
 }

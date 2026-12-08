@@ -1,0 +1,61 @@
+{
+ "gameweek": 1,
+ "model_version": 11,
+ "transfers": [],
+ "hits": 0,
+ "chip": null,
+ "note": "GW1: picked on price and fixtures (no match data yet)",
+ "ft_before": null,
+ "xi": [
+  226,
+  499,
+  581,
+  566,
+  397,
+  480,
+  411,
+  106,
+  400,
+  78,
+  401
+ ],
+ "bench": [
+  604,
+  476,
+  508,
+  59
+ ],
+ "captain": 411,
+ "vice": 397,
+ "predicted": 43.6,
+ "squad": {
+  "59": 4.0,
+  "78": 7.5,
+  "566": 5.0,
+  "106": 8.0,
+  "226": 5.5,
+  "604": 4.5,
+  "397": 8.5,
+  "400": 7.5,
+  "411": 15.5,
+  "476": 4.0,
+  "480": 8.0,
+  "581": 5.5,
+  "401": 7.0,
+  "499": 5.5,
+  "508": 4.0
+ },
+ "bank": 0.0,
+ "ft_after": 1,
+ "chips": {
+  "wildcard1": "available",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "available",
+  "bboost2": "available",
+  "3xc1": "available",
+  "3xc2": "available"
+ },
+ "source": "backtest"
+}

@@ -1,0 +1,71 @@
+{
+ "gameweek": 14,
+ "model_version": 11,
+ "transfers": [
+  {
+   "out": 31,
+   "in": 60,
+   "out_name": "Konsa",
+   "in_name": "Hill",
+   "sell": 4.8,
+   "buy": 5.7,
+   "real_total": 5.2,
+   "kind": "free"
+  }
+ ],
+ "hits": 0,
+ "chip": null,
+ "ft_before": 1,
+ "xi": [
+  385,
+  115,
+  60,
+  4,
+  279,
+  366,
+  453,
+  124,
+  68,
+  411,
+  166
+ ],
+ "bench": [
+  586,
+  123,
+  165,
+  572
+ ],
+ "captain": 411,
+ "vice": 166,
+ "predicted": 55.1,
+ "squad": {
+  "279": 4.0,
+  "586": 4.0,
+  "572": 4.5,
+  "385": 5.0,
+  "115": 4.5,
+  "165": 7.5,
+  "123": 6.0,
+  "411": 15.5,
+  "68": 6.0,
+  "124": 5.7,
+  "4": 7.9,
+  "166": 7.0,
+  "366": 7.3,
+  "453": 6.0,
+  "60": 5.7
+ },
+ "bank": 3.9,
+ "chips": {
+  "wildcard1": "used GW2",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "available",
+  "bboost2": "available",
+  "3xc1": "used GW7",
+  "3xc2": "available"
+ },
+ "ft_after": 1,
+ "source": "backtest"
+}

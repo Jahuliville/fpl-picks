@@ -1,0 +1,72 @@
+{
+ "gameweek": 7,
+ "model_version": 11,
+ "transfers": [
+  {
+   "out": 335,
+   "in": 428,
+   "out_name": "Stach",
+   "in_name": "Cunha",
+   "sell": 6.0,
+   "buy": 7.9,
+   "real_total": 2.2,
+   "kind": "free"
+  }
+ ],
+ "hits": 0,
+ "chip": "3xc",
+ "ft_before": 1,
+ "chip_why": "Haaland expected 5.5 pts; no double gameweek in this half yet, so the best fixtures week",
+ "xi": [
+  572,
+  115,
+  330,
+  391,
+  124,
+  428,
+  68,
+  154,
+  411,
+  249,
+  165
+ ],
+ "bench": [
+  279,
+  586,
+  123,
+  385
+ ],
+ "captain": 411,
+ "vice": 115,
+ "predicted": 61.1,
+ "squad": {
+  "279": 4.0,
+  "586": 4.0,
+  "572": 4.5,
+  "249": 5.5,
+  "154": 9.5,
+  "385": 5.0,
+  "115": 4.5,
+  "165": 7.5,
+  "123": 6.0,
+  "411": 15.5,
+  "330": 4.5,
+  "68": 6.0,
+  "391": 5.6,
+  "124": 5.7,
+  "428": 7.9
+ },
+ "bank": 4.4,
+ "chips": {
+  "wildcard1": "used GW2",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "available",
+  "bboost2": "available",
+  "3xc1": "used GW7",
+  "3xc2": "available"
+ },
+ "ft_after": 1,
+ "source": "backtest"
+}

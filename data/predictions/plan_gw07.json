@@ -1,21 +1,21 @@
 {
   "gameweek": 7,
   "source": "backtest",
-  "model_version": 8,
+  "model_version": 11,
   "calibration": {
-    "slope": 0.43550865071471967,
-    "intercept": 2.3761934701900675,
+    "slope": 0.44451862113432106,
+    "intercept": 2.346309427042022,
     "n": 585,
     "through_gw": 6,
     "by_pos": {
       "DEF": {
-        "slope": 0.4043126990235666,
-        "intercept": 2.5755083454530747,
+        "slope": 0.4162056718508136,
+        "intercept": 2.541530791705309,
         "n": 220
       },
       "MID": {
-        "slope": 0.3714050492006854,
-        "intercept": 2.511864005310662,
+        "slope": 0.3623142668934498,
+        "intercept": 2.5490264548054737,
         "n": 245
       }
     }
@@ -39,8 +39,8 @@
   ],
   "xi": [
     1,
-    330,
     504,
+    330,
     8,
     449,
     124,
@@ -58,18 +58,19 @@
   ],
   "captain": 411,
   "vice": 124,
-  "xi_pts": 55.2,
+  "xi_pts": 55.7,
   "formation": "4-4-2",
   "transfers": [
     {
       "kind": "optional",
       "out": 449,
       "in": 115,
-      "gain": 0.79,
-      "real_gain": 0.79,
+      "gain": 0.84,
+      "real_gain": 0.84,
       "replacing": false,
       "out_name": "Hall",
-      "in_name": "De Cuyper"
+      "in_name": "De Cuyper",
+      "alt_in": null
     }
   ]
 }

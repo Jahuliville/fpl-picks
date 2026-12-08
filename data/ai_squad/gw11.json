@@ -1,0 +1,71 @@
+{
+ "gameweek": 11,
+ "model_version": 11,
+ "transfers": [
+  {
+   "out": 249,
+   "in": 166,
+   "out_name": "Barry",
+   "in_name": "N.Jackson",
+   "sell": 5.5,
+   "buy": 7.0,
+   "real_total": 6.1,
+   "kind": "free"
+  }
+ ],
+ "hits": 0,
+ "chip": null,
+ "ft_before": 1,
+ "xi": [
+  385,
+  31,
+  115,
+  4,
+  279,
+  68,
+  124,
+  427,
+  154,
+  166,
+  411
+ ],
+ "bench": [
+  586,
+  123,
+  165,
+  572
+ ],
+ "captain": 166,
+ "vice": 411,
+ "predicted": 61.5,
+ "squad": {
+  "279": 4.0,
+  "586": 4.0,
+  "572": 4.5,
+  "154": 9.5,
+  "385": 5.0,
+  "115": 4.5,
+  "165": 7.5,
+  "123": 6.0,
+  "411": 15.5,
+  "68": 6.0,
+  "124": 5.7,
+  "427": 7.8,
+  "4": 7.9,
+  "31": 4.7,
+  "166": 7.0
+ },
+ "bank": 0.7,
+ "chips": {
+  "wildcard1": "used GW2",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "available",
+  "bboost2": "available",
+  "3xc1": "used GW7",
+  "3xc2": "available"
+ },
+ "ft_after": 1,
+ "source": "backtest"
+}

@@ -1,0 +1,81 @@
+{
+ "gameweek": 4,
+ "model_version": 11,
+ "transfers": [
+  {
+   "out": 88,
+   "in": 330,
+   "out_name": "Kayode",
+   "in_name": "Bogle",
+   "sell": 4.5,
+   "buy": 4.5,
+   "real_total": 7.4,
+   "kind": "free"
+  },
+  {
+   "out": 565,
+   "in": 68,
+   "out_name": "M.Sangar\u00e9",
+   "in_name": "Tavernier",
+   "sell": 5.6,
+   "buy": 6.0,
+   "real_total": 5.9,
+   "kind": "hit"
+  }
+ ],
+ "hits": 4,
+ "chip": null,
+ "ft_before": 1,
+ "xi": [
+  572,
+  279,
+  330,
+  115,
+  10,
+  426,
+  68,
+  154,
+  335,
+  411,
+  165
+ ],
+ "bench": [
+  586,
+  249,
+  123,
+  385
+ ],
+ "captain": 411,
+ "vice": 426,
+ "predicted": 61.0,
+ "squad": {
+  "279": 4.0,
+  "586": 4.0,
+  "572": 4.5,
+  "249": 5.5,
+  "154": 9.5,
+  "385": 5.0,
+  "115": 4.5,
+  "165": 7.5,
+  "123": 6.0,
+  "10": 5.5,
+  "335": 6.0,
+  "411": 15.5,
+  "426": 12.0,
+  "330": 4.5,
+  "68": 6.0
+ },
+ "bank": 0.1,
+ "chips": {
+  "wildcard1": "used GW2",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "available",
+  "bboost2": "available",
+  "3xc1": "available",
+  "3xc2": "available"
+ },
+ "ft_after": 1,
+ "source": "backtest"
+}

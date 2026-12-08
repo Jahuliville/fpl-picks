@@ -1,21 +1,21 @@
 {
   "gameweek": 8,
   "source": "backtest",
-  "model_version": 8,
+  "model_version": 11,
   "calibration": {
-    "slope": 0.4191411697724835,
-    "intercept": 2.4369579611934946,
+    "slope": 0.4357601858738378,
+    "intercept": 2.3787751856368775,
     "n": 736,
     "through_gw": 7,
     "by_pos": {
       "DEF": {
-        "slope": 0.3114054521374972,
-        "intercept": 2.8354766747843296,
+        "slope": 0.32877843282450314,
+        "intercept": 2.7793254436026755,
         "n": 278
       },
       "MID": {
-        "slope": 0.33277483682909537,
-        "intercept": 2.679599288870314,
+        "slope": 0.3444939213365857,
+        "intercept": 2.6379465562378077,
         "n": 302
       }
     }
@@ -47,8 +47,8 @@
     40,
     12,
     411,
-    569,
-    165
+    165,
+    569
   ],
   "bench": [
     268,
@@ -58,28 +58,30 @@
   ],
   "captain": 411,
   "vice": 504,
-  "xi_pts": 53.3,
+  "xi_pts": 53.9,
   "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 94,
       "in": 68,
-      "gain": 1.14,
-      "real_gain": 1.14,
+      "gain": 1.15,
+      "real_gain": 1.15,
       "replacing": false,
       "out_name": "Schade",
-      "in_name": "Tavernier"
+      "in_name": "Tavernier",
+      "alt_in": 127
     },
     {
       "kind": "needed",
       "out": 449,
       "in": 115,
-      "gain": 0.92,
-      "real_gain": 0.92,
+      "gain": 1.0,
+      "real_gain": 1.0,
       "replacing": false,
       "out_name": "Hall",
-      "in_name": "De Cuyper"
+      "in_name": "De Cuyper",
+      "alt_in": null
     }
   ]
 }
