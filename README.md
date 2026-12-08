@@ -252,7 +252,7 @@ A **free-transfer plan** above the list allocates your remaining free transfers 
 - Raw values are kept (`xp_raw`, `xp_base_raw`) and **stored predictions are always raw**, so the calibration keeps being learned; each back-tested plan uses only the calibration known before its GW.
 - Transfer thresholds are the raw ones × **that position's slope** (`RAW_THRESHOLDS`, `cal_slope()`; the % rule uses the slope-scaled raw projection), so decisions stay consistent while the gains shown are realistic.
 - Filters → **Calibrated points** toggle (on by default) shows the fitted lines; off = raw model.
-- `debrief.MODEL_VERSION` (now 11): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
+- `debrief.MODEL_VERSION` (now 12): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
 
 ## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
 

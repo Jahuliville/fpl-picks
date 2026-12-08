@@ -1725,7 +1725,7 @@ with tab_squad:
             f'and not be worse on robust form, season pts/match or the model. It must also be affordable from your £{bank:.1f}m bank '
             f'and keep max {picks.MAX_PER_TEAM} per club. The best is the largest projected gain. Injured or doubtful players come first.</p>'
         )
-        plan_ft = picks.ft_plan(sugg, max(0, ft - planned))
+        plan_ft = picks.ft_plan(sugg, max(0, ft - planned), next_gw)
         if len(sugg):
             make = [r for r in sugg.sort_values("real_total", ascending=False).itertuples() if plan_ft.get((r.out_id, r.in_id), ("",))[0] in ("free", "hit")]
             roll = [r for r in sugg.itertuples() if plan_ft.get((r.out_id, r.in_id), ("",))[0] == "roll"]

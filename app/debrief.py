@@ -88,7 +88,7 @@ def availability_after(data: dict, gw: int) -> set:
 
 # --------------------------------------------------------------------------- predictions
 
-MODEL_VERSION = 11   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
+MODEL_VERSION = 12   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
 MIN_CAL_STARTS = 300  # starts needed before a calibration is trusted
 MIN_POS_STARTS = 100  # starts needed before a position gets its own calibration line
 

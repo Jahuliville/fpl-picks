@@ -1,6 +1,6 @@
 # How FPL Picks works: the full logic in plain English
 
-This is the end-to-end logic as of `MODEL_VERSION` 11 (8 Dec 2026). Setting names are in
+This is the end-to-end logic as of `MODEL_VERSION` 12 (8 Dec 2026). Setting names are in
 `code` so each step can be found in `app/picks.py` or `app/debrief.py`. `LEARNING.md` has the evidence
 behind each choice; `README.md` has the app and data details.
 
@@ -48,12 +48,14 @@ news) builds a history. CSV copies are written alongside the Parquet files.
 | 15% | Season pts/match | |
 
 Every rate is **shrunk towards a sensible average** in proportion to how little evidence there is
-(empirical Bayes, `EB_K`): player rates towards his position's average (for xG and xA, the average *at a club
-with his team's attack*, `TEAM_PRIOR`), team rates towards the league's,
+(empirical Bayes, `EB_K`): player rates towards a starting assumption, his **own last Premier League season**
+(points, xG and xA per 90, weighted by how much he played then, `LAST_SEASON_PRIOR`), else his position's average (for
+xG and xA, the average *at a club with his team's attack*, `TEAM_PRIOR`); team rates towards the league's,
 recent form towards his own season rate. A player with 3 good games doesn't look like a superstar. The
 numbers you see on cards are the real, unshrunk ones.
 
-**b. Will he play?** His start share over recent GWs (60+ mins = 1, a sub appearance = ½), halved if he
+**b. Will he play?** His start share over recent GWs (60+ mins = 1, a sub appearance = ½; in the first 8 GWs
+mixed with last season's start rate, fading out), halved if he
 missed his last 2 games but isn't flagged (`RETURN_FACTOR`). If he is flagged, FPL's chance of playing is
 used instead, never both. Clean-sheet points only count with the **chance of 60+ minutes**.
 
@@ -88,8 +90,9 @@ DEF, 2–5 MID, 1–3 FWD) is picked; captain = highest, vice = next. Close call
 
 ## 7. Transfers
 
-1. **Reason to sell:** injured or doubtful; starting under 60%; poor form (under 3.0 pts/GW, or bottom 35%
-   of regular starters at his position); a tough run (relative fixtures, bottom 30%); or a blank. Bench
+1. **Reason to sell:** injured or doubtful; a blank; and, once there are 3+ GWs of evidence (`MIN_GWS_JUDGE`),
+   starting under 60%, poor form (under 3.0 pts/GW, or bottom 35% of regular starters at his position) or a
+   tough run (relative fixtures, bottom 30%). Bench
    fodder (≤ £4.5m) and the backup keeper only count if unavailable. If a position has no reason, its
    weakest starter is checked as an *optional* upgrade.
 2. **Replacement**, compared like for like: same position, available, playing regularly, affordable from
@@ -113,8 +116,8 @@ DEF, 2–5 MID, 1–3 FWD) is picked; captain = highest, vice = next. Close call
 4. **Realistic gain and the free-transfer plan:** the headline is the realistic gain per GW
    (`UPGRADE_SHRINK`, now 1.0: calibrated gains have held up in the back-test). Transfers are allocated
    best-first: use a free transfer if the realistic total over the horizon is ≥ 1.5 pts (`FT_VALUE`, about
-   what a banked transfer is worth) or you're at the 5-transfer cap; take a −4 only if it's ≥ 5.5; otherwise
-   roll.
+   what a banked transfer is worth) or you're at the 5-transfer cap; take a −4 only if it's ≥ 5.5 and it's
+   GW6 or later (`HIT_FROM_GW`: early hits lost points); otherwise roll.
 
 ## 8. Picks tab score
 

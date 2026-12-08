@@ -32,7 +32,7 @@ BENCH_WEIGHT = 0.1       # squad optimiser: bench points count this much (they r
 MAX_TRANSFERS_GW = 4     # safety cap on transfers in one GW (the plan rarely asks for more than 2)
 GW1_PPG = (0.55, -0.9)   # GW1 fallback: expected pts/GW ≈ 0.55 x price - 0.9 (£4.0 → 1.3, £8 → 3.5, £12 → 5.7, £15 → 7.4)
 PAST_FULL_MINS = 1800    # GW1: last season's pts/GW is trusted fully from this many minutes, blended with price below it
-AI_VERSION = 2           # bump when the AI's own logic changes (replays the back-tested weeks, like MODEL_VERSION)
+AI_VERSION = 3           # bump when the AI's own logic changes (replays the back-tested weeks, like MODEL_VERSION)
 
 
 # --------------------------------------------------------------------------- squad optimiser
@@ -191,7 +191,7 @@ def play_gw(d: dict, gw: int, state: dict, calibration: dict | None) -> dict:
         for _ in range(MAX_TRANSFERS_GW):
             if not len(sugg):
                 break
-            plan_ft = picks.ft_plan(sugg, ft_left)
+            plan_ft = picks.ft_plan(sugg, ft_left, gw)
             done = False
             for r in sugg.sort_values("real_total", ascending=False).itertuples():
                 verdict = plan_ft.get((r.out_id, r.in_id), ("",))[0]

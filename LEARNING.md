@@ -351,3 +351,32 @@ Team value £104.9m. Captain this week: Szoboszlai. GW14 squad shares only Haala
 
 **Next:** after the data lands, compare the replayed GW1–4. Then test last season's points as the early-season prior
 in the main model (TODO P2). A price-rise signal for team value is a later idea.
+
+## 2026-12-08 · AI vs the leader, round 2 (MODEL_VERSION 12, AI_VERSION 3)
+
+After the GW1 fix (GW1 17 → 43, total 754 → 767) the AI was still 261 behind the leader. Diagnosis on the replay:
+- **Not injuries:** only 4 AI starters didn't play all season (yours: 1).
+- **The GW2 Wildcard** threw away 14 of 15 sensible GW1 players for one-game wonders. Its "rebuild now" trigger
+  counted 6 "needed" transfers, all *tough run* sells (Arsenal, City, Brentford) based on team ratings from one match.
+- **Hits:** 12 AI hits across replays, all GW2–4: projected +10.5 pts over 5 GWs, actual **−5.9** (before the −4).
+  Free transfers: projected +6.0, actual +3.5. The leader took none.
+
+**Adopted (all also change the app's own advice):**
+1. **Last-season prior** (`LAST_SEASON_PRIOR`): the shrinkage pulls towards his own last PL season (pts per appearance,
+   xG/xA per 90, weighted 90s/(90s+10)), else the position average, and the start share mixes in last season's
+   start rate for the first 8 GWs. Back-test GW2–6: each week's top-30 projected scored 4.57 vs 4.38; later GWs
+   unchanged.
+2. **Evidence before selling** (`MIN_GWS_JUDGE` 3): form, minutes and tough-run reasons need 3 GWs; injuries and
+   blanks count at once.
+3. **No hits before GW6** (`HIT_FROM_GW`).
+
+**Replay (GW1–14):** 770 (no hits, Wildcard GW4, Bench Boost GW5, Triple Captain GW7), vs 752 with the same rules
+and no prior. Leader 1,028, you 823.
+
+**Caveats:**
+- One season replayed is one noisy path: a small rule change alters an early decision and everything after it, so
+  totals move ±50. Only rules with evidence beyond the replay total were adopted (projection back-test, the hit
+  record). A partial gate (form/minutes only) or gates without the hit rule scored 703–764; not used.
+- The remaining gap (~14 pts/GW from GW5) is player selection: projections explain ~1/8 of the week-to-week
+  variance in points (correlation 0.34). The leader is #1 of millions, a hindsight outlier; a sound target for the
+  AI is to beat you consistently and finish in the top few percent, not to match #1.

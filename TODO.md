@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **AI vs leader, round 2** (v12): last-season prior in the main model, form/minutes/tough-run sells need 3 GWs of evidence, no hits before GW6. AI replay 767 → 770 with the leader's shape (no hits, WC GW4, TC GW7). `AI_VERSION` 3. *(2026-12-08)*
+
 - [x] **AI vs the leader (54837)**: GW1 pick from last season's points (`player_history_past` now kept by the extract); leader tracked each run (`RIVAL_IDS`) and shown on the AI Squad tab. Tested and rejected: holding the Wildcard back (674 vs 754), attacker-only captaincy (no evidence). `AI_VERSION` 2. *(2026-12-08)*
 
 - [x] **AI Squad tab**: the app's advice followed from GW1 with £100m (transfers via the free-transfer plan, best XI, captain, chips, FPL rules, auto-subs). Early-season fixture reference shrunk (`REF_K`). `MODEL_VERSION` 11. *(2026-12-08)*
@@ -75,6 +77,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] Push and run before the GW15 deadline (Sat 12 Dec 13:30) so the AI replays under v12; after that its history is fixed.
+- [ ] Chip timing: Bench Boost and Triple Captain still go to "the best fixtures week" on noisy early projections; test a minimum GW or a margin over the median week.
 - [ ] After the next run: `player_history_past` (~2,000 rows) and `rivals/history` appear; the AI replays GW1 on last season's points: compare its GW1 (was 17) and total (was 754) with the leader's 61 / 1,028. Then try last season's points as the early-season prior in the main model too (P2), back-tested on GW2–6.
 - [ ] AI Squad after the next run: `data/ai_squad/gw01–gw15.json` appear (log: "AI squad wrote GWs …"); the tab shows ~754 through GW14 vs your 811 (from the local replay); GW15 team and prediction look sensible.
 

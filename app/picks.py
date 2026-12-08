@@ -577,6 +577,9 @@ MAX_PER_TEAM = 3
 
 # Transfer logic thresholds (percentiles are within position, 0-1)
 SELL = {"form_pct": 0.35, "form_ppg": 3.0, "fixtures_pct": 0.30, "minutes": 0.60}
+MIN_GWS_JUDGE = 3      # form, minutes and a tough run are only reasons to sell once there are this many GWs of
+                       # evidence (one benching, one blank or team ratings from 1-2 matches are noise); injuries and
+                       # blank gameweeks count from day one
 # Like-for-like comparison (replaces the old "score +10 and 2 league-wide positives" rule)
 MIN_XP_GAIN = 1.0      # projected pts/GW the replacement must add ...
 MIN_XP_GAIN_PCT = 0.25 # ... or this share of the outgoing player's projection, whichever is larger
@@ -596,6 +599,9 @@ MIN_BASE_GAIN = 0.5    # underlying pts/GW gain ignoring fixtures: fixtures alon
 # suggestions: projected +1.08, actual +1.93. Upgrades are no longer overstated on average, so they're taken at face
 # value (1.0). Kept as a setting: the debrief tracks realistic vs actual, refit at ~40+ live suggestions.
 UPGRADE_SHRINK = 1.0
+# AI Squad replays (2026-12-08): 12 hits, all GW2-4, projected +10.5 over 5 GWs, actual -5.9 (before the -4); free
+# transfers +6.0 projected, +3.5 actual. No hits until there are a few GWs of evidence.
+HIT_FROM_GW = 6
 FT_VALUE = 1.5
 HIT_PTS = 4
 
@@ -611,9 +617,10 @@ def realistic_gain(gain_per_gw: float, out, horizon: int, ban_part: float = 0.0)
     return round(per, 2), round(per * horizon, 1), replacing
 
 
-def ft_plan(sugg: pd.DataFrame, free: int) -> dict:
-    """Allocate free transfers to the recommendations worth making, best realistic total first.
-    Returns {(out_id, in_id): ("free" | "hit" | "roll", note)}."""
+def ft_plan(sugg: pd.DataFrame, free: int, next_gw: int | None = None) -> dict:
+    """Allocate free transfers to the recommendations worth making, best realistic total first. No hits before
+    HIT_FROM_GW (projections rest on too few games). Returns {(out_id, in_id): ("free" | "hit" | "roll", note)}."""
+    early = next_gw is not None and next_gw < HIT_FROM_GW
     plan, left = {}, int(free)
     if sugg is None or sugg.empty or "real_total" not in sugg.columns:
         return plan
@@ -623,8 +630,11 @@ def ft_plan(sugg: pd.DataFrame, free: int) -> dict:
         if left > 0 and (r.real_total >= FT_VALUE or (at_cap and r.real_total > 0)):
             plan[key] = ("free", "worth a free transfer" + (" (you're at the cap, so use it or lose it)" if at_cap and r.real_total < FT_VALUE else ""))
             left -= 1
-        elif r.real_total >= HIT_PTS + FT_VALUE:
+        elif r.real_total >= HIT_PTS + FT_VALUE and not early:
             plan[key] = ("hit", f"worth a −{HIT_PTS} hit: realistic gain {r.real_total:+.1f} beats {HIT_PTS} + a free transfer's ~{FT_VALUE:g}")
+        elif early and r.real_total >= HIT_PTS + FT_VALUE:
+            plan[key] = ("roll", f"would be worth a −{HIT_PTS} hit on paper ({r.real_total:+.1f}), but not before GW{HIT_FROM_GW}: "
+                                 f"early-season hits have lost points in the back-test")
         elif left > 0:
             plan[key] = ("roll", f"roll the transfer: realistic gain {r.real_total:+.1f} is less than a banked free transfer is worth (~{FT_VALUE:g})")
         else:
@@ -824,15 +834,16 @@ def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
         r.append(status + (f": {news}" if news else ""))
     if bench:
         return r
-    if p.minutes_share < SELL["minutes"]:
+    judged = float(getattr(p, "gws", n) or 0) >= MIN_GWS_JUDGE
+    if judged and p.minutes_share < SELL["minutes"]:
         r.append(f"starting only {p.minutes_share:.0%} of the last {n} GWs (60+ mins)")
-    if is_poor_form(p):
+    if judged and is_poor_form(p):
         rank = (f"bottom {max(1, round(p.pct_form * 100))}% of regular {p.position}s" if p.pct_form < SELL["form_pct"]
                 else f"under {SELL['form_ppg']:.1f} pts/GW")
         r.append(f"poor form: {p.pts_per_gw:.1f} pts/GW over the last {n} ({rank})")
     if p.n_fix == 0:
         r.append(f"no fixtures in the next {horizon} GWs")
-    elif p.pct_fixtures < SELL["fixtures_pct"]:
+    elif judged and p.pct_fixtures < SELL["fixtures_pct"]:
         blank = f", {horizon - int(p.n_fix)} blank" if p.n_fix < horizon else ""
         r.append(f"tough run for {p.team}: fixtures {_rel(p):.1f} vs their usual 3.0 over the next {horizon}{blank} ({_first_fixtures(p)})")
     return r
@@ -1357,6 +1368,20 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
         .merge(season, on="player_id", how="left")
         .merge(fx, on="team_id", how="left")
     )
+    past = last_season(data)
+    if len(past):
+        df = df.merge(past, on="player_id", how="left")
+        for c in past.columns[1:]:
+            df[c] = df[c].fillna(0)
+        # start share early in the season: last season's start rate counts PAST_MIN_K GWs' worth, fading to none by
+        # PAST_FADE_GWS, so one benching in GW1 doesn't read as "not a starter" (the observed share is kept)
+        fade = max(0.0, 1 - (next_gw - 1) / PAST_FADE_GWS)
+        k = PAST_MIN_K * fade * (df["past_90s"] > 0)
+        rate = (df["past_starts"] / 38).clip(0, 1)
+        g = pd.to_numeric(df.get("gws"), errors="coerce").fillna(0) if "gws" in df.columns else 0.0
+        ms = pd.to_numeric(df["minutes_share"], errors="coerce")
+        df["minutes_share_obs"] = ms
+        df["minutes_share"] = ((ms.fillna(0) * g + rate * k) / (g + k)).where(g + k > 0, ms).clip(0, 1)
     num = ["pts", "mins", "xgi", "apps", "pts_per_gw", "xgi_per_90", "minutes_share", "n_fix", "fixture_ease",
            "matches", "starts_n", "early_off", "p60"]
     num += [c for c in df.columns if c.startswith("l_")] + ["season_apps", "season_mins", "season_pts", "pts_trim", "returns"]
@@ -1364,8 +1389,11 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["season_ppg"] = (df["season_pts"] / df["season_apps"].where(df["season_apps"] > 0)).fillna(0)
     # Shrunk versions feed the projection only (shown figures and transfer rules keep the actual ones):
     # season pts/match towards his position's average; recent form towards his own shrunk season rate.
-    df["season_ppg_eb"] = eb(df["season_pts"], df["season_apps"], pos_prior(df, df["season_pts"], df["season_apps"]),
-                             EB_K["ppg"]).where(df["season_apps"] > 0, 0)
+    ppg_prior = pos_prior(df, df["season_pts"], df["season_apps"])
+    if "past_90s" in df.columns:   # his own last-season pts per appearance (~0.92 x per 90) instead of the position's
+        ppg_prior = with_past(ppg_prior, df, df["past_pts"] / df["past_90s"].where(df["past_90s"] > 0) * 0.92)
+    df["season_ppg_eb"] = eb(df["season_pts"], df["season_apps"], ppg_prior, EB_K["ppg"]).where(
+        (df["season_apps"] > 0) | (df.get("past_90s", 0) > 0), 0)
     gws_f = pd.to_numeric(df["gws"], errors="coerce").fillna(0) if "gws" in df.columns else pd.Series(0.0, index=df.index)
     if FORM_PER_APP and "pts_trim_app" in df.columns:
         # projections apply the chance of playing separately, so recent form here is per GW he played
@@ -1485,6 +1513,12 @@ CS_PTS = {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0}
 # player rates, the league average for team rates, his own (shrunk) season rate for recent form.
 EB_STRENGTH = 1.0
 TEAM_PRIOR = 1.0   # xG/xA shrink towards the position average x his team's attack rating (0 = league-wide average)
+# Last season as the prior (FPL's history_past, known before GW1): each player's own rates replace the position
+# average as the starting point the shrinkage pulls towards, weighted by how much he played last season.
+LAST_SEASON_PRIOR = True
+PAST_K = 10.0          # last season's rates count fully once he played ~PAST_K x 90 mins x 3 (weight = 90s / (90s + PAST_K))
+PAST_MIN_K = 3.0       # GWs' worth of last season's start rate mixed into the start share, fading out ...
+PAST_FADE_GWS = 8      # ... linearly over the first PAST_FADE_GWS GWs (by then this season's minutes decide)
 FORM_PER_APP = True   # recent form for projections per GW played (the chance of playing is applied separately)
 EB_K = {"per90": 6.0, "per_match": 6.0, "team": 4.0, "ppg": 4.0, "form": 2.0}
 
@@ -1496,6 +1530,30 @@ def eb(total, n, prior, k):
     n = pd.to_numeric(n, errors="coerce").fillna(0)
     denom = n + k
     return ((total + prior * k) / denom.where(denom > 0)).fillna(prior if not isinstance(prior, pd.Series) else prior)
+
+
+def last_season(data: dict) -> pd.DataFrame:
+    """Per player, his most recent past Premier League season (FPL history_past): past_mins, past_90s, past_pts,
+    past_xg, past_xa, past_starts. Empty if the extract hasn't stored it or LAST_SEASON_PRIOR is off."""
+    past = data.get("player_history_past")
+    cols = ["player_id", "past_mins", "past_90s", "past_pts", "past_xg", "past_xa", "past_starts"]
+    if not LAST_SEASON_PRIOR or past is None or not len(past) or "season_name" not in past.columns:
+        return pd.DataFrame(columns=cols)
+    p = past[past["season_name"] == past["season_name"].max()].copy()
+    num = lambda c: pd.to_numeric(p[c], errors="coerce").fillna(0) if c in p.columns else 0.0
+    out = pd.DataFrame({"player_id": p["player_id"], "past_mins": num("minutes"), "past_pts": num("total_points"),
+                        "past_xg": num("expected_goals"), "past_xa": num("expected_assists"), "past_starts": num("starts")})
+    out["past_90s"] = out["past_mins"] / 90
+    return out.drop_duplicates("player_id")[cols]
+
+
+def with_past(prior: pd.Series, df: pd.DataFrame, past_rate: pd.Series) -> pd.Series:
+    """Blend a position prior towards his own last-season rate, by how much he played last season."""
+    if "past_90s" not in df.columns:
+        return prior
+    n = pd.to_numeric(df["past_90s"], errors="coerce").fillna(0)
+    w = n / (n + PAST_K)
+    return prior * (1 - w) + pd.to_numeric(past_rate, errors="coerce").fillna(0) * w
 
 
 def pos_prior(df: pd.DataFrame, total: pd.Series, n: pd.Series) -> pd.Series:
@@ -1531,6 +1589,9 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
         if TEAM_PRIOR and col in ("expected_goals", "expected_assists") and "team_att" in df.columns:
             # attacking rates shrink towards the position average *at a club with his team's attack*
             prior = prior * df["team_att"].clip(0.5, 2.0) ** TEAM_PRIOR
+        past_col = {"expected_goals": "past_xg", "expected_assists": "past_xa"}.get(col)
+        if past_col and past_col in df.columns:   # ... or towards his own last-season rate
+            prior = with_past(prior, df, df[past_col] / df["past_90s"].where(df["past_90s"] > 0))
         return eb(df[col], nineties, prior, EB_K["per90"])
 
     def per_match(col):  # per-appearance rate, shrunk to his position's average by appearances
