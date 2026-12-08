@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Minutes model (review #2)**: back-tested options; adopted hybrid (recent start share × injury-return cut; clean sheets on shrunk 60+ rate). No congestion effect found. Model version 6. *(2026-12-08)*
 - [x] **Empirical-Bayes shrinkage + per-position calibration** (statistical review #1): player/team rates shrunk to position/league priors; calibration line per position; thresholds scaled per position. Model version 5. *(2026-12-08)*
 - [x] **Penalties & set pieces**: PEN / PEN 2 / PEN (STAND-IN) / SP tags, Compare rows; stand-in taker gets expected penalty points weighted by the first choice's chance of missing (established takers already priced in via xG). Model version 4. *(2026-12-08)*
 - [x] **60-minute line**: starts, played 60+ %, subbed before 60', avg mins per start (per match); clean-sheet part of the model scaled by 60+ share; EARLY SUB tag; player clean-sheet chance in Compare; Best XI reasons. Model version 3 (back-test rebuilds). *(2026-12-07)*
@@ -82,8 +83,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
-- [ ] **Next: minutes model**: start probability and expected minutes, shrunk to season rate; congestion and injury-return adjustments.
-- [ ] Transfers: shrink the chosen candidate's gain ("best of many" effect); value of banking a free transfer.
+- [ ] **Next: transfers**: shrink the chosen candidate's gain ("best of many" effect); value of banking a free transfer.
 - [ ] Optional cap on signings' ban risk (e.g. "avoid signings with >60% ban chance") if the expected-cost approach feels too relaxed.
 - [ ] Rotation risk (cup/European congestion) as a small projection cut rather than only a tag.
 - [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).

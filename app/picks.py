@@ -596,9 +596,77 @@ def cal_slope(position) -> float:
     return cal_line(position)[1] if CALIBRATION else 1.0
 
 
+# Minutes model (LEARNING.md 2026-12-08, back-test GW1-14, 3,770 player-matches). What the data showed:
+# - start chance: last 5 matches blended with the season rate (k = 3) beats either alone, but is overconfident
+#   at both ends, so it's corrected: actual ≈ 0.24 + 0.64 x blend (Brier 0.188 -> 0.176)
+# - 60+ mins once he starts: his own record predicts worse than the position average, so it's shrunk hard
+#   (k = 20 starts) to DEF 94% / FWD 93% / MID 91% / GKP 100%
+# - regulars who missed their last 2 matches started only 20% of the next (58% predicted): x RETURN_FACTOR
+#   (0.5, cautious, since live injury flags already catch players still injured)
+# - congestion (cup/European game within 4 days): no rotation effect found, so no adjustment
+# Adopted: "hybrid" (recent start share x injury-return cut; clean sheets on the shrunk 60+ rate). The full model
+# (start-chance blend + correction) had better-calibrated start chances but ranked players worse (0.296 vs 0.313):
+# lifting every fringe player to a 24%+ start chance pushes good-but-benched players up. Back-test, unconditional
+# points, 4,038 player-GWs: ranking 0.313 -> 0.316, rank corr 0.405 -> 0.414, spotting 60+ (AUC) 0.765 -> 0.769.
+MINUTES_MODEL = "hybrid"   # False = recent start share only; True = full minutes model
+START_K = 3.0
+START_CAL = (0.24, 0.64)            # intercept, slope
+P60_K = 20.0
+SUB_K = 5.0
+RETURN_FACTOR = 0.5
+
+
+def minutes_model(history: pd.DataFrame, players: pd.DataFrame, fixtures: pd.DataFrame) -> pd.DataFrame:
+    """Per player (from his club's league matches since he joined): p_start, p60_start (60+ given a start),
+    p_sub (comes on when not starting), returning (missed his last 2), play_exp (expected appearance, 60+ = 1,
+    under 60 = 1/2, as FPL appearance points work) and p60_exp (chance of 60+, needed for clean sheets)."""
+    h = history.copy()
+    mins = pd.to_numeric(h["minutes"], errors="coerce").fillna(0)
+    started = (pd.to_numeric(h["starts"], errors="coerce").fillna(0) > 0) if "starts" in h.columns else mins >= 60
+    h = h.assign(mins=mins, st=started.astype(float), m60=(mins >= 60).astype(float), app=(mins > 0).astype(float))
+    h = h.sort_values(["player_id", "kickoff_time" if "kickoff_time" in h.columns else "gameweek"])
+    g = h.groupby("player_id")
+    tot = g.agg(n=("st", "size"), starts=("st", "sum"), m60=("m60", "sum"), apps=("app", "sum"))
+    tail = g.tail(5).groupby("player_id").agg(r_n=("st", "size"), r_starts=("st", "sum"))
+    last2 = g.tail(2).groupby("player_id").agg(l2_n=("app", "size"), l2_apps=("app", "sum"))
+    m = players[["player_id", "position"]].set_index("player_id").join(tot).join(tail).join(last2).fillna(0)
+    season = (m["starts"] / m["n"].where(m["n"] > 0)).fillna(0)
+    blend = ((m["r_starts"] + season * START_K) / (m["r_n"] + START_K).where(m["r_n"] + START_K > 0)).fillna(0)
+    p_start = (START_CAL[0] + START_CAL[1] * blend).where(m["n"] > 0, 0).clip(0, 1)
+    returning = (m["l2_n"] >= 2) & (m["l2_apps"] == 0) & (season >= 0.5)
+    p_start = p_start.where(~returning, p_start * RETURN_FACTOR)
+    # 60+ given a start, heavily shrunk to the position average
+    pos = m["position"].astype(object)
+    pos_rate = (m.groupby(pos)["m60"].sum() / m.groupby(pos)["starts"].sum().replace(0, np.nan)).clip(upper=1).fillna(0.93)
+    prior60 = pos.map(pos_rate).astype(float)
+    p60s = ((m["m60"] + prior60 * P60_K) / (m["starts"] + P60_K)).clip(0, 1)
+    # comes off the bench when not starting
+    subs, nonstart = (m["apps"] - m["starts"]).clip(lower=0), (m["n"] - m["starts"]).clip(lower=0)
+    sub_prior = pos.map((subs.groupby(pos).sum() / nonstart.groupby(pos).sum().replace(0, np.nan)).fillna(0.2)).astype(float)
+    p_sub = ((subs + sub_prior * SUB_K) / (nonstart + SUB_K)).clip(0, 1)
+    out = pd.DataFrame({"p_start": p_start, "p60_start": p60s, "p_sub": p_sub, "returning": returning})
+    out["play_exp"] = out["p_start"] * (out["p60_start"] + 0.5 * (1 - out["p60_start"])) + (1 - out["p_start"]) * out["p_sub"] * 0.5
+    out["p60_exp"] = out["p_start"] * out["p60_start"]
+    return out.round(3).reset_index()
+
+
+def minutes_cols(df: pd.DataFrame) -> tuple[pd.Series, pd.Series | None]:
+    """(expected appearance, chance of 60+) for projections, by MINUTES_MODEL:
+    False: recent start share and recent 60+ rate; True: full minutes model;
+    "hybrid": recent start share x injury-return cut, chance of 60+ = that x shrunk 60+-given-start rate."""
+    if MINUTES_MODEL == "hybrid" and "p60_start" in df.columns:
+        ret = df["returning"].fillna(False).astype(bool) if "returning" in df.columns else False
+        play = df["minutes_share"].clip(0, 1) * np.where(ret, RETURN_FACTOR, 1.0)
+        return pd.Series(play, index=df.index), (play * df["p60_start"].fillna(0.93)).clip(0, 1)
+    if MINUTES_MODEL and "play_exp" in df.columns:
+        return df["play_exp"].fillna(0).clip(0, 1), df.get("p60_exp")
+    return df["minutes_share"].clip(0, 1), df.get("p60")
+
+
 def play_factor(df: pd.DataFrame) -> pd.Series:
-    """Chance he plays: start share x chance of playing (as used in underlying_points)."""
-    play = df["minutes_share"].clip(0, 1)
+    """Chance he plays (expected appearance) x chance of playing from FPL's injury flag. Uses the minutes model
+    (play_exp) when available, else the recent start share."""
+    play, _ = minutes_cols(df)
     chance = df["chance_of_playing_next_round"].where(~df["available"])
     return play * (chance.fillna(100) / 100).where(~df["available"], 1)
 MIN_WINS = 3           # replacement must be clearly better on at least this many of the compared stats
@@ -1131,6 +1199,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     last_finished, next_gw = gw_context(data["gameweeks"])
 
     form = recent_form(data["player_gw_history"], last_played_gw(data["player_gw_history"]), n)
+    form = form.merge(minutes_model(data["player_gw_history"], data["players"], data["fixtures"]), on="player_id", how="outer")
     hist = data["player_gw_history"]
     season = hist.groupby("player_id").agg(
         season_apps=("minutes", lambda m: int((m > 0).sum())),
@@ -1363,18 +1432,19 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
 
 def underlying_points(df: pd.DataFrame) -> pd.Series:
     """Expected pts/GW ignoring fixtures: 50% underlying model + 35% robust recent form + 15% season
-    pts/match, x likelihood of playing. FPL form is not used (one haul inflates it)."""
+    pts/match, x expected appearance (minutes model) x injury-flag chance. FPL form is not used (one haul
+    inflates it)."""
     recent = df["pts_trim_eb"] if "pts_trim_eb" in df.columns else df["pts_trim"]
     season = df["season_ppg_eb"] if "season_ppg_eb" in df.columns else df["season_ppg"]
     base = BLEND["model"] * df["model_ppm"] + BLEND["recent"] * recent + BLEND["season"] * season
-    play = df["minutes_share"].clip(0, 1)
+    play, p60 = minutes_cols(df)
     chance = df["chance_of_playing_next_round"].where(~df["available"])
     fit = (chance.fillna(100) / 100).where(~df["available"], 1)
     out = base * play * fit
-    # Clean-sheet points only come with 60+ minutes: the model's clean-sheet part scales with how often he
-    # reaches 60 (p60), not with the blended appearance share (which counts a sub-60 game as half).
-    if {"model_cs", "p60"} <= set(df.columns):
-        p60 = df["p60"].fillna(df["minutes_share"]).clip(0, 1)
+    # Clean-sheet points only come with 60+ minutes: the model's clean-sheet part scales with the chance of
+    # 60+, not with the expected appearance (a sub-60 game counts half).
+    if "model_cs" in df.columns and p60 is not None:
+        p60 = p60.fillna(df["minutes_share"]).clip(0, 1)
         out = out + BLEND["model"] * df["model_cs"] * (p60 - play) * fit
     return out.clip(lower=0).round(2)
 

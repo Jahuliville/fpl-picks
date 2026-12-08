@@ -148,3 +148,34 @@ are mostly the clean-sheet lottery, so treat keeper picks as cheap and fixture-d
 **Transfers (watch):** suggestions GW5–14 under model 5: 23, predicted +1.34 vs actual +0.78 pts/GW, 52% won (model 2:
 25, +1.20 vs +0.92, 60%). Within noise (±0.4 on ~24 suggestions), but the overstatement is the "best of many" effect,
 which is review item #4. GW15 plan unchanged (same four transfers, captain Haaland). `MODEL_VERSION` 5.
+
+---
+
+## 2026-12-08 · Minutes model (review #2)
+
+**Evidence (GW1–14, 3,770 player-matches of players who'd started before):**
+- **Start chance:** the last 5 matches blended with the season rate (k = 3) beat either alone (Brier 0.1793 vs 0.1824
+  last-5), but it's overconfident at both ends (predicted 100% → 90% actual; 14% → 32%). Correction
+  0.24 + 0.64× gives Brier 0.188 → 0.176.
+- **60+ given a start:** a player's own record predicts *worse* than the position average (Brier 0.079 vs 0.065):
+  early subs are mostly match-specific. Shrunk hard (k = 20) to DEF 94%, FWD 93%, MID 91%, GKP 100%. The EARLY SUB
+  tag stays as information; it's weak as a predictor.
+- **Congestion: no effect.** Regulars started 86.6% around midweek cup/European games vs 84.9% otherwise. The
+  ROTATION tag is information only; no projection cut.
+- **Injury returns: strong.** Regulars who missed their last 2 matches started 20% of the next (58% predicted).
+
+**What ranked best** (unconditional expected points vs actual, 4,038 player-GWs):
+
+| Version | Ranking | Rank corr | AUC for 60+ |
+|---|---|---|---|
+| Current (recent start share) | 0.313 | 0.405 | 0.765 |
+| Full model with start correction | 0.296 | 0.381 | 0.743 |
+| Full model, no correction | 0.310 | 0.403 | 0.768 |
+| **Hybrid: current × return cut, shrunk 60+ for clean sheets** | **0.316** | **0.414** | **0.769** |
+
+The better-calibrated start chances ranked *worse*: lifting every fringe player to a 24%+ start chance pushes
+good-but-benched players up. Calibration and ranking are different goals, and ranking drives the decisions.
+**Adopted: hybrid**, return cut 0.5 (0.35 was marginally better but includes players still injured, whom live
+flags already catch). `MODEL_VERSION` 6. GW15 plan unchanged.
+
+**Re-check once live data builds up:** refit the return cut and start correction using weeks *with* injury flags.
