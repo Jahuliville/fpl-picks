@@ -1,32 +1,32 @@
 {
   "gameweek": 13,
   "source": "backtest",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": {
-    "slope": 0.49694447546917425,
-    "intercept": 2.138903484438971,
-    "n": 1428,
+    "slope": 0.46716640667324444,
+    "intercept": 2.203113625303727,
+    "n": 1290,
     "through_gw": 12,
     "by_pos": {
       "DEF": {
-        "slope": 0.5329885678120189,
-        "intercept": 1.981932797639115,
-        "n": 544
+        "slope": 0.5262558682068466,
+        "intercept": 1.9873010982033217,
+        "n": 491
       },
       "FWD": {
-        "slope": 0.6465058328332354,
-        "intercept": 2.152644200611542,
-        "n": 133
+        "slope": 0.5782156154296698,
+        "intercept": 2.294521762648938,
+        "n": 115
       },
       "GKP": {
-        "slope": 0.23389139887736488,
-        "intercept": 2.9107175610589064,
-        "n": 177
+        "slope": 0.2732904265850842,
+        "intercept": 2.738448889553298,
+        "n": 170
       },
       "MID": {
-        "slope": 0.33706768669215914,
-        "intercept": 2.660378101752225,
-        "n": 574
+        "slope": 0.3123145535055311,
+        "intercept": 2.715008623073226,
+        "n": 514
       }
     }
   },
@@ -57,8 +57,8 @@
     124,
     268,
     79,
-    166,
-    411
+    411,
+    166
   ],
   "bench": [
     504,
@@ -67,31 +67,31 @@
     572
   ],
   "captain": 79,
-  "vice": 166,
-  "xi_pts": 57.2,
+  "vice": 411,
+  "xi_pts": 56.1,
   "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 8,
-      "in": 31,
-      "gain": 1.46,
-      "real_gain": 1.46,
+      "in": 334,
+      "gain": 1.36,
+      "real_gain": 1.36,
       "replacing": false,
       "out_name": "Calafiori",
-      "in_name": "Konsa",
-      "alt_in": 334
+      "in_name": "Muharemovi\u0107",
+      "alt_in": 31
     },
     {
       "kind": "needed",
       "out": 268,
       "in": 453,
-      "gain": 0.38,
-      "real_gain": 0.38,
+      "gain": 0.39,
+      "real_gain": 0.39,
       "replacing": false,
       "out_name": "King",
       "in_name": "Barnes",
-      "alt_in": null
+      "alt_in": 542
     }
   ]
 }

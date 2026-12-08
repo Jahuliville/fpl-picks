@@ -1,145 +1,64 @@
 {
  "gameweek": 2,
- "model_version": 11,
- "ai_version": 2,
+ "model_version": 12,
+ "ai_version": 3,
  "transfers": [
   {
-   "out": 1,
-   "in": 572,
-   "out_name": "Raya",
-   "in_name": "Tzolakis"
-  },
-  {
-   "out": 497,
-   "in": 385,
-   "out_name": "Dubravka",
-   "in_name": "Trafford"
-  },
-  {
    "out": 4,
-   "in": 279,
-   "out_name": "Gabriel",
-   "in_name": "Ajayi"
-  },
-  {
-   "out": 204,
    "in": 586,
-   "out_name": "Mitchell",
-   "in_name": "Mendy"
-  },
-  {
-   "out": 229,
-   "in": 115,
-   "out_name": "Tarkowski",
-   "in_name": "De Cuyper"
-  },
-  {
-   "out": 388,
-   "in": 88,
-   "out_name": "Gu\u00e9hi",
-   "in_name": "Kayode"
-  },
-  {
-   "out": 498,
-   "in": 10,
-   "out_name": "Senesi",
-   "in_name": "White"
-  },
-  {
-   "out": 13,
-   "in": 367,
-   "out_name": "Rice",
-   "in_name": "Gakpo"
-  },
-  {
-   "out": 397,
-   "in": 154,
-   "out_name": "Semenyo",
-   "in_name": "Palmer"
-  },
-  {
-   "out": 481,
-   "in": 123,
-   "out_name": "Anderson",
-   "in_name": "Hinshelwood"
-  },
-  {
-   "out": 426,
-   "in": 565,
-   "out_name": "B.Fernandes",
-   "in_name": "M.Sangar\u00e9"
-  },
-  {
-   "out": 480,
-   "in": 335,
-   "out_name": "Gibbs-White",
-   "in_name": "Stach"
-  },
-  {
-   "out": 106,
-   "in": 316,
-   "out_name": "Thiago",
-   "in_name": "Emersonn"
-  },
-  {
-   "out": 664,
-   "in": 249,
-   "out_name": "Salia",
-   "in_name": "Barry"
-  },
-  {
-   "out": 528,
-   "in": 165,
-   "out_name": "Scarlett",
-   "in_name": "Jo\u00e3o Pedro"
+   "out_name": "Gabriel",
+   "in_name": "Mendy",
+   "sell": 8.0,
+   "buy": 4.0,
+   "real_total": 13.4,
+   "kind": "free"
   }
  ],
  "hits": 0,
- "chip": "wildcard",
+ "chip": null,
  "ft_before": 1,
- "chip_why": "9 transfers recommended vs 1 free: rebuild now instead of taking hits",
  "xi": [
-  572,
-  115,
+  1,
   586,
-  279,
-  88,
-  123,
-  367,
-  154,
-  335,
-  565,
-  165
+  388,
+  498,
+  229,
+  426,
+  13,
+  397,
+  480,
+  481,
+  106
  ],
  "bench": [
-  10,
-  316,
-  249,
-  385
+  204,
+  528,
+  664,
+  497
  ],
- "captain": 115,
- "vice": 586,
- "predicted": 70.5,
+ "captain": 586,
+ "vice": 388,
+ "predicted": 51.0,
  "squad": {
-  "279": 4.0,
-  "586": 4.0,
-  "572": 4.5,
-  "316": 5.5,
-  "249": 5.5,
-  "367": 7.0,
-  "154": 9.5,
-  "385": 5.0,
-  "115": 4.5,
-  "165": 7.5,
-  "123": 6.0,
-  "88": 4.5,
-  "10": 5.5,
-  "565": 5.5,
-  "335": 6.0
+  "1": 6.0,
+  "13": 7.5,
+  "106": 8.0,
+  "204": 4.5,
+  "229": 6.0,
+  "388": 6.0,
+  "397": 8.5,
+  "481": 6.5,
+  "426": 12.0,
+  "664": 4.5,
+  "480": 8.0,
+  "497": 4.0,
+  "498": 6.0,
+  "528": 4.5,
+  "586": 4.0
  },
- "bank": 15.5,
+ "bank": 4.0,
  "chips": {
-  "wildcard1": "used GW2",
+  "wildcard1": "available",
   "wildcard2": "available",
   "freehit1": "available",
   "freehit2": "available",
@@ -148,6 +67,6 @@
   "3xc1": "available",
   "3xc2": "available"
  },
- "ft_after": 2,
+ "ft_after": 1,
  "source": "backtest"
 }

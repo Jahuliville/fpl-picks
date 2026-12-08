@@ -1,27 +1,22 @@
 {
   "gameweek": 9,
   "source": "backtest",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": {
-    "slope": 0.3784425877315577,
-    "intercept": 2.6306618199532688,
-    "n": 871,
+    "slope": 0.32150508560743307,
+    "intercept": 2.7935050151029874,
+    "n": 733,
     "through_gw": 8,
     "by_pos": {
       "DEF": {
-        "slope": 0.3194266891425623,
-        "intercept": 2.919728393117239,
-        "n": 331
-      },
-      "GKP": {
-        "slope": 0.09393667190478792,
-        "intercept": 3.5546725075721066,
-        "n": 105
+        "slope": 0.26770441197944644,
+        "intercept": 3.140668222771805,
+        "n": 278
       },
       "MID": {
-        "slope": 0.25254156225371027,
-        "intercept": 2.929911653884927,
-        "n": 353
+        "slope": 0.2055305895857968,
+        "intercept": 3.054604524851361,
+        "n": 293
       }
     }
   },
@@ -63,26 +58,26 @@
   ],
   "captain": 411,
   "vice": 504,
-  "xi_pts": 52.1,
+  "xi_pts": 52.0,
   "formation": "5-3-2",
   "transfers": [
     {
       "kind": "needed",
       "out": 94,
       "in": 68,
-      "gain": 1.13,
-      "real_gain": 1.13,
+      "gain": 1.04,
+      "real_gain": 1.04,
       "replacing": false,
       "out_name": "Schade",
       "in_name": "Tavernier",
-      "alt_in": null
+      "alt_in": 427
     },
     {
       "kind": "needed",
       "out": 449,
       "in": 115,
-      "gain": 0.76,
-      "real_gain": 0.76,
+      "gain": 0.68,
+      "real_gain": 0.68,
       "replacing": false,
       "out_name": "Hall",
       "in_name": "De Cuyper",
@@ -90,24 +85,24 @@
     },
     {
       "kind": "needed",
-      "out": 569,
-      "in": 79,
-      "gain": 0.51,
-      "real_gain": 0.51,
+      "out": 268,
+      "in": 427,
+      "gain": 0.28,
+      "real_gain": 0.28,
       "replacing": false,
-      "out_name": "Gonzalo",
-      "in_name": "Evanilson",
+      "out_name": "King",
+      "in_name": "Mbeumo",
       "alt_in": null
     },
     {
       "kind": "needed",
-      "out": 268,
-      "in": 427,
-      "gain": 0.27,
-      "real_gain": 0.27,
+      "out": 569,
+      "in": 79,
+      "gain": 0.4,
+      "real_gain": 0.4,
       "replacing": false,
-      "out_name": "King",
-      "in_name": "Mbeumo",
+      "out_name": "Gonzalo",
+      "in_name": "Evanilson",
       "alt_in": null
     }
   ]

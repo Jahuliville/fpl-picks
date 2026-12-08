@@ -1,7 +1,7 @@
 {
   "gameweek": 3,
   "source": "backtest",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": null,
   "squad": [
     1,
@@ -30,70 +30,48 @@
     427,
     542,
     557,
-    165,
-    411
+    411,
+    165
   ],
   "bench": [
-    112,
     337,
+    112,
     194,
     497
   ],
   "captain": 426,
-  "vice": 165,
-  "xi_pts": 54.1,
+  "vice": 411,
+  "xi_pts": 53.6,
   "formation": "4-4-2",
   "transfers": [
     {
-      "kind": "needed",
+      "kind": "optional",
       "out": 112,
       "in": 279,
-      "gain": 3.64,
-      "real_gain": 3.64,
+      "gain": 3.4,
+      "real_gain": 3.4,
       "replacing": false,
       "out_name": "Van Hecke",
       "in_name": "Ajayi",
       "alt_in": 277
     },
     {
-      "kind": "needed",
-      "out": 557,
-      "in": 565,
-      "gain": 3.26,
-      "real_gain": 3.26,
-      "replacing": false,
-      "out_name": "Tzolis",
-      "in_name": "M.Sangar\u00e9",
-      "alt_in": 86
-    },
-    {
-      "kind": "needed",
+      "kind": "optional",
       "out": 337,
-      "in": 86,
-      "gain": 3.18,
-      "real_gain": 3.18,
+      "in": 544,
+      "gain": 1.86,
+      "real_gain": 1.86,
       "replacing": false,
       "out_name": "Aaronson",
-      "in_name": "Lewis-Potter",
-      "alt_in": null
+      "in_name": "Xhaka",
+      "alt_in": 591
     },
     {
-      "kind": "needed",
-      "out": 542,
-      "in": 454,
-      "gain": 2.17,
-      "real_gain": 2.17,
-      "replacing": false,
-      "out_name": "E.Le F\u00e9e",
-      "in_name": "Elanga",
-      "alt_in": 335
-    },
-    {
-      "kind": "needed",
+      "kind": "optional",
       "out": 1,
       "in": 572,
-      "gain": 1.83,
-      "real_gain": 1.83,
+      "gain": 1.74,
+      "real_gain": 1.74,
       "replacing": false,
       "out_name": "Raya",
       "in_name": "Tzolakis",

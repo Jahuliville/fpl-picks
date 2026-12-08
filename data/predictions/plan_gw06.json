@@ -1,22 +1,22 @@
 {
   "gameweek": 6,
   "source": "backtest",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": {
-    "slope": 0.38307187327534337,
-    "intercept": 2.6923450091103023,
-    "n": 441,
+    "slope": 0.3330886976984506,
+    "intercept": 2.8814269986454475,
+    "n": 339,
     "through_gw": 5,
     "by_pos": {
       "DEF": {
-        "slope": 0.4099564549317055,
-        "intercept": 2.8185431500765388,
-        "n": 167
+        "slope": 0.28816493751816197,
+        "intercept": 3.3612460671871123,
+        "n": 131
       },
       "MID": {
-        "slope": 0.35830071172333366,
-        "intercept": 2.48441584072871,
-        "n": 184
+        "slope": 0.32977992876156265,
+        "intercept": 2.541977509818066,
+        "n": 137
       }
     }
   },
@@ -39,45 +39,45 @@
   ],
   "xi": [
     1,
-    391,
-    8,
     173,
     334,
+    8,
+    391,
+    423,
     40,
     154,
-    557,
     411,
     165,
     464
   ],
   "bench": [
-    423,
+    557,
     565,
     337,
     497
   ],
   "captain": 411,
-  "vice": 391,
-  "xi_pts": 53.9,
-  "formation": "4-3-3",
+  "vice": 173,
+  "xi_pts": 52.0,
+  "formation": "5-2-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 337,
       "in": 124,
-      "gain": 2.86,
-      "real_gain": 2.86,
+      "gain": 2.12,
+      "real_gain": 2.12,
       "replacing": false,
       "out_name": "Aaronson",
       "in_name": "Gro\u00df",
-      "alt_in": null
+      "alt_in": 94
     },
     {
       "kind": "needed",
       "out": 565,
       "in": 94,
-      "gain": 1.32,
-      "real_gain": 1.32,
+      "gain": 1.21,
+      "real_gain": 1.21,
       "replacing": false,
       "out_name": "M.Sangar\u00e9",
       "in_name": "Schade",
@@ -85,14 +85,25 @@
     },
     {
       "kind": "optional",
-      "out": 334,
-      "in": 330,
-      "gain": 0.55,
-      "real_gain": 0.55,
+      "out": 391,
+      "in": 229,
+      "gain": 0.75,
+      "real_gain": 0.75,
       "replacing": false,
-      "out_name": "Muharemovi\u0107",
-      "in_name": "Bogle",
+      "out_name": "Gvardiol",
+      "in_name": "Tarkowski",
       "alt_in": null
+    },
+    {
+      "kind": "optional",
+      "out": 464,
+      "in": 346,
+      "gain": 0.61,
+      "real_gain": 0.61,
+      "replacing": false,
+      "out_name": "Wissa",
+      "in_name": "Calvert-Lewin",
+      "alt_in": 316
     }
   ]
 }

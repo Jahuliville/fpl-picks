@@ -1,25 +1,8 @@
 {
   "gameweek": 5,
   "source": "backtest",
-  "model_version": 11,
-  "calibration": {
-    "slope": 0.5370789187247991,
-    "intercept": 2.0552884363007595,
-    "n": 301,
-    "through_gw": 4,
-    "by_pos": {
-      "DEF": {
-        "slope": 0.55413841571426,
-        "intercept": 2.212482240355887,
-        "n": 117
-      },
-      "MID": {
-        "slope": 0.47676209716661666,
-        "intercept": 2.0267971998402587,
-        "n": 123
-      }
-    }
-  },
+  "model_version": 12,
+  "calibration": null,
   "squad": [
     1,
     8,
@@ -39,8 +22,8 @@
   ],
   "xi": [
     1,
-    8,
     112,
+    8,
     334,
     173,
     40,
@@ -58,52 +41,52 @@
   ],
   "captain": 411,
   "vice": 165,
-  "xi_pts": 55.2,
+  "xi_pts": 58.5,
   "formation": "4-4-2",
   "transfers": [
     {
       "kind": "needed",
       "out": 337,
       "in": 68,
-      "gain": 2.79,
-      "real_gain": 2.79,
+      "gain": 4.09,
+      "real_gain": 4.09,
       "replacing": false,
       "out_name": "Aaronson",
       "in_name": "Tavernier",
-      "alt_in": 124
+      "alt_in": null
     },
     {
       "kind": "needed",
       "out": 194,
       "in": 346,
-      "gain": 2.24,
-      "real_gain": 2.24,
+      "gain": 2.74,
+      "real_gain": 2.74,
       "replacing": false,
       "out_name": "Thomas-Asante",
       "in_name": "Calvert-Lewin",
-      "alt_in": 79
+      "alt_in": 316
     },
     {
       "kind": "needed",
       "out": 557,
-      "in": 124,
-      "gain": 1.44,
-      "real_gain": 1.44,
+      "in": 480,
+      "gain": 2.15,
+      "real_gain": 2.15,
       "replacing": false,
       "out_name": "Tzolis",
-      "in_name": "Gro\u00df",
-      "alt_in": 15
+      "in_name": "Gibbs-White",
+      "alt_in": 94
     },
     {
       "kind": "needed",
       "out": 334,
       "in": 330,
-      "gain": 1.14,
-      "real_gain": 1.14,
+      "gain": 1.79,
+      "real_gain": 1.79,
       "replacing": false,
       "out_name": "Muharemovi\u0107",
       "in_name": "Bogle",
-      "alt_in": 391
+      "alt_in": 388
     }
   ]
 }

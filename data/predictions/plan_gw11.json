@@ -1,32 +1,27 @@
 {
   "gameweek": 11,
   "source": "backtest",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": {
-    "slope": 0.5417155574822914,
-    "intercept": 1.9940643507626836,
-    "n": 1157,
+    "slope": 0.500732750414897,
+    "intercept": 2.0908760561976987,
+    "n": 1019,
     "through_gw": 10,
     "by_pos": {
       "DEF": {
-        "slope": 0.560317465234492,
-        "intercept": 2.0016074598145583,
-        "n": 439
-      },
-      "FWD": {
-        "slope": 0.8928769562189329,
-        "intercept": 1.119397634784508,
-        "n": 110
+        "slope": 0.5537563682531751,
+        "intercept": 2.017262016965476,
+        "n": 386
       },
       "GKP": {
-        "slope": 0.32958800304762365,
-        "intercept": 2.6242654552800104,
-        "n": 141
+        "slope": 0.38059992381910224,
+        "intercept": 2.406294001046402,
+        "n": 134
       },
       "MID": {
-        "slope": 0.3545927398055179,
-        "intercept": 2.518766465762439,
-        "n": 467
+        "slope": 0.312649162495012,
+        "intercept": 2.6201067911987437,
+        "n": 407
       }
     }
   },
@@ -57,8 +52,8 @@
     13,
     40,
     166,
-    79,
-    411
+    411,
+    79
   ],
   "bench": [
     449,
@@ -66,28 +61,28 @@
     94,
     497
   ],
-  "captain": 166,
-  "vice": 79,
-  "xi_pts": 62.7,
+  "captain": 504,
+  "vice": 166,
+  "xi_pts": 57.0,
   "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 94,
       "in": 68,
-      "gain": 1.29,
-      "real_gain": 1.29,
+      "gain": 1.2,
+      "real_gain": 1.2,
       "replacing": false,
       "out_name": "Schade",
       "in_name": "Tavernier",
-      "alt_in": 53
+      "alt_in": 542
     },
     {
       "kind": "needed",
       "out": 8,
       "in": 115,
-      "gain": 1.03,
-      "real_gain": 1.03,
+      "gain": 1.02,
+      "real_gain": 1.02,
       "replacing": false,
       "out_name": "Calafiori",
       "in_name": "De Cuyper",
@@ -96,13 +91,13 @@
     {
       "kind": "needed",
       "out": 268,
-      "in": 53,
-      "gain": 0.52,
-      "real_gain": 0.52,
+      "in": 542,
+      "gain": 0.45,
+      "real_gain": 0.45,
       "replacing": false,
       "out_name": "King",
-      "in_name": "Manzambi",
-      "alt_in": 542
+      "in_name": "E.Le F\u00e9e",
+      "alt_in": 427
     }
   ]
 }

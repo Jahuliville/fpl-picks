@@ -1,7 +1,7 @@
 {
   "gameweek": 4,
   "source": "backtest",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": null,
   "squad": [
     1,
@@ -35,54 +35,54 @@
   ],
   "bench": [
     423,
-    194,
     337,
+    194,
     497
   ],
   "captain": 411,
   "vice": 426,
-  "xi_pts": 56.2,
+  "xi_pts": 56.5,
   "formation": "4-4-2",
   "transfers": [
     {
       "kind": "needed",
       "out": 337,
-      "in": 69,
-      "gain": 3.41,
-      "real_gain": 3.41,
+      "in": 68,
+      "gain": 3.05,
+      "real_gain": 3.05,
       "replacing": false,
       "out_name": "Aaronson",
-      "in_name": "Scott",
-      "alt_in": 68
+      "in_name": "Tavernier",
+      "alt_in": 69
     },
     {
       "kind": "needed",
       "out": 557,
-      "in": 15,
-      "gain": 2.61,
-      "real_gain": 2.61,
+      "in": 69,
+      "gain": 2.13,
+      "real_gain": 2.13,
       "replacing": false,
       "out_name": "Tzolis",
-      "in_name": "\u00d8degaard",
-      "alt_in": 68
+      "in_name": "Scott",
+      "alt_in": null
     },
     {
       "kind": "needed",
       "out": 194,
       "in": 249,
-      "gain": 2.48,
-      "real_gain": 2.48,
+      "gain": 1.79,
+      "real_gain": 1.79,
       "replacing": false,
       "out_name": "Thomas-Asante",
       "in_name": "Barry",
-      "alt_in": null
+      "alt_in": 316
     },
     {
       "kind": "needed",
       "out": 1,
       "in": 572,
-      "gain": 1.67,
-      "real_gain": 1.67,
+      "gain": 1.62,
+      "real_gain": 1.62,
       "replacing": false,
       "out_name": "Raya",
       "in_name": "Tzolakis",
@@ -92,8 +92,8 @@
       "kind": "optional",
       "out": 112,
       "in": 279,
-      "gain": 2.23,
-      "real_gain": 2.23,
+      "gain": 2.11,
+      "real_gain": 2.11,
       "replacing": false,
       "out_name": "Van Hecke",
       "in_name": "Ajayi",

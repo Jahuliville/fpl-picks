@@ -1,27 +1,27 @@
 {
   "gameweek": 10,
   "source": "backtest",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": {
-    "slope": 0.444002142307601,
-    "intercept": 2.3581155207323925,
-    "n": 1016,
+    "slope": 0.3943901027154042,
+    "intercept": 2.4893690558086474,
+    "n": 878,
     "through_gw": 9,
     "by_pos": {
       "DEF": {
-        "slope": 0.46348202178307596,
-        "intercept": 2.3717921401661948,
-        "n": 387
+        "slope": 0.44439162203163407,
+        "intercept": 2.447164415974423,
+        "n": 334
       },
       "GKP": {
-        "slope": 0.19828973637187836,
-        "intercept": 3.128854132020406,
-        "n": 123
+        "slope": 0.2510253032701982,
+        "intercept": 2.9005058091996263,
+        "n": 116
       },
       "MID": {
-        "slope": 0.28798659377223984,
-        "intercept": 2.7617845871901037,
-        "n": 409
+        "slope": 0.23793705783795555,
+        "intercept": 2.894344620538355,
+        "n": 349
       }
     }
   },
@@ -51,8 +51,8 @@
     449,
     124,
     13,
-    166,
     411,
+    166,
     79
   ],
   "bench": [
@@ -62,16 +62,16 @@
     497
   ],
   "captain": 504,
-  "vice": 166,
-  "xi_pts": 54.9,
+  "vice": 411,
+  "xi_pts": 54.4,
   "formation": "5-2-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 94,
       "in": 53,
-      "gain": 1.39,
-      "real_gain": 1.39,
+      "gain": 1.23,
+      "real_gain": 1.23,
       "replacing": false,
       "out_name": "Schade",
       "in_name": "Manzambi",
@@ -81,8 +81,8 @@
       "kind": "needed",
       "out": 330,
       "in": 115,
-      "gain": 0.93,
-      "real_gain": 0.93,
+      "gain": 0.95,
+      "real_gain": 0.95,
       "replacing": false,
       "out_name": "Bogle",
       "in_name": "De Cuyper",
@@ -92,12 +92,12 @@
       "kind": "needed",
       "out": 268,
       "in": 68,
-      "gain": 0.5,
-      "real_gain": 0.5,
+      "gain": 0.44,
+      "real_gain": 0.44,
       "replacing": false,
       "out_name": "King",
       "in_name": "Tavernier",
-      "alt_in": 129
+      "alt_in": 427
     }
   ]
 }

@@ -1,32 +1,32 @@
 {
   "gameweek": 15,
   "source": "live",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": {
-    "slope": 0.47223307874831294,
-    "intercept": 2.188451670010854,
-    "n": 1701,
+    "slope": 0.45243964733455494,
+    "intercept": 2.2189235675469687,
+    "n": 1563,
     "through_gw": 14,
     "by_pos": {
       "DEF": {
-        "slope": 0.45581448111580325,
-        "intercept": 2.2418852697801714,
-        "n": 652
+        "slope": 0.44628003190287513,
+        "intercept": 2.2628498157483983,
+        "n": 599
       },
       "FWD": {
-        "slope": 0.6169691912939592,
-        "intercept": 2.1462227153821876,
-        "n": 153
+        "slope": 0.5716166207914077,
+        "intercept": 2.1918183127944055,
+        "n": 135
       },
       "GKP": {
-        "slope": 0.2550127167371581,
-        "intercept": 2.7918945994739177,
-        "n": 215
+        "slope": 0.28930425293296397,
+        "intercept": 2.642694790311206,
+        "n": 208
       },
       "MID": {
-        "slope": 0.39547934097703813,
-        "intercept": 2.401684909172081,
-        "n": 681
+        "slope": 0.3838380041169669,
+        "intercept": 2.402563280947102,
+        "n": 621
       }
     }
   },
@@ -68,15 +68,15 @@
   ],
   "captain": 411,
   "vice": 79,
-  "xi_pts": 54.6,
+  "xi_pts": 54.1,
   "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 268,
       "in": 183,
-      "gain": 1.92,
-      "real_gain": 1.92,
+      "gain": 1.89,
+      "real_gain": 1.89,
       "replacing": true,
       "out_name": "King",
       "in_name": "Rudoni",
@@ -86,41 +86,41 @@
       "kind": "needed",
       "out": 8,
       "in": 115,
-      "gain": 1.92,
-      "real_gain": 1.92,
+      "gain": 1.9,
+      "real_gain": 1.9,
       "replacing": false,
       "out_name": "Calafiori",
       "in_name": "De Cuyper",
-      "alt_in": 533
+      "alt_in": null
     },
     {
       "kind": "needed",
       "out": 166,
       "in": 346,
-      "gain": 1.04,
-      "real_gain": 1.04,
+      "gain": 1.03,
+      "real_gain": 1.03,
       "replacing": false,
       "out_name": "N.Jackson",
       "in_name": "Calvert-Lewin",
-      "alt_in": 249
+      "alt_in": null
     },
     {
       "kind": "needed",
       "out": 40,
       "in": 480,
-      "gain": 0.5,
-      "real_gain": 0.5,
+      "gain": 0.55,
+      "real_gain": 0.55,
       "replacing": false,
       "out_name": "Rogers",
       "in_name": "Gibbs-White",
-      "alt_in": 368
+      "alt_in": null
     },
     {
       "kind": "needed",
       "out": 1,
       "in": 109,
-      "gain": 0.41,
-      "real_gain": 0.41,
+      "gain": 0.44,
+      "real_gain": 0.44,
       "replacing": false,
       "out_name": "Raya",
       "in_name": "Verbruggen",

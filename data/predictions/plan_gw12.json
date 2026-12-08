@@ -1,32 +1,32 @@
 {
   "gameweek": 12,
   "source": "backtest",
-  "model_version": 11,
+  "model_version": 12,
   "calibration": {
-    "slope": 0.5015557455925542,
-    "intercept": 2.1357455181964133,
-    "n": 1288,
+    "slope": 0.4629355490926553,
+    "intercept": 2.230316256469397,
+    "n": 1150,
     "through_gw": 11,
     "by_pos": {
       "DEF": {
-        "slope": 0.5221022713814157,
-        "intercept": 2.054237769173246,
-        "n": 490
+        "slope": 0.5141952308584044,
+        "intercept": 2.067638243237558,
+        "n": 437
       },
       "FWD": {
-        "slope": 0.6640409948013607,
-        "intercept": 2.0870385499156887,
-        "n": 121
+        "slope": 0.5802456527293183,
+        "intercept": 2.2802151603465752,
+        "n": 103
       },
       "GKP": {
-        "slope": 0.2887273452633287,
-        "intercept": 2.7995528587229943,
-        "n": 159
+        "slope": 0.33306679705306774,
+        "intercept": 2.6110745913210613,
+        "n": 152
       },
       "MID": {
-        "slope": 0.3557990977793692,
-        "intercept": 2.564512799103572,
-        "n": 518
+        "slope": 0.3137825491937901,
+        "intercept": 2.676763710450939,
+        "n": 458
       }
     }
   },
@@ -68,15 +68,15 @@
   ],
   "captain": 166,
   "vice": 79,
-  "xi_pts": 58.3,
+  "xi_pts": 57.2,
   "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 94,
       "in": 68,
-      "gain": 1.44,
-      "real_gain": 1.44,
+      "gain": 1.34,
+      "real_gain": 1.34,
       "replacing": false,
       "out_name": "Schade",
       "in_name": "Tavernier",
@@ -86,8 +86,8 @@
       "kind": "needed",
       "out": 268,
       "in": 366,
-      "gain": 0.78,
-      "real_gain": 0.78,
+      "gain": 0.71,
+      "real_gain": 0.71,
       "replacing": false,
       "out_name": "King",
       "in_name": "Wirtz",
@@ -96,13 +96,13 @@
     {
       "kind": "optional",
       "out": 449,
-      "in": 60,
-      "gain": 0.92,
-      "real_gain": 0.92,
+      "in": 115,
+      "gain": 0.98,
+      "real_gain": 0.98,
       "replacing": false,
       "out_name": "Hall",
-      "in_name": "Hill",
-      "alt_in": 115
+      "in_name": "De Cuyper",
+      "alt_in": 60
     }
   ]
 }
