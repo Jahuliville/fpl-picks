@@ -1,7 +1,7 @@
 {
   "gameweek": 3,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": null,
   "squad": [
     1,
@@ -28,45 +28,71 @@
     423,
     426,
     427,
-    557,
     542,
-    411,
-    165
+    557,
+    165,
+    411
   ],
   "bench": [
+    194,
     337,
     112,
-    194,
     497
   ],
-  "captain": 8,
-  "vice": 426,
-  "xi_pts": 79.7,
+  "captain": 426,
+  "vice": 8,
+  "xi_pts": 52.2,
   "formation": "4-4-2",
   "transfers": [
     {
       "kind": "needed",
       "out": 112,
       "in": 279,
-      "gain": 9.47,
+      "gain": 3.45,
+      "real_gain": 3.45,
+      "replacing": false,
       "out_name": "Van Hecke",
       "in_name": "Ajayi"
     },
     {
       "kind": "needed",
-      "out": 542,
-      "in": 565,
-      "gain": 8.99,
-      "out_name": "E.Le F\u00e9e",
-      "in_name": "M.Sangar\u00e9"
+      "out": 557,
+      "in": 335,
+      "gain": 3.06,
+      "real_gain": 3.06,
+      "replacing": false,
+      "out_name": "Tzolis",
+      "in_name": "Stach"
     },
     {
       "kind": "needed",
       "out": 337,
       "in": 86,
-      "gain": 8.75,
+      "gain": 2.66,
+      "real_gain": 2.66,
+      "replacing": false,
       "out_name": "Aaronson",
       "in_name": "Lewis-Potter"
+    },
+    {
+      "kind": "needed",
+      "out": 542,
+      "in": 565,
+      "gain": 2.3,
+      "real_gain": 2.3,
+      "replacing": false,
+      "out_name": "E.Le F\u00e9e",
+      "in_name": "M.Sangar\u00e9"
+    },
+    {
+      "kind": "needed",
+      "out": 1,
+      "in": 572,
+      "gain": 1.87,
+      "real_gain": 1.87,
+      "replacing": false,
+      "out_name": "Raya",
+      "in_name": "Tzolakis"
     }
   ]
 }

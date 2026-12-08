@@ -1,7 +1,7 @@
 {
   "gameweek": 2,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": null,
   "squad": [
     1,
@@ -22,75 +22,97 @@
   ],
   "xi": [
     1,
+    112,
+    173,
     8,
     334,
-    173,
+    542,
+    337,
     557,
     427,
-    542,
-    426,
-    337,
-    165,
-    411
+    194,
+    165
   ],
   "bench": [
+    426,
+    411,
     423,
-    194,
-    112,
     497
   ],
-  "captain": 165,
-  "vice": 8,
-  "xi_pts": 72.3,
-  "formation": "3-5-2",
+  "captain": 112,
+  "vice": 194,
+  "xi_pts": 78.0,
+  "formation": "4-4-2",
   "transfers": [
     {
       "kind": "needed",
-      "out": 112,
-      "in": 115,
-      "gain": 22.39,
-      "out_name": "Van Hecke",
-      "in_name": "De Cuyper"
+      "out": 426,
+      "in": 335,
+      "gain": 3.17,
+      "real_gain": 3.17,
+      "replacing": false,
+      "out_name": "B.Fernandes",
+      "in_name": "Stach"
     },
     {
       "kind": "needed",
       "out": 542,
-      "in": 123,
-      "gain": 15.41,
+      "in": 68,
+      "gain": 2.46,
+      "real_gain": 2.46,
+      "replacing": false,
       "out_name": "E.Le F\u00e9e",
-      "in_name": "Hinshelwood"
-    },
-    {
-      "kind": "needed",
-      "out": 426,
-      "in": 367,
-      "gain": 13.84,
-      "out_name": "B.Fernandes",
-      "in_name": "Gakpo"
+      "in_name": "Tavernier"
     },
     {
       "kind": "needed",
       "out": 427,
-      "in": 565,
-      "gain": 9.89,
+      "in": 454,
+      "gain": 2.26,
+      "real_gain": 2.26,
+      "replacing": false,
       "out_name": "Mbeumo",
-      "in_name": "M.Sangar\u00e9"
+      "in_name": "Elanga"
+    },
+    {
+      "kind": "needed",
+      "out": 557,
+      "in": 123,
+      "gain": 2.16,
+      "real_gain": 2.16,
+      "replacing": false,
+      "out_name": "Tzolis",
+      "in_name": "Hinshelwood"
+    },
+    {
+      "kind": "needed",
+      "out": 8,
+      "in": 586,
+      "gain": 2.17,
+      "real_gain": 2.17,
+      "replacing": false,
+      "out_name": "Calafiori",
+      "in_name": "Mendy"
     },
     {
       "kind": "needed",
       "out": 411,
       "in": 316,
-      "gain": 6.08,
+      "gain": 1.75,
+      "real_gain": 1.75,
+      "replacing": false,
       "out_name": "Haaland",
       "in_name": "Emersonn"
     },
     {
-      "kind": "optional",
+      "kind": "needed",
       "out": 1,
-      "in": 385,
-      "gain": 2.95,
+      "in": 572,
+      "gain": 1.56,
+      "real_gain": 1.56,
+      "replacing": false,
       "out_name": "Raya",
-      "in_name": "Trafford"
+      "in_name": "Tzolakis"
     }
   ]
 }

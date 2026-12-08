@@ -1,12 +1,34 @@
 {
   "gameweek": 14,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": {
-    "slope": 0.22342776250394858,
-    "intercept": 3.0649443264667036,
+    "slope": 0.4821675036098037,
+    "intercept": 2.1685354516110715,
     "n": 1562,
-    "through_gw": 13
+    "through_gw": 13,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.4780853941896859,
+        "intercept": 2.18097291361209,
+        "n": 595
+      },
+      "FWD": {
+        "slope": 0.5817757553768481,
+        "intercept": 2.3223007624534966,
+        "n": 143
+      },
+      "GKP": {
+        "slope": 0.19774301990148363,
+        "intercept": 2.986532608759545,
+        "n": 196
+      },
+      "MID": {
+        "slope": 0.4333207156151193,
+        "intercept": 2.2822499710030644,
+        "n": 628
+      }
+    }
   },
   "squad": [
     572,
@@ -26,44 +48,68 @@
     330
   ],
   "xi": [
-    1,
-    112,
+    572,
     449,
+    112,
     504,
-    330,
     366,
     124,
     40,
+    268,
     79,
-    166,
-    411
+    411,
+    166
   ],
   "bench": [
-    268,
+    330,
     8,
     13,
-    572
+    1
   ],
-  "captain": 366,
-  "vice": 79,
-  "xi_pts": 51.2,
-  "formation": "4-3-3",
+  "captain": 79,
+  "vice": 411,
+  "xi_pts": 54.2,
+  "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 8,
-      "in": 60,
-      "gain": 1.59,
+      "in": 115,
+      "gain": 1.67,
+      "real_gain": 1.67,
+      "replacing": false,
       "out_name": "Calafiori",
-      "in_name": "Hill"
+      "in_name": "De Cuyper"
+    },
+    {
+      "kind": "needed",
+      "out": 268,
+      "in": 183,
+      "gain": 0.81,
+      "real_gain": 0.81,
+      "replacing": false,
+      "out_name": "King",
+      "in_name": "Rudoni"
     },
     {
       "kind": "needed",
       "out": 40,
-      "in": 480,
-      "gain": 0.47,
+      "in": 453,
+      "gain": 0.53,
+      "real_gain": 0.53,
+      "replacing": false,
       "out_name": "Rogers",
-      "in_name": "Gibbs-White"
+      "in_name": "Barnes"
+    },
+    {
+      "kind": "optional",
+      "out": 1,
+      "in": 109,
+      "gain": 0.25,
+      "real_gain": 0.25,
+      "replacing": false,
+      "out_name": "Raya",
+      "in_name": "Verbruggen"
     }
   ]
 }

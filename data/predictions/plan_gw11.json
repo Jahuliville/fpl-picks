@@ -1,12 +1,34 @@
 {
   "gameweek": 11,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": {
-    "slope": 0.2502213501565435,
-    "intercept": 2.9918117825706467,
+    "slope": 0.5443026900666741,
+    "intercept": 1.9819041318251978,
     "n": 1157,
-    "through_gw": 10
+    "through_gw": 10,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.5574949104511258,
+        "intercept": 2.0046793930057003,
+        "n": 439
+      },
+      "FWD": {
+        "slope": 0.8911780253617243,
+        "intercept": 1.1441662540439772,
+        "n": 110
+      },
+      "GKP": {
+        "slope": 0.34631448551604466,
+        "intercept": 2.56355894544617,
+        "n": 141
+      },
+      "MID": {
+        "slope": 0.35895184935429963,
+        "intercept": 2.501194113998237,
+        "n": 467
+      }
+    }
   },
   "squad": [
     1,
@@ -35,33 +57,47 @@
     13,
     40,
     166,
-    411,
-    79
+    79,
+    411
   ],
   "bench": [
-    268,
     449,
+    268,
     94,
     497
   ],
   "captain": 166,
-  "vice": 504,
-  "xi_pts": 57.5,
+  "vice": 79,
+  "xi_pts": 62.4,
   "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 94,
-      "in": 53,
-      "gain": 1.49,
+      "in": 68,
+      "gain": 1.27,
+      "real_gain": 1.27,
+      "replacing": false,
       "out_name": "Schade",
-      "in_name": "Manzambi"
+      "in_name": "Tavernier"
     },
     {
       "kind": "needed",
+      "out": 268,
+      "in": 53,
+      "gain": 0.52,
+      "real_gain": 0.52,
+      "replacing": false,
+      "out_name": "King",
+      "in_name": "Manzambi"
+    },
+    {
+      "kind": "optional",
       "out": 449,
       "in": 115,
-      "gain": 1.38,
+      "gain": 1.29,
+      "real_gain": 1.29,
+      "replacing": false,
       "out_name": "Hall",
       "in_name": "De Cuyper"
     }

@@ -1,12 +1,24 @@
 {
   "gameweek": 7,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": {
-    "slope": 0.18756212140013087,
-    "intercept": 3.2185416470159316,
+    "slope": 0.43550865071471967,
+    "intercept": 2.3761934701900675,
     "n": 585,
-    "through_gw": 6
+    "through_gw": 6,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.4043126990235666,
+        "intercept": 2.5755083454530747,
+        "n": 220
+      },
+      "MID": {
+        "slope": 0.3714050492006854,
+        "intercept": 2.511864005310662,
+        "n": 245
+      }
+    }
   },
   "squad": [
     1,
@@ -27,51 +39,37 @@
   ],
   "xi": [
     1,
-    8,
-    504,
     330,
+    504,
+    8,
     449,
     124,
-    12,
     40,
+    12,
     94,
-    268,
-    411
+    411,
+    165
   ],
   "bench": [
     569,
-    165,
+    268,
     650,
     497
   ],
   "captain": 411,
   "vice": 124,
-  "xi_pts": 56.6,
-  "formation": "4-5-1",
+  "xi_pts": 55.2,
+  "formation": "4-4-2",
   "transfers": [
-    {
-      "kind": "needed",
-      "out": 569,
-      "in": 249,
-      "gain": 0.21,
-      "out_name": "Gonzalo",
-      "in_name": "Barry"
-    },
     {
       "kind": "optional",
       "out": 449,
       "in": 115,
-      "gain": 0.97,
+      "gain": 0.79,
+      "real_gain": 0.79,
+      "replacing": false,
       "out_name": "Hall",
       "in_name": "De Cuyper"
-    },
-    {
-      "kind": "optional",
-      "out": 268,
-      "in": 127,
-      "gain": 0.5,
-      "out_name": "King",
-      "in_name": "Gomez"
     }
   ]
 }

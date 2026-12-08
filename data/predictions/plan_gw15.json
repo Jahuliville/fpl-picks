@@ -1,12 +1,34 @@
 {
   "gameweek": 15,
   "source": "live",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": {
-    "slope": 0.2131780683623146,
-    "intercept": 3.087581836462322,
+    "slope": 0.47591407576056727,
+    "intercept": 2.1729887124130562,
     "n": 1701,
-    "through_gw": 14
+    "through_gw": 14,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.4520518102118401,
+        "intercept": 2.25059261945807,
+        "n": 652
+      },
+      "FWD": {
+        "slope": 0.6140809098882677,
+        "intercept": 2.1683754068316445,
+        "n": 153
+      },
+      "GKP": {
+        "slope": 0.2654731671140157,
+        "intercept": 2.7535985676648647,
+        "n": 215
+      },
+      "MID": {
+        "slope": 0.40993456283674606,
+        "intercept": 2.347190259518331,
+        "n": 681
+      }
+    }
   },
   "squad": [
     1,
@@ -31,8 +53,8 @@
     449,
     112,
     366,
-    124,
     453,
+    124,
     40,
     411,
     79,
@@ -45,41 +67,59 @@
     1
   ],
   "captain": 411,
-  "vice": 366,
-  "xi_pts": 51.0,
+  "vice": 79,
+  "xi_pts": 54.6,
   "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 268,
-      "in": 368,
-      "gain": 1.88,
+      "in": 183,
+      "gain": 1.96,
+      "real_gain": 1.96,
+      "replacing": true,
       "out_name": "King",
-      "in_name": "Szoboszlai"
+      "in_name": "Rudoni"
     },
     {
       "kind": "needed",
       "out": 8,
       "in": 115,
-      "gain": 1.73,
+      "gain": 1.92,
+      "real_gain": 1.92,
+      "replacing": false,
       "out_name": "Calafiori",
       "in_name": "De Cuyper"
     },
     {
       "kind": "needed",
+      "out": 166,
+      "in": 346,
+      "gain": 1.06,
+      "real_gain": 1.06,
+      "replacing": false,
+      "out_name": "N.Jackson",
+      "in_name": "Calvert-Lewin"
+    },
+    {
+      "kind": "needed",
       "out": 40,
       "in": 480,
-      "gain": 0.39,
+      "gain": 0.54,
+      "real_gain": 0.54,
+      "replacing": false,
       "out_name": "Rogers",
       "in_name": "Gibbs-White"
     },
     {
-      "kind": "optional",
-      "out": 166,
-      "in": 346,
-      "gain": 0.61,
-      "out_name": "N.Jackson",
-      "in_name": "Calvert-Lewin"
+      "kind": "needed",
+      "out": 1,
+      "in": 109,
+      "gain": 0.43,
+      "real_gain": 0.43,
+      "replacing": false,
+      "out_name": "Raya",
+      "in_name": "Verbruggen"
     }
   ]
 }

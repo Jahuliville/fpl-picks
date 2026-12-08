@@ -1,12 +1,24 @@
 {
   "gameweek": 6,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": {
-    "slope": 0.1685988888378432,
-    "intercept": 3.4044199038393335,
+    "slope": 0.3621821022224436,
+    "intercept": 2.766574388655568,
     "n": 441,
-    "through_gw": 5
+    "through_gw": 5,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.40153698567646207,
+        "intercept": 2.8393590846169188,
+        "n": 167
+      },
+      "MID": {
+        "slope": 0.35593879986000226,
+        "intercept": 2.4905956011011807,
+        "n": 184
+      }
+    }
   },
   "squad": [
     1,
@@ -27,51 +39,57 @@
   ],
   "xi": [
     1,
-    8,
     391,
-    334,
+    8,
     173,
+    334,
     40,
     154,
     557,
     411,
-    464,
-    165
+    165,
+    464
   ],
   "bench": [
-    565,
     423,
+    565,
     337,
     497
   ],
-  "captain": 1,
-  "vice": 8,
-  "xi_pts": 52.9,
+  "captain": 391,
+  "vice": 411,
+  "xi_pts": 53.6,
   "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 337,
       "in": 124,
-      "gain": 3.07,
+      "gain": 2.78,
+      "real_gain": 2.78,
+      "replacing": false,
       "out_name": "Aaronson",
       "in_name": "Gro\u00df"
+    },
+    {
+      "kind": "needed",
+      "out": 565,
+      "in": 68,
+      "gain": 1.33,
+      "real_gain": 1.33,
+      "replacing": false,
+      "out_name": "M.Sangar\u00e9",
+      "in_name": "Tavernier"
     },
     {
       "kind": "optional",
       "out": 334,
       "in": 330,
-      "gain": 0.39,
+      "gain": 0.54,
+      "real_gain": 0.54,
+      "replacing": false,
       "out_name": "Muharemovi\u0107",
       "in_name": "Bogle"
-    },
-    {
-      "kind": "optional",
-      "out": 464,
-      "in": 552,
-      "gain": 0.27,
-      "out_name": "Wissa",
-      "in_name": "Brobbey"
     }
   ]
 }

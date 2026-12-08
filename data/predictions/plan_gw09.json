@@ -1,12 +1,29 @@
 {
   "gameweek": 9,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": {
-    "slope": 0.18685780818361317,
-    "intercept": 3.2730340830631794,
+    "slope": 0.3606176521048391,
+    "intercept": 2.693696837359287,
     "n": 871,
-    "through_gw": 8
+    "through_gw": 8,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.3011077577149012,
+        "intercept": 2.979540335262806,
+        "n": 331
+      },
+      "GKP": {
+        "slope": 0.10332835079291512,
+        "intercept": 3.52103409298249,
+        "n": 105
+      },
+      "MID": {
+        "slope": 0.23530571780446663,
+        "intercept": 2.9929911349657115,
+        "n": 353
+      }
+    }
   },
   "squad": [
     1,
@@ -29,49 +46,65 @@
     1,
     504,
     650,
-    8,
-    449,
     330,
+    449,
+    8,
     124,
-    13,
     40,
-    268,
-    411
+    13,
+    411,
+    569
   ],
   "bench": [
-    569,
+    268,
     94,
     165,
     497
   ],
   "captain": 411,
-  "vice": 124,
-  "xi_pts": 53.4,
-  "formation": "5-4-1",
+  "vice": 504,
+  "xi_pts": 51.6,
+  "formation": "5-3-2",
   "transfers": [
+    {
+      "kind": "needed",
+      "out": 94,
+      "in": 68,
+      "gain": 1.09,
+      "real_gain": 1.09,
+      "replacing": false,
+      "out_name": "Schade",
+      "in_name": "Tavernier"
+    },
     {
       "kind": "needed",
       "out": 449,
       "in": 115,
-      "gain": 1.04,
+      "gain": 0.7,
+      "real_gain": 0.7,
+      "replacing": false,
       "out_name": "Hall",
       "in_name": "De Cuyper"
     },
     {
       "kind": "needed",
-      "out": 569,
-      "in": 79,
-      "gain": 0.55,
-      "out_name": "Gonzalo",
-      "in_name": "Evanilson"
+      "out": 268,
+      "in": 427,
+      "gain": 0.27,
+      "real_gain": 0.27,
+      "replacing": false,
+      "out_name": "King",
+      "in_name": "Mbeumo"
     },
     {
-      "kind": "optional",
-      "out": 94,
-      "in": 68,
-      "gain": 1.33,
-      "out_name": "Schade",
-      "in_name": "Tavernier"
+      "kind": "needed",
+      "out": 569,
+      "in": 79,
+      "gain": 0.44,
+      "real_gain": 0.44,
+      "replacing": false,
+      "out_name": "Gonzalo",
+      "in_name": "Evanilson"
     }
   ]
 }

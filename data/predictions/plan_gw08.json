@@ -1,12 +1,24 @@
 {
   "gameweek": 8,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": {
-    "slope": 0.2036710377214519,
-    "intercept": 3.157707306308099,
+    "slope": 0.4191411697724835,
+    "intercept": 2.4369579611934946,
     "n": 736,
-    "through_gw": 7
+    "through_gw": 7,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.3114054521374972,
+        "intercept": 2.8354766747843296,
+        "n": 278
+      },
+      "MID": {
+        "slope": 0.33277483682909537,
+        "intercept": 2.679599288870314,
+        "n": 302
+      }
+    }
   },
   "squad": [
     1,
@@ -28,50 +40,46 @@
   "xi": [
     1,
     504,
-    8,
     330,
+    8,
     449,
     124,
     40,
     12,
-    268,
     411,
-    569
+    569,
+    165
   ],
   "bench": [
-    165,
+    268,
     650,
     94,
     497
   ],
   "captain": 411,
-  "vice": 124,
-  "xi_pts": 55.1,
-  "formation": "4-4-2",
+  "vice": 504,
+  "xi_pts": 53.3,
+  "formation": "4-3-3",
   "transfers": [
+    {
+      "kind": "needed",
+      "out": 94,
+      "in": 68,
+      "gain": 1.14,
+      "real_gain": 1.14,
+      "replacing": false,
+      "out_name": "Schade",
+      "in_name": "Tavernier"
+    },
     {
       "kind": "needed",
       "out": 449,
       "in": 115,
-      "gain": 1.42,
+      "gain": 0.92,
+      "real_gain": 0.92,
+      "replacing": false,
       "out_name": "Hall",
       "in_name": "De Cuyper"
-    },
-    {
-      "kind": "needed",
-      "out": 94,
-      "in": 127,
-      "gain": 1.33,
-      "out_name": "Schade",
-      "in_name": "Gomez"
-    },
-    {
-      "kind": "needed",
-      "out": 569,
-      "in": 79,
-      "gain": 0.36,
-      "out_name": "Gonzalo",
-      "in_name": "Evanilson"
     }
   ]
 }

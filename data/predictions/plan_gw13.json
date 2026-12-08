@@ -1,12 +1,34 @@
 {
   "gameweek": 13,
   "source": "backtest",
-  "model_version": 3,
+  "model_version": 8,
   "calibration": {
-    "slope": 0.2256661030665127,
-    "intercept": 3.075374284701274,
+    "slope": 0.5001795661923177,
+    "intercept": 2.1248948666020246,
     "n": 1428,
-    "through_gw": 12
+    "through_gw": 12,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.5302977711230317,
+        "intercept": 1.98531846526316,
+        "n": 544
+      },
+      "FWD": {
+        "slope": 0.6388788448755399,
+        "intercept": 2.1960009560787865,
+        "n": 133
+      },
+      "GKP": {
+        "slope": 0.24378649057842924,
+        "intercept": 2.874467039887489,
+        "n": 177
+      },
+      "MID": {
+        "slope": 0.3461286611986192,
+        "intercept": 2.6260301270804955,
+        "n": 574
+      }
+    }
   },
   "squad": [
     572,
@@ -35,8 +57,8 @@
     124,
     268,
     79,
-    411,
-    166
+    166,
+    411
   ],
   "bench": [
     504,
@@ -44,26 +66,30 @@
     13,
     572
   ],
-  "captain": 112,
-  "vice": 366,
-  "xi_pts": 53.4,
+  "captain": 79,
+  "vice": 166,
+  "xi_pts": 57.0,
   "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 8,
       "in": 31,
-      "gain": 1.38,
+      "gain": 1.45,
+      "real_gain": 1.45,
+      "replacing": false,
       "out_name": "Calafiori",
       "in_name": "Konsa"
     },
     {
-      "kind": "optional",
-      "out": 13,
-      "in": 68,
-      "gain": 1.37,
-      "out_name": "Rice",
-      "in_name": "Tavernier"
+      "kind": "needed",
+      "out": 268,
+      "in": 453,
+      "gain": 0.39,
+      "real_gain": 0.39,
+      "replacing": false,
+      "out_name": "King",
+      "in_name": "Barnes"
     }
   ]
 }
