@@ -11,6 +11,7 @@
   "my_team/picks.parquet": "2026-12-08",
   "my_team/transfers.parquet": "2026-12-08",
   "player_gw_history.parquet": "2026-12-08",
+  "player_history_past.parquet": "2026-12-08",
   "players.parquet": "2026-12-08",
   "predictions/players_gw02.parquet": "2026-12-08",
   "predictions/players_gw03.parquet": "2026-12-08",
@@ -40,5 +41,7 @@
   "predictions/teams_gw13.parquet": "2026-12-08",
   "predictions/teams_gw14.parquet": "2026-12-08",
   "predictions/teams_gw15.parquet": "2026-12-08",
+  "rivals/chips.parquet": "2026-12-08",
+  "rivals/history.parquet": "2026-12-08",
   "teams.parquet": "2026-12-08"
 }

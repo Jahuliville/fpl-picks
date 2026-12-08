@@ -1,71 +1,72 @@
 {
  "gameweek": 2,
  "model_version": 11,
+ "ai_version": 2,
  "transfers": [
   {
-   "out": 59,
+   "out": 1,
    "in": 572,
-   "out_name": "Dennis",
+   "out_name": "Raya",
    "in_name": "Tzolakis"
   },
   {
-   "out": 226,
+   "out": 497,
    "in": 385,
-   "out_name": "Pickford",
+   "out_name": "Dubravka",
    "in_name": "Trafford"
   },
   {
-   "out": 566,
+   "out": 4,
    "in": 279,
-   "out_name": "Silva",
+   "out_name": "Gabriel",
    "in_name": "Ajayi"
   },
   {
-   "out": 476,
+   "out": 204,
    "in": 586,
-   "out_name": "O.Richards",
+   "out_name": "Mitchell",
    "in_name": "Mendy"
   },
   {
-   "out": 581,
+   "out": 229,
    "in": 115,
-   "out_name": "Diomande",
+   "out_name": "Tarkowski",
    "in_name": "De Cuyper"
   },
   {
-   "out": 499,
+   "out": 388,
    "in": 88,
-   "out_name": "Pedro Porro",
+   "out_name": "Gu\u00e9hi",
    "in_name": "Kayode"
   },
   {
-   "out": 508,
+   "out": 498,
    "in": 10,
-   "out_name": "Davies",
+   "out_name": "Senesi",
    "in_name": "White"
   },
   {
-   "out": 78,
+   "out": 13,
    "in": 367,
-   "out_name": "Kroupi.Jr",
+   "out_name": "Rice",
    "in_name": "Gakpo"
   },
   {
-   "out": 604,
+   "out": 397,
    "in": 154,
-   "out_name": "Cresswell",
+   "out_name": "Semenyo",
    "in_name": "Palmer"
   },
   {
-   "out": 397,
+   "out": 481,
    "in": 123,
-   "out_name": "Semenyo",
+   "out_name": "Anderson",
    "in_name": "Hinshelwood"
   },
   {
-   "out": 400,
+   "out": 426,
    "in": 565,
-   "out_name": "Doku",
+   "out_name": "B.Fernandes",
    "in_name": "M.Sangar\u00e9"
   },
   {
@@ -81,22 +82,22 @@
    "in_name": "Emersonn"
   },
   {
-   "out": 411,
+   "out": 664,
    "in": 249,
-   "out_name": "Haaland",
+   "out_name": "Salia",
    "in_name": "Barry"
   },
   {
-   "out": 401,
+   "out": 528,
    "in": 165,
-   "out_name": "Marmoush",
+   "out_name": "Scarlett",
    "in_name": "Jo\u00e3o Pedro"
   }
  ],
  "hits": 0,
  "chip": "wildcard",
  "ft_before": 1,
- "chip_why": "10 transfers recommended vs 1 free: rebuild now instead of taking hits",
+ "chip_why": "9 transfers recommended vs 1 free: rebuild now instead of taking hits",
  "xi": [
   572,
   115,
