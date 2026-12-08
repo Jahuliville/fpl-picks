@@ -946,8 +946,10 @@ with f2:
                             help="Correct projections with what past gameweeks showed they're worth (see Debrief and LEARNING.md). "
                                  "Off = raw model, which overstates differences between players.")
         if cal_fit:
-            st.caption(f"Learned from GW3–{cal_fit['through_gw']} ({cal_fit['n']} starts): actual ≈ "
-                       f"{cal_fit['intercept']:.2f} + {cal_fit['slope']:.2f} × raw prediction (if he starts).")
+            lines = cal_fit.get("by_pos") or {}
+            per = " · ".join(f"{p_} {c['intercept']:.1f} + {c['slope']:.2f}×" for p_, c in sorted(lines.items()))
+            st.caption(f"Learned from GW3–{cal_fit['through_gw']} ({cal_fit['n']} starts): actual ≈ a + b × raw prediction "
+                       f"(if he starts). {per or 'All positions: ' + format(cal_fit['intercept'], '.1f') + ' + ' + format(cal_fit['slope'], '.2f') + '×'}")
         else:
             st.caption("Not enough past predictions yet to calibrate: using the raw model.")
 

@@ -213,13 +213,15 @@ Looks back at a finished gameweek (default: the latest one with all matches play
 - `FIXTURE_DAMP` (in `picks.py`, default 1.0) scales how much of a fixture's swing vs an average fixture reaches projections.
 - **Our transfer suggestions so far**: every suggestion in the stored plans, predicted vs actual gain per GW since, by predicted-gain band. The evidence for moving the transfer thresholds.
 
-## Calibrated projections (`picks.set_calibration()`, `debrief.fit_calibration()`)
+## Shrinkage & calibrated projections (`picks.eb()`, `picks.set_calibration()`, `debrief.fit_calibration()`)
 
-The raw model separates players far more than reality does (back-test: actual ≈ 3.0 + 0.22 × predicted for regular starters), so projections are corrected: **expected = a × chance of playing × fixtures + b × raw**, with a and b refitted every run from all stored predictions before the next GW (needs 300+ regular starts and a slope ≥ 0.05, else raw). Applies everywhere: Picks, Best XI and captain, transfers, ban scenarios, chips.
+**Empirical-Bayes shrinkage** (`EB_STRENGTH`, `EB_K`): small samples give extreme rates, so each rate is pulled towards a prior: *shrunk = (his total + prior × k) / (his games + k)*. Player per-90 xG and xA (k = 6 × 90 mins) and per-match bonus, saves and def-con rate (k = 6 apps) shrink towards his **position's average**. Team clean-sheet and conceded rates (k = 4 matches) shrink towards the **league average**. Season pts/match (k = 4) shrinks towards his position's average, and recent form (k = 2 GWs) towards his own shrunk season rate. Shown figures and transfer rules keep the actual form/season numbers; the shrunk ones (`pts_trim_eb`, `season_ppg_eb`) feed the projection only. Back-test GW3–14: ranking unchanged (0.133 → 0.129, within noise), average miss 2.58 → 2.44, early season 2.94 → 2.66.
+
+**Calibration**: the model still separates players more than reality does, so projections are corrected: **expected = a × chance of playing × fixtures + b × raw**, with a separate line **per position** (fitted on 100+ regular starts, else the pooled line), refitted every run from all stored predictions before the next GW (needs 300+ starts overall and a slope ≥ 0.05, else raw). Current fit: GKP 3.32 + 0.10×, DEF 2.76 + 0.30×, MID 2.89 + 0.26×, FWD 3.10 + 0.38× (the model barely separates keepers; forwards best). Per-position beat pooled in 8 of 9 weeks out of sample. Applies everywhere: Picks, Best XI and captain, transfers, ban scenarios, chips.
 - Raw values are kept (`xp_raw`, `xp_base_raw`) and **stored predictions are always raw**, so the calibration keeps being learned; each back-tested plan uses only the calibration known before its GW.
-- Transfer thresholds scale with the slope (`RAW_THRESHOLDS`; the % rule uses the slope-scaled raw projection), so the same transfers qualify as before, but gains shown are realistic. Back-test GW5–14: 25 suggestions predicted +1.20 pts/GW, actual +0.92 (raw predicted +4.31).
-- Filters → **Calibrated points** toggle (on by default) shows the fitted line; off = raw model.
-- `debrief.MODEL_VERSION` (now 2): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
+- Transfer thresholds are the raw ones × **that position's slope** (`RAW_THRESHOLDS`, `cal_slope()`; the % rule uses the slope-scaled raw projection), so decisions stay consistent while the gains shown are realistic.
+- Filters → **Calibrated points** toggle (on by default) shows the fitted lines; off = raw model.
+- `debrief.MODEL_VERSION` (now 5): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
 
 ## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
 

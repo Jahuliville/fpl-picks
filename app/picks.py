@@ -566,9 +566,34 @@ def set_calibration(cal: dict | None) -> None:
     global CALIBRATION
     # a slope near 0 means no usable signal (thresholds would collapse): fall back to raw
     ok = cal is not None and pd.notna(cal.get("slope")) and MIN_CAL_SLOPE <= cal["slope"] <= 1.5
-    CALIBRATION = {"intercept": float(cal["intercept"]), "slope": float(cal["slope"])} if ok else None
+    CALIBRATION = None
+    if ok:
+        # per-position lines where there's enough evidence (and a usable slope), else the pooled line
+        by_pos = {p_: {"intercept": float(c["intercept"]), "slope": float(c["slope"])}
+                  for p_, c in (cal.get("by_pos") or {}).items()
+                  if pd.notna(c.get("slope")) and MIN_CAL_SLOPE <= c["slope"] <= 1.5}
+        CALIBRATION = {"intercept": float(cal["intercept"]), "slope": float(cal["slope"]), "by_pos": by_pos}
     for k, v in RAW_THRESHOLDS.items():
         globals()[k] = round(v * CALIBRATION["slope"], 3) if CALIBRATION and k in SCALED else v
+
+
+def cal_line(position) -> tuple[float, float]:
+    """(intercept, slope) of the calibration for a position (its own line if fitted, else pooled)."""
+    c = (CALIBRATION.get("by_pos") or {}).get(str(position)) or CALIBRATION
+    return c["intercept"], c["slope"]
+
+
+def cal_cols(pos: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """Per-row intercept and slope for a Series of positions."""
+    lines = {p_: cal_line(p_) for p_ in pd.unique(pos.astype(object))}
+    a = pos.astype(object).map(lambda p_: lines[p_][0]).astype(float)
+    b = pos.astype(object).map(lambda p_: lines[p_][1]).astype(float)
+    return a, b
+
+
+def cal_slope(position) -> float:
+    """Calibration slope for a position (1.0 when uncalibrated): scales that position's gain thresholds."""
+    return cal_line(position)[1] if CALIBRATION else 1.0
 
 
 def play_factor(df: pd.DataFrame) -> pd.Series:
@@ -701,8 +726,11 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str,
     out_xp = out.xp - out_loss
     # the % rule is relative to his projection; calibrated projections carry a flat a x play part, so take the
     # % of the slope-scaled raw projection to keep the rule as strict as it was
-    pct_base = CALIBRATION["slope"] * getattr(out, "xp_raw", out.xp) if CALIBRATION else out_xp
-    need = max(MIN_XP_GAIN, MIN_XP_GAIN_PCT * pct_base)
+    # thresholds on the scale in use: raw thresholds x this position's calibration slope (1 when raw)
+    sl = cal_slope(out.position)
+    pct_base = sl * getattr(out, "xp_raw", out.xp) if CALIBRATION else out_xp
+    need = max(RAW_THRESHOLDS["MIN_XP_GAIN"] * sl, MIN_XP_GAIN_PCT * pct_base)
+    min_base_gain = RAW_THRESHOLDS["MIN_BASE_GAIN"] * sl
     options, shown = [], []
     # ban costs only lower a projection, so only price candidates who could still clear the gain test
     # (and only the top 60 are checked at all)
@@ -720,7 +748,7 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str,
             fail = (f"projected gain +{cand_xp - out_xp:.1f} is under +{need:.1f}"
                     + (" after ban risk" if cand.ban_cost or out_loss else ""))
         elif not out_missing:
-            if cand.xp_base < out.xp_base + MIN_BASE_GAIN:
+            if cand.xp_base < out.xp_base + min_base_gain:
                 fail = "gain comes mostly from fixtures"
             elif wins < MIN_WINS:
                 fail = f"clearly better on only {wins} of the compared stats (need {MIN_WINS})"
@@ -1131,6 +1159,12 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     num += [c for c in df.columns if c.startswith("l_")] + ["season_apps", "season_mins", "season_pts", "pts_trim", "returns"]
     df[num] = df[num].fillna(0)
     df["season_ppg"] = (df["season_pts"] / df["season_apps"].where(df["season_apps"] > 0)).fillna(0)
+    # Shrunk versions feed the projection only (shown figures and transfer rules keep the actual ones):
+    # season pts/match towards his position's average; recent form towards his own shrunk season rate.
+    df["season_ppg_eb"] = eb(df["season_pts"], df["season_apps"], pos_prior(df, df["season_pts"], df["season_apps"]),
+                             EB_K["ppg"]).where(df["season_apps"] > 0, 0)
+    gws_f = pd.to_numeric(df["gws"], errors="coerce").fillna(0) if "gws" in df.columns else pd.Series(0.0, index=df.index)
+    df["pts_trim_eb"] = eb(df["pts_trim"] * gws_f, gws_f, df["season_ppg_eb"], EB_K["form"]).where(gws_f > 0, df["pts_trim"])
 
     chance = df["chance_of_playing_next_round"]
     df["available"] = (df["status"] == "a") & (chance.isna() | (chance >= 75))
@@ -1161,7 +1195,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["xp"] = (df["xp"] + bonus * df["n_fix"].fillna(0) / max(horizon, 1)).round(2)
     df["xp_raw"], df["xp_base_raw"] = df["xp"], df["xp_base"]
     if CALIBRATION:
-        a, b = CALIBRATION["intercept"], CALIBRATION["slope"]
+        a, b = cal_cols(df["position"])
         df["xp"] = (a * df["play"] * df["n_fix"] / max(horizon, 1) + b * df["xp_raw"]).round(2)
         df["xp_base"] = (a * df["play"] + b * df["xp_base_raw"]).round(2)
     played = team_games_played(data["fixtures"])
@@ -1232,6 +1266,33 @@ def penalty_standin(df: pd.DataFrame) -> pd.Series:
 
 
 CS_PTS = {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0}
+
+# Empirical-Bayes shrinkage (LEARNING.md 2026-12-08). Each rate is pulled towards its prior average:
+#   shrunk = (his total + prior rate x k) / (his games + k)
+# k = how many games of evidence the prior counts for, x EB_STRENGTH (0 = off). Priors: position averages for
+# player rates, the league average for team rates, his own (shrunk) season rate for recent form.
+EB_STRENGTH = 1.0
+EB_K = {"per90": 6.0, "per_match": 6.0, "team": 4.0, "ppg": 4.0, "form": 2.0}
+
+
+def eb(total, n, prior, k):
+    """Shrink total/n towards prior with k pseudo-observations (k = EB_K[...] x EB_STRENGTH)."""
+    k = k * EB_STRENGTH
+    total = pd.to_numeric(total, errors="coerce").fillna(0)
+    n = pd.to_numeric(n, errors="coerce").fillna(0)
+    denom = n + k
+    return ((total + prior * k) / denom.where(denom > 0)).fillna(prior if not isinstance(prior, pd.Series) else prior)
+
+
+def pos_prior(df: pd.DataFrame, total: pd.Series, n: pd.Series) -> pd.Series:
+    """Position-pooled rate (sum of totals / sum of exposure) mapped onto each player."""
+    t = pd.DataFrame({"pos": df["position"].astype(object), "t": pd.to_numeric(total, errors="coerce").fillna(0),
+                      "n": pd.to_numeric(n, errors="coerce").fillna(0)})
+    g = t.groupby("pos")[["t", "n"]].sum()
+    rate = (g["t"] / g["n"].where(g["n"] > 0)).fillna(0)
+    return t["pos"].map(rate).astype(float)
+
+
 DC_THRESHOLD = {"DEF": 10, "MID": 12, "FWD": 12}  # defensive contributions needed for 2 pts in a match
 BLEND = {"model": 0.50, "recent": 0.35, "season": 0.15}
 
@@ -1245,11 +1306,19 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
     pos = df["position"]
     mins = pd.to_numeric(df["minutes"], errors="coerce") if "minutes" in df.columns else df["season_mins"]
     mins = mins.fillna(df["season_mins"]).fillna(0)
-    per90 = lambda col: (pd.to_numeric(df[col], errors="coerce").fillna(0) / mins.where(mins > 0) * 90).fillna(0) \
-        if col in df.columns else pd.Series(0.0, index=df.index)
-    apps = df["season_apps"].where(df["season_apps"] > 0)
-    per_match = lambda col: (pd.to_numeric(df[col], errors="coerce").fillna(0) / apps).fillna(0) \
-        if col in df.columns else pd.Series(0.0, index=df.index)
+    nineties = mins / 90
+    apps_n = pd.to_numeric(df["season_apps"], errors="coerce").fillna(0)
+    zero = pd.Series(0.0, index=df.index)
+
+    def per90(col):     # per-90 rate, shrunk to his position's average by minutes played
+        if col not in df.columns:
+            return zero
+        return eb(df[col], nineties, pos_prior(df, df[col], nineties), EB_K["per90"])
+
+    def per_match(col):  # per-appearance rate, shrunk to his position's average by appearances
+        if col not in df.columns:
+            return zero
+        return eb(df[col], apps_n, pos_prior(df, df[col], apps_n), EB_K["per_match"])
 
     # team clean-sheet rate and goals conceded per game, from finished fixtures
     f = fixtures[fixtures["finished"].astype(bool)].dropna(subset=["team_h_score", "team_a_score"])
@@ -1257,9 +1326,13 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
         pd.DataFrame({"team_id": f["team_h_id"], "ga": f["team_a_score"]}),
         pd.DataFrame({"team_id": f["team_a_id"], "ga": f["team_h_score"]}),
     ])
-    team = conc.groupby("team_id")["ga"].agg(cs_rate=lambda g: float((g == 0).mean()), gc_pg="mean")
-    cs_rate = df["team_id"].map(team["cs_rate"]).fillna(0.25)
-    gc_pg = df["team_id"].map(team["gc_pg"]).fillna(1.4)
+    team = conc.groupby("team_id")["ga"].agg(cs=lambda g: float((g == 0).sum()), ga="sum", n="size")
+    lg_cs = team["cs"].sum() / max(team["n"].sum(), 1) if len(team) else 0.25
+    lg_ga = team["ga"].sum() / max(team["n"].sum(), 1) if len(team) else 1.4
+    team["cs_rate"] = eb(team["cs"], team["n"], lg_cs, EB_K["team"])   # shrunk to the league average
+    team["gc_pg"] = eb(team["ga"], team["n"], lg_ga, EB_K["team"])
+    cs_rate = df["team_id"].map(team["cs_rate"]).fillna(lg_cs)
+    gc_pg = df["team_id"].map(team["gc_pg"]).fillna(lg_ga)
 
     # share of appearances reaching the defensive-contribution threshold
     if "defensive_contribution" in hist.columns:
@@ -1268,7 +1341,9 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
         thr = pd.to_numeric(h["position"].astype(object).map(DC_THRESHOLD), errors="coerce")
         dc = pd.to_numeric(h["defensive_contribution"], errors="coerce")
         h = h.assign(hit=(dc >= thr) & thr.notna())
-        dc_rate = df["player_id"].map(h.groupby("player_id")["hit"].mean()).fillna(0)
+        hits = df["player_id"].map(h.groupby("player_id")["hit"].sum()).fillna(0)
+        n_dc = df["player_id"].map(h.groupby("player_id").size()).fillna(0)
+        dc_rate = eb(hits, n_dc, pos_prior(df, hits, n_dc), EB_K["per_match"])
     else:
         dc_rate = pd.Series(0.0, index=df.index)
 
@@ -1289,7 +1364,9 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
 def underlying_points(df: pd.DataFrame) -> pd.Series:
     """Expected pts/GW ignoring fixtures: 50% underlying model + 35% robust recent form + 15% season
     pts/match, x likelihood of playing. FPL form is not used (one haul inflates it)."""
-    base = BLEND["model"] * df["model_ppm"] + BLEND["recent"] * df["pts_trim"] + BLEND["season"] * df["season_ppg"]
+    recent = df["pts_trim_eb"] if "pts_trim_eb" in df.columns else df["pts_trim"]
+    season = df["season_ppg_eb"] if "season_ppg_eb" in df.columns else df["season_ppg"]
+    base = BLEND["model"] * df["model_ppm"] + BLEND["recent"] * recent + BLEND["season"] * season
     play = df["minutes_share"].clip(0, 1)
     chance = df["chance_of_playing_next_round"].where(~df["available"])
     fit = (chance.fillna(100) / 100).where(~df["available"], 1)
@@ -1641,8 +1718,8 @@ def squad_gw_points(squad: pd.DataFrame, factors: pd.DataFrame) -> pd.DataFrame:
         # calibrated: a x chance of playing x expected fixtures that GW + b x raw points
         extra = squad.set_index("player_id")[["xp_base_raw", "play"]]
         raw = m["player_id"].map(extra["xp_base_raw"]) * mult
-        m["pts"] = (CALIBRATION["intercept"] * m["player_id"].map(extra["play"]) * m["factor"]
-                    + CALIBRATION["slope"] * raw).round(2)
+        a, b = cal_cols(m["position"])
+        m["pts"] = (a * m["player_id"].map(extra["play"]) * m["factor"] + b * raw).round(2)
     else:
         m["pts"] = (m["xp_base"] * mult).round(2)
     return m

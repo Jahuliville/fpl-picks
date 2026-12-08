@@ -88,8 +88,9 @@ def availability_after(data: dict, gw: int) -> set:
 
 # --------------------------------------------------------------------------- predictions
 
-MODEL_VERSION = 4   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
+MODEL_VERSION = 5   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
 MIN_CAL_STARTS = 300  # starts needed before a calibration is trusted
+MIN_POS_STARTS = 100  # starts needed before a position gets its own calibration line
 
 
 def fit_calibration(pred_players: pd.DataFrame, history: pd.DataFrame, before_gw: int) -> dict | None:
@@ -343,7 +344,9 @@ def my_week(gw: int, my: dict, preds: pd.DataFrame, history: pd.DataFrame, playe
         ours = xi["player_id"].map(act).fillna(0)
         pred_xi = float(xi["pts"].sum() + cap["pts"])
         if calibration and "play" in xi.columns:
-            a, b = calibration["intercept"], calibration["slope"]
+            lines = calibration.get("by_pos") or {}
+            a = xi["position"].astype(object).map(lambda p_: (lines.get(p_) or calibration)["intercept"]).astype(float)
+            b = xi["position"].astype(object).map(lambda p_: (lines.get(p_) or calibration)["slope"]).astype(float)
             cal_pts = a * xi["play"] * (xi["pts"] > 0) + b * xi["pts"]
             pred_xi = float(cal_pts.sum() + cal_pts.max())
         out.update(our_pts=float(ours.sum() + act.get(cap["player_id"], 0)), our_captain=cap["web_name"],
@@ -512,7 +515,13 @@ def learned_calibration(acc: pd.DataFrame, before_gw: int, min_regular: float = 
     """Calibration fitted on regulars' starts in GW3 up to (not including) before_gw: what our predictions
     are worth on past evidence. calibrated = intercept + slope x predicted."""
     past = acc[(acc["gameweek"] >= 3) & (acc["gameweek"] < before_gw) & (acc["minutes_share"] >= min_regular)]
-    return {**calibration(past), "n": len(past), "through_gw": before_gw - 1}
+    by_pos = {}
+    for pos, g in past.groupby("position"):
+        if len(g) >= MIN_POS_STARTS:   # else that position uses the pooled line
+            c = calibration(g)
+            if pd.notna(c["slope"]):
+                by_pos[str(pos)] = {**c, "n": len(g)}
+    return {**calibration(past), "n": len(past), "through_gw": before_gw - 1, "by_pos": by_pos}
 
 
 def maybe_tune(data: dict, folder: Path, grid: dict | None = None) -> int | None:

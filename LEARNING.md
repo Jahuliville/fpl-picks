@@ -124,3 +124,27 @@ can't separate them (of 112 match rows with xG ≥ 0.74, 41 were non-takers' ope
 are already priced in. Added: the stand-in gets expected penalty points when the first choice may not play
 (e.g. Gyökeres with Saka out; Schade 0.39/match with Thiago starting ~30%), plus PEN/SP tags and Compare rows.
 `MODEL_VERSION` 4.
+
+---
+
+## 2026-12-08 · Shrinkage and per-position calibration (review #1)
+
+**Empirical-Bayes shrinkage** of player and team rates towards position/league averages (`EB_STRENGTH` 1).
+Back-test GW3–14, all starters, by strength 0 / 0.5 / 1 / 2 / 4:
+- average miss 2.575 / 2.477 / 2.439 / 2.403 / 2.375
+- ranking 0.133 / 0.130 / 0.129 / 0.126 / 0.120
+- slope 0.195 / 0.230 / 0.252 / 0.277 / 0.302
+
+By phase (regulars, off vs on): GW3–6 ranking 0.155 vs 0.160, miss 2.94 vs 2.66; GW7–10 0.229 vs 0.227; GW11–14
+0.047 vs 0.040. **Neutral for ranking, clearly better on error, especially early season.** Small samples were not
+the main cause of the over-spread (the slope only rose 0.20 → 0.25); the correction layer still does most of that
+work. Adopted at 1 (also covers P2, early-season shrinkage). Shown form/season figures and transfer rules unchanged.
+
+**Per-position calibration**: GKP 3.32 + 0.10×, DEF 2.76 + 0.30×, MID 2.89 + 0.26×, FWD 3.10 + 0.38× (pooled 2.86 +
+0.28×). Out of sample, per-position beat pooled in 8 of 9 weeks (MAE 2.462 → 2.453). Adopted; thresholds scale by
+each position's slope. **Finding: the model has almost no signal for keepers (slope 0.10).** A keeper's points
+are mostly the clean-sheet lottery, so treat keeper picks as cheap and fixture-driven.
+
+**Transfers (watch):** suggestions GW5–14 under model 5: 23, predicted +1.34 vs actual +0.78 pts/GW, 52% won (model 2:
+25, +1.20 vs +0.92, 60%). Within noise (±0.4 on ~24 suggestions), but the overstatement is the "best of many" effect,
+which is review item #4. GW15 plan unchanged (same four transfers, captain Haaland). `MODEL_VERSION` 5.
