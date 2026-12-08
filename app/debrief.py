@@ -88,7 +88,7 @@ def availability_after(data: dict, gw: int) -> set:
 
 # --------------------------------------------------------------------------- predictions
 
-MODEL_VERSION = 6   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
+MODEL_VERSION = 7   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
 MIN_CAL_STARTS = 300  # starts needed before a calibration is trusted
 MIN_POS_STARTS = 100  # starts needed before a position gets its own calibration line
 
@@ -166,6 +166,7 @@ def _predict(data, gw, squad_ids, bank, source, calibration):
             s, _ = picks.transfer_suggestions(table, list(squad_ids), float(bank), N, HORIZON,
                                               long=long, next_gw=gw, outlook={}, fixtures=data["fixtures"])
             plan["transfers"] = [{"kind": r.kind, "out": int(r.out_id), "in": int(r.in_id), "gain": float(r.gain),
+                                  "real_gain": float(r.real_gain), "replacing": bool(r.replacing),
                                   "out_name": r.out_name, "in_name": r.in_name} for r in s.itertuples()]
     return {"players": players, "teams": teams, "plan": plan}
 
@@ -372,7 +373,8 @@ def transfer_review(plan: dict, history: pd.DataFrame, players: pd.DataFrame, up
         gws = list(range(gw, min(gw + HORIZON, upto_gw + 1)))
         a = lambda pid: act[(act["player_id"] == pid) & act["gameweek"].isin(gws)]["actual"].sum()
         a1 = lambda pid: act[(act["player_id"] == pid) & (act["gameweek"] == gw)]["actual"].sum()
-        rows.append({"gameweek": gw, "kind": t["kind"], "player_out": names.get(t["out"], t["out"]),
+        rows.append({"gameweek": gw, "kind": t["kind"], "realistic_gain": t.get("real_gain", np.nan),
+                     "player_out": names.get(t["out"], t["out"]),
                      "player_in": names.get(t["in"], t["in"]),
                      "predicted_gain": t["gain"], "gw_in": a1(t["in"]), "gw_out": a1(t["out"]),
                      "since_in": a(t["in"]), "since_out": a(t["out"]), "gws": len(gws)})

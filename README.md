@@ -215,6 +215,19 @@ Looks back at a finished gameweek (default: the latest one with all matches play
 - `FIXTURE_DAMP` (in `picks.py`, default 1.0) scales how much of a fixture's swing vs an average fixture reaches projections.
 - **Our transfer suggestions so far**: every suggestion in the stored plans, predicted vs actual gain per GW since, by predicted-gain band. The evidence for moving the transfer thresholds.
 
+## Realistic transfer gains & the free-transfer plan (`realistic_gain()`, `ft_plan()`)
+
+Picking the best of ~60 noisy projections overstates the winner ("best of many"). Back-test (GW5–13, calibrated):
+- **replacing a player who's out or not starting:** predicted +4.43 vs actual +4.69 pts/GW, taken at face value
+- **upgrading a player who's playing:** actual ≈ 0.34 × predicted over 127 squad upgrades, and 0.59 × over our 23 actual suggestions, so **`UPGRADE_SHRINK` 0.5**
+
+Each recommendation's headline number is the **realistic gain per GW** (projected shown in the small print), with a verdict:
+- **USE A FREE TRANSFER:** realistic total over the horizon ≥ `FT_VALUE` (1.5 pts, roughly what a week's best upgrade delivered), or any gain when you're at the 5 free-transfer cap (use it or lose it)
+- **WORTH A −4 HIT:** realistic total ≥ 4 + 1.5
+- **ROLL THE TRANSFER:** otherwise
+
+A **free-transfer plan** above the list allocates your remaining free transfers to the best realistic totals first. Plans store the realistic gain, and the debrief compares it with what happened.
+
 ## Shrinkage & calibrated projections (`picks.eb()`, `picks.set_calibration()`, `debrief.fit_calibration()`)
 
 **Empirical-Bayes shrinkage** (`EB_STRENGTH`, `EB_K`): small samples give extreme rates, so each rate is pulled towards a prior: *shrunk = (his total + prior × k) / (his games + k)*. Player per-90 xG and xA (k = 6 × 90 mins) and per-match bonus, saves and def-con rate (k = 6 apps) shrink towards his **position's average**. Team clean-sheet and conceded rates (k = 4 matches) shrink towards the **league average**. Season pts/match (k = 4) shrinks towards his position's average, and recent form (k = 2 GWs) towards his own shrunk season rate. Shown figures and transfer rules keep the actual form/season numbers; the shrunk ones (`pts_trim_eb`, `season_ppg_eb`) feed the projection only. Back-test GW3–14: ranking unchanged (0.133 → 0.129, within noise), average miss 2.58 → 2.44, early season 2.94 → 2.66.

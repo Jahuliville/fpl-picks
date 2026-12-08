@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Realistic transfer gains + free-transfer plan (review #4)**: upgrades shrunk ×0.5 ("best of many"), replacements at face value; verdict per recommendation (free transfer / −4 hit / roll; FT worth ~1.5 pts, use-or-lose at 5); plan allocates free transfers; realistic vs actual tracked in Debrief. Model version 7. *(2026-12-08)*
 - [x] **Minutes model (review #2)**: back-tested options; adopted hybrid (recent start share × injury-return cut; clean sheets on shrunk 60+ rate). No congestion effect found. Model version 6. *(2026-12-08)*
 - [x] **Empirical-Bayes shrinkage + per-position calibration** (statistical review #1): player/team rates shrunk to position/league priors; calibration line per position; thresholds scaled per position. Model version 5. *(2026-12-08)*
 - [x] **Penalties & set pieces**: PEN / PEN 2 / PEN (STAND-IN) / SP tags, Compare rows; stand-in taker gets expected penalty points weighted by the first choice's chance of missing (established takers already priced in via xG). Model version 4. *(2026-12-08)*
@@ -83,7 +84,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
-- [ ] **Next: transfers**: shrink the chosen candidate's gain ("best of many" effect); value of banking a free transfer.
+- [ ] Re-check with live weeks (LEARNING.md): `UPGRADE_SHRINK`, `FT_VALUE`, return cut, start correction, transfer thresholds.
 - [ ] Optional cap on signings' ban risk (e.g. "avoid signings with >60% ban chance") if the expected-cost approach feels too relaxed.
 - [ ] Rotation risk (cup/European congestion) as a small projection cut rather than only a tag.
 - [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).

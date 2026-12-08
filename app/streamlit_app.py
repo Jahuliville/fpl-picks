@@ -881,7 +881,27 @@ def scenarios_html(sc, out_name: str) -> str:
             f'actually best that week. Red = the week(s) he would miss. Expected = each scenario weighted by its chance.</p></details>')
 
 
-def rec_card(s, out_p, in_p) -> str:
+VERDICT_STYLE = {"free": ("#1B7A3D", "USE A FREE TRANSFER"), "hit": ("#B8860B", f"WORTH A −{picks.HIT_PTS} HIT"),
+                 "roll": ("#6B665C", "ROLL THE TRANSFER")}
+
+
+def verdict_html(s, verdict) -> str:
+    """Realistic gain and the free-transfer verdict for one recommendation."""
+    if verdict is None or pd.isna(getattr(s, "real_total", float("nan"))):
+        return ""
+    kind, note = verdict
+    colour, label = VERDICT_STYLE[kind]
+    why = ("replacing a player who's out or not starting: the projected gain has held up in the back-test"
+           if s.replacing else
+           f"an upgrade on a player who's playing: shown at {picks.UPGRADE_SHRINK:.0%} of the projected gain, since upgrades "
+           f"have delivered about half of what's projected (picking the best of many noisy projections overstates the winner)")
+    return (f'<div class="sr-line" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;margin:8px 0 2px">'
+            f'<span class="sr-tag" style="background:{colour};color:#fff !important">{label}</span>'
+            f'<span class="sr-name" style="font-size:14px">Realistic gain {s.real_total:+.1f} pts over {horizon} GWs</span>'
+            f'<span class="sr-meta" style="text-transform:none;letter-spacing:0">({s.real_gain:+.2f}/GW: {escape(why)}; {escape(note)})</span></div>')
+
+
+def rec_card(s, out_p, in_p, verdict=None) -> str:
     """Recommendation: OUT and IN stat-strip cards side by side, with deltas and reasons."""
     sign = "+" if s.cost_change >= 0 else "−"
     kind = getattr(s, "kind", "needed")
@@ -890,14 +910,19 @@ def rec_card(s, out_p, in_p) -> str:
     return (
         f'<div class="sr-rec">'
         f'<div class="sr-rec-head">{tag}'
-        f'<span class="sr-cond" style="font-size:34px;line-height:1;color:{ACCENT}" '
-        f'title="Projected points per GW gained over the fixture horizon">+{s.gain:.1f}</span>'
-        f'<span class="sr-meta" style="margin-left:-8px">pts/GW</span>'
-        f'<span class="sr-name" style="font-size:16px"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}</span>'
-        f'<span class="sr-meta">{POSITION_TITLES[s.position][:-1]} · projected {s.out_xp:.1f} → {s.in_xp:.1f} pts/GW · '
+        + (f'<span class="sr-cond" style="font-size:34px;line-height:1;color:{ACCENT}" '
+           f'title="Realistic points per GW gained (projected gain, shrunk for upgrades of players who are playing)">{s.real_gain:+.1f}</span>'
+           f'<span class="sr-meta" style="margin-left:-8px">pts/GW</span>'
+           if pd.notna(getattr(s, "real_gain", float("nan"))) else
+           f'<span class="sr-cond" style="font-size:34px;line-height:1;color:{ACCENT}" '
+           f'title="Projected points per GW gained over the fixture horizon">+{s.gain:.1f}</span>'
+           f'<span class="sr-meta" style="margin-left:-8px">pts/GW</span>')
+        + f'<span class="sr-name" style="font-size:16px"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}</span>'
+        f'<span class="sr-meta">{POSITION_TITLES[s.position][:-1]} · projected {s.out_xp:.1f} → {s.in_xp:.1f} pts/GW (+{s.gain:.1f}) · '
         f'{sign}£{abs(s.cost_change):.1f}m · bank after £{s.bank_after:.1f}m</span>'
         f'</div>'
-        f'<div class="sr-rec-grid">'
+        + verdict_html(s, verdict)
+        + f'<div class="sr-rec-grid">'
         f'<div class="sr-rec-side"><span class="sr-tag" style="background:#D6D0C2">OUT</span>'
         f'{squad_card(out_p, fx_cards.get(out_p.team_id, []), reserve=True)}'
         f'<div class="sr-why"><strong>Why sell:</strong> {escape(s.sell_reason)}</div></div>'
@@ -1661,8 +1686,25 @@ with tab_squad:
             f'and not be worse on robust form, season pts/match or the model. It must also be affordable from your £{bank:.1f}m bank '
             f'and keep max {picks.MAX_PER_TEAM} per club. The best is the largest projected gain. Injured or doubtful players come first.</p>'
         )
+        plan_ft = picks.ft_plan(sugg, max(0, ft - planned))
+        if len(sugg):
+            make = [r for r in sugg.sort_values("real_total", ascending=False).itertuples() if plan_ft.get((r.out_id, r.in_id), ("",))[0] in ("free", "hit")]
+            roll = [r for r in sugg.itertuples() if plan_ft.get((r.out_id, r.in_id), ("",))[0] == "roll"]
+            items = "".join(f'<li><strong>{escape(r.out_name)} → {escape(r.in_name)}</strong> realistic {r.real_total:+.1f} pts over {horizon} GWs'
+                            + (" · <em>−4 hit</em>" if plan_ft[(r.out_id, r.in_id)][0] == "hit" else "") + "</li>" for r in make)
+            html(f'<div class="sr-rec" style="margin:10px 0;border-color:#1B7A3D">'
+                 f'<div class="sr-meta">Free-transfer plan · {max(0, ft - planned)} free</div>'
+                 + (f'<ul class="sr-note" style="margin:6px 0">{items}</ul>' if make else
+                    f'<p class="sr-note" style="margin:6px 0"><strong>Roll your transfer this week:</strong> nothing beats what a banked free transfer is worth (~{picks.FT_VALUE:g} pts).</p>')
+                 + (f'<p class="sr-note" style="margin:4px 0 0">Not worth a transfer this week: '
+                    + ", ".join(escape(f"{r.out_name} → {r.in_name} ({r.real_total:+.1f})") for r in roll) + '.</p>' if roll else "")
+                 + f'<p class="sr-note" style="margin:4px 0 0">Realistic gain = projected gain for replacing a player who\'s out or not starting; '
+                   f'{picks.UPGRADE_SHRINK:.0%} of it for upgrading one who\'s playing (upgrades have delivered roughly a third to two-thirds of their projected gain in the back-test). '
+                   f'A free transfer is worth ~{picks.FT_VALUE:g} pts banked (what a week\'s best upgrade has delivered), a hit costs {picks.HIT_PTS}. '
+                   f'At {picks.MAX_FREE_TRANSFERS} free transfers, any gain is worth taking.</p></div>')
+
         def show_rec(r) -> None:
-            html(rec_card(r, by_id_row(r.out_id), by_id_row(r.in_id)))
+            html(rec_card(r, by_id_row(r.out_id), by_id_row(r.in_id), plan_ft.get((r.out_id, r.in_id))))
             nxt = planned + 1
             label = (f"Try this swap ({nxt} of {ft} free)" if nxt <= ft else f"Try this swap (−4 hit)")
             st.button(label, key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
@@ -1956,7 +1998,10 @@ with tab_debrief:
                 bt2 = band.groupby("band", observed=True).agg(n=("actual_per_gw", "size"), pred=("predicted_gain", "mean"),
                                                               act=("actual_per_gw", "mean"), won=("actual_per_gw", lambda x: (x > 0).mean())).reset_index()
                 html(f'<div class="sr-meta" style="margin-top:10px">Our transfer suggestions so far (GW3–{gw_d})</div>'
-                     f'<p class="sr-note">{len(rec)} suggestions: actual gain <strong>{rec["actual_per_gw"].mean():+.2f}</strong> pts/GW each '
+                     + (f'<p class="sr-note">Realistic gain (shown since model 7): predicted <strong>{rec["realistic_gain"].mean():+.2f}</strong> '
+                        f'vs actual <strong>{rec.loc[rec["realistic_gain"].notna(), "actual_per_gw"].mean():+.2f}</strong> pts/GW over '
+                        f'{int(rec["realistic_gain"].notna().sum())} suggestions.</p>' if "realistic_gain" in rec and rec["realistic_gain"].notna().any() else "")
+                     + f'<p class="sr-note">{len(rec)} suggestions: actual gain <strong>{rec["actual_per_gw"].mean():+.2f}</strong> pts/GW each '
                      f'(won {(rec["actual_per_gw"] > 0).mean():.0%}). Calibrated ones ({len(rc)}): predicted '
                      f'<strong>{rc["predicted_gain"].mean():+.2f}</strong> vs actual <strong>{rc["actual_per_gw"].mean():+.2f}</strong>.</p>'
                      + (tbl(bt2.assign(band=bt2["band"].astype(str)), {"band": ("Predicted gain/GW", None), "n": ("Suggestions", "{:.0f}"),

@@ -548,6 +548,50 @@ MIN_XP_GAIN = 1.0      # projected pts/GW the replacement must add ...
 MIN_XP_GAIN_PCT = 0.25 # ... or this share of the outgoing player's projection, whichever is larger
 MIN_BASE_GAIN = 0.5    # underlying pts/GW gain ignoring fixtures: fixtures alone never justify a transfer
 
+# Realistic transfer value (LEARNING.md 2026-12-08, review #4). Back-test GW5-13, 133 squad player -> best
+# affordable replacement pairs, calibrated projections:
+# - replacing a player who's out or benched: predicted +4.43 vs actual +4.69 pts/GW -> taken at face value
+# - upgrading a player who's playing: predicted +0.51 vs actual +0.11 (actual ≈ 0.34 x predicted): the
+#   "best of many" effect, picking the top of ~60 noisy projections, so upgrades are shrunk by UPGRADE_SHRINK.
+#   Our actual 23 suggestions (all starting from a player with a reason to sell) kept more: actual 0.78 vs
+#   projected 1.32 (0.59x). UPGRADE_SHRINK = 0.5 sits between the two; the debrief tracks realistic vs actual.
+# - a week's best upgrade delivered ~+1.6 pts over its horizon (median +1.0): a free transfer is worth ~FT_VALUE,
+#   so only make one when the realistic total beats that (or you're at the free-transfer cap: use it or lose it)
+UPGRADE_SHRINK = 0.5
+FT_VALUE = 1.5
+HIT_PTS = 4
+
+
+def realistic_gain(gain_per_gw: float, out, horizon: int) -> tuple[float, float, bool]:
+    """(realistic gain per GW, realistic total over the horizon, replacing an out/benched player)."""
+    ret = getattr(out, "returning", False)
+    ret = bool(ret) if ret is not None and not (isinstance(ret, float) and pd.isna(ret)) else False
+    replacing = (not bool(getattr(out, "available", True))) or float(getattr(out, "minutes_share", 1) or 0) < 0.5 or ret
+    per = gain_per_gw if replacing else gain_per_gw * UPGRADE_SHRINK
+    return round(per, 2), round(per * horizon, 1), replacing
+
+
+def ft_plan(sugg: pd.DataFrame, free: int) -> dict:
+    """Allocate free transfers to the recommendations worth making, best realistic total first.
+    Returns {(out_id, in_id): ("free" | "hit" | "roll", note)}."""
+    plan, left = {}, int(free)
+    if sugg is None or sugg.empty or "real_total" not in sugg.columns:
+        return plan
+    for r in sugg.sort_values("real_total", ascending=False).itertuples():
+        key = (r.out_id, r.in_id)
+        at_cap = left >= MAX_FREE_TRANSFERS
+        if left > 0 and (r.real_total >= FT_VALUE or (at_cap and r.real_total > 0)):
+            plan[key] = ("free", "worth a free transfer" + (" (you're at the cap, so use it or lose it)" if at_cap and r.real_total < FT_VALUE else ""))
+            left -= 1
+        elif r.real_total >= HIT_PTS + FT_VALUE:
+            plan[key] = ("hit", f"worth a −{HIT_PTS} hit: realistic gain {r.real_total:+.1f} beats {HIT_PTS} + a free transfer's ~{FT_VALUE:g}")
+        elif left > 0:
+            plan[key] = ("roll", f"roll the transfer: realistic gain {r.real_total:+.1f} is less than a banked free transfer is worth (~{FT_VALUE:g})")
+        else:
+            plan[key] = ("roll", f"no free transfer left and {r.real_total:+.1f} doesn't cover a −{HIT_PTS} hit")
+    return plan
+
+
 # Calibration (LEARNING.md P1). The raw model separates players far more than reality does (back-test:
 # actual ≈ a + b x predicted with b ~0.2), so projections are corrected with a calibration learned from past
 # gameweeks: expected = a x chance of playing x fixtures + b x raw. Raw columns (xp_raw, xp_base_raw) are kept,
@@ -1058,6 +1102,9 @@ def transfer_suggestions(
                 "sell_reason": "; ".join(why_sell), "buy_reason": "; ".join(why_buy),
                 "alternatives": ", ".join(alts), "candidates": [dict(r) for r in shown], "priority": urgency,
                 "scenarios": (scenarios_for(i, out)[1] if scen_ok and getattr(i, "ban_prob", 0) >= BAN_NOTE_MIN else None),
+                **dict(zip(("real_gain", "real_total", "replacing"), realistic_gain(
+                    round(i.xp_adj - (out.xp - (scenarios_for(out, out)[0] if scen_ok else ban_loss_per_gw(out, (cover_for(out) or ("", 0.0))[1], horizon))), 2),
+                    out, horizon))),
             })
             if MAX_SUGGESTIONS and len(rows) >= MAX_SUGGESTIONS:
                 return
@@ -1098,7 +1145,8 @@ def transfer_suggestions(
 
     cols = ["kind", "position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
             "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "score_gain", "out_xp", "in_xp",
-            "cost_change", "bank_after", "sell_reason", "buy_reason", "alternatives", "candidates", "priority", "scenarios"]
+            "cost_change", "bank_after", "sell_reason", "buy_reason", "alternatives", "candidates", "priority", "scenarios",
+            "real_gain", "real_total", "replacing"]
     sugg = pd.DataFrame(rows, columns=cols).reset_index(drop=True)
     return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason", "candidates"])
 

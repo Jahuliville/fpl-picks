@@ -179,3 +179,26 @@ good-but-benched players up. Calibration and ranking are different goals, and ra
 flags already catch). `MODEL_VERSION` 6. GW15 plan unchanged.
 
 **Re-check once live data builds up:** refit the return cut and start correction using weeks *with* injury flags.
+
+---
+
+## 2026-12-08 · Transfers: "best of many" and the value of a free transfer (review #4)
+
+**Evidence (GW5–13, 133 squad player → best affordable replacement pairs, calibrated projections):**
+- Replacing a player who's out or not starting (6 pairs): predicted +4.43 vs actual +4.69 pts/GW. Accurate, no shrink.
+- Upgrading a player who's playing (127): predicted +0.51 vs actual +0.11, i.e. actual ≈ −0.06 + 0.34 × predicted.
+  Picking the top of ~60 noisy projections overstates the winner.
+- Our actual 23 suggestions (each from a player with a reason to sell): projected +1.32, actual +0.78 (0.59×).
+- A week's best upgrade delivered ~+1.6 pts over its horizon (median +1.0, range −14 to +18: very noisy).
+
+**Adopted:** `UPGRADE_SHRINK` 0.5 (between 0.34 and 0.59), replacements at face value; `FT_VALUE` 1.5 pts (in line
+with the usual FPL rule of thumb); a −4 hit needs a realistic total ≥ 5.5. Season check: realistic +0.45 at 0.34
+(under), projected +1.32 (over), actual +0.78, hence 0.5. Each card's headline is now the realistic gain with a
+verdict, and a free-transfer plan allocates transfers. GW15: King → Szoboszlai always (+9.4, treated as a
+replacement since King's a fitness doubt); Calafiori → De Cuyper with a 2nd free transfer (+4.5); N.Jackson →
+Calvert-Lewin with a 3rd (+1.7); Rogers → Gibbs-White not worth one (+0.9). `MODEL_VERSION` 7.
+
+**Watch:** Debrief → suggestions, realistic vs actual. Refit `UPGRADE_SHRINK` once there are ~40+ suggestions.
+
+**Review complete** (items 1–4 plus penalties). Remaining ideas are low priority or need live weeks: low-score
+correction, exponential recency, bookmaker odds, and refitting the minutes/return parameters with injury-flag data.
