@@ -4,6 +4,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Penalties & set pieces**: PEN / PEN 2 / PEN (STAND-IN) / SP tags, Compare rows; stand-in taker gets expected penalty points weighted by the first choice's chance of missing (established takers already priced in via xG). Model version 4. *(2026-12-08)*
 - [x] **60-minute line**: starts, played 60+ %, subbed before 60', avg mins per start (per match); clean-sheet part of the model scaled by 60+ share; EARLY SUB tag; player clean-sheet chance in Compare; Best XI reasons. Model version 3 (back-test rebuilds). *(2026-12-07)*
 - [x] **Compare players** (Player tab): up to 5 per position incl. your squad, side-by-side stats with best per row, projections and fixtures follow the 3 / 5 / 10 setting; Compare button on finder cards. *(2026-12-07)*
 - [x] **Fixtures on cards: 3 / 5 / 10** selector (Player tab, My Squad; default 5), grid layout with GW labels for 5+. *(2026-12-07)*
@@ -80,6 +81,9 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
+- [ ] **Next: per-position calibration + empirical-Bayes shrinkage of player rates** (statistical review, LEARNING.md 2026-12-08).
+- [ ] Minutes model: start probability and expected minutes, shrunk to season rate; congestion and injury-return adjustments.
+- [ ] Transfers: shrink the chosen candidate's gain ("best of many" effect); value of banking a free transfer.
 - [ ] Optional cap on signings' ban risk (e.g. "avoid signings with >60% ban chance") if the expected-cost approach feels too relaxed.
 - [ ] Rotation risk (cup/European congestion) as a small projection cut rather than only a tag.
 - [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).

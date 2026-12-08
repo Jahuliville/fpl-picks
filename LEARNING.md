@@ -98,3 +98,29 @@ visibility. `MODEL_VERSION` 3, so the back-test rebuilds on the next run.
 **Effect:** small and targeted. Only players with sub-60 starts lose clean-sheet credit (e.g. Calafiori 2.43 → 2.33
 underlying pts/GW; 5 regular starters league-wide have 2+ early subs in their last 5). **Watch** the debrief's DEF and
 GKP bias over the next few weeks to see whether it moves.
+
+---
+
+## 2026-12-08 · Statistical review and penalties
+
+**Review verdict:** the framework is sound (attack/defence Poisson team model with home/away, shrinkage, recency
+and xG; point-in-time back-test; out-of-sample calibration; binomial ban risk). Main weaknesses, in order:
+1. Player rates estimated from small samples, the root of the slope ~0.2. Fix: **empirical-Bayes shrinkage** of
+   per-90 rates towards position/team averages by minutes, plus **per-position calibration** (one slope for all
+   positions is crude).
+2. **Minutes** is the biggest error source: model start probability and expected minutes properly, shrunk to the
+   season rate, with congestion and injury-return effects.
+3. **Transfers:** the "best of many" effect overstates the chosen candidate's gain (back-test: predicted +1.20,
+   actual +0.92 pts/GW), and the option value of banking a free transfer is ignored.
+4. Score ranking quality (rank correlation, captain top-3 hit rate), since decisions are rankings.
+Lower priority: low-score correction for 0–0/1–1 (clean-sheet calibration already good, 27% predicted vs 28% actual),
+exponential recency decay, bookmaker odds (best external predictor, but needs a data source). The derby effect is
+a prior belief: too few derbies to validate.
+Realistic ceiling: single-GW ranking correlation ~0.15 for starters is typical for FPL. The aim is a better
+ranking over several weeks.
+
+**Penalties: done, smaller than first thought.** FPL's xG already includes penalties taken, and per-match xG
+can't separate them (of 112 match rows with xG ≥ 0.74, 41 were non-takers' open play), so established takers
+are already priced in. Added: the stand-in gets expected penalty points when the first choice may not play
+(e.g. Gyökeres with Saka out; Schade 0.39/match with Thiago starting ~30%), plus PEN/SP tags and Compare rows.
+`MODEL_VERSION` 4.

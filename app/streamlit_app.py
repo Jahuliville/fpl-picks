@@ -95,12 +95,14 @@ CSS = f"""
 .sr-cupmark {{ display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; opacity: .85; margin-top: 2px; cursor: help; }}
 .sr-cuptag {{ display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid {INK}; border-radius: 3px; opacity: 1; vertical-align: 1px; }}
 .sr-tags {{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: -2px; }}
-.sr-tags .sr-rot, .sr-tags .sr-ban, .sr-tags .sr-cuptag, .sr-tags .sr-derby, .sr-tags .sr-esub {{ margin-left: 0; }}
+.sr-tags .sr-rot, .sr-tags .sr-ban, .sr-tags .sr-cuptag, .sr-tags .sr-derby, .sr-tags .sr-esub, .sr-tags .sr-pen {{ margin-left: 0; }}
 .sr-dmark {{ display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; color: #fff !important; background: #5B2A86; margin: 2px auto 0; width: fit-content; padding: 0 3px; border-radius: 2px; }}
 .sr-derby {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #5B2A86; color: #fff !important; font-size: 10px; font-weight: 700; letter-spacing: .04em; cursor: help; }}
 .sr-cards {{ display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-size: 11px; font-weight: 700; cursor: help; }}
 .sr-ban {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #C8102E; color: #fff !important;
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
+.sr-pen {{ display: inline-block; padding: 1px 5px; border-radius: 3px; background: #1F3A5F; color: #fff !important;
+          font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
 .sr-esub {{ display: inline-block; padding: 1px 5px; border-radius: 3px; background: #E07A1F; color: #fff !important;
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
 .sr-rot {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #F2B705; color: {INK} !important;
@@ -352,9 +354,33 @@ def early_sub_html(p) -> str:
     return f'<span class="sr-esub" title="{escape(tip, quote=True)}">EARLY SUB</span>'
 
 
+def _order(p, col):
+    v = _num(p, col)
+    return int(v) if v is not None else None
+
+
+def setpiece_html(p) -> str:
+    """PEN / PEN 2 / SP tags from FPL's taker orders. A stand-in (first choice unavailable) is called out."""
+    out = []
+    pen, corner, dfk = _order(p, "penalties_order"), _order(p, "corners_and_indirect_freekicks_order"), _order(p, "direct_freekicks_order")
+    standin = (_num(p, "pen_standin") or 0) > 0
+    if standin:
+        tip = (f"Stand-in penalty taker: FPL lists him {pen}{'st' if pen == 1 else 'nd' if pen == 2 else 'rd' if pen == 3 else 'th'} "
+               f"choice and the first choice is unavailable, so he's expected to take them (+{p.pen_standin:.2f} pts per match added).")
+        out.append(f'<span class="sr-pen" style="background:#B8860B" title="{escape(tip, quote=True)}">PEN (STAND-IN)</span>')
+    elif pen in (1, 2):
+        tip = ("First-choice penalty taker (FPL). Already reflected in his xG, so no extra points are added." if pen == 1 else
+               "Second-choice penalty taker (FPL): takes them if the first choice is off the pitch.")
+        out.append(f'<span class="sr-pen" title="{escape(tip, quote=True)}">PEN{"" if pen == 1 else " 2"}</span>')
+    sp = [x for x, o in (("corners & indirect free kicks", corner), ("direct free kicks", dfk)) if o == 1]
+    if sp:
+        out.append(f'<span class="sr-pen" style="background:#4A6A8A" title="{escape("First choice on " + " and ".join(sp) + " (FPL).", quote=True)}">SP</span>')
+    return "".join(out)
+
+
 def tags_html(p, cup: bool = False) -> str:
     """Warning tags on their own line so they never get cut off by long names."""
-    t = (cup_tag(p.team_id) if cup else "") + derby_html(p) + rotation_html(p) + early_sub_html(p) + ban_html(p)
+    t = (cup_tag(p.team_id) if cup else "") + setpiece_html(p) + derby_html(p) + rotation_html(p) + early_sub_html(p) + ban_html(p)
     return f'<div class="sr-tags">{t}</div>' if t else ""
 
 
@@ -1205,6 +1231,12 @@ def compare_html(players: list, k: int) -> str:
         rows.append((label.title() if label != "DEF CON" else "Def con", (lambda c: lambda p: val(p, c))(col), "{:.0f}",
                      "lo" if col == "goals_conceded" else "hi", tip + " this season"))
     rows += [
+        ("Penalty order", lambda p: val(p, "penalties_order"), lambda v, p: ("1st" if v == 1 else "2nd" if v == 2 else f"{v:.0f}th")
+         + (" (stand-in)" if (_num(p, "pen_standin") or 0) > 0 else ""), "lo",
+         "FPL's penalty order for his club (1st = takes them). Blank = not on the list"),
+        ("Set pieces", lambda p: (1.0 if 1 in (_order(p, "corners_and_indirect_freekicks_order"), _order(p, "direct_freekicks_order")) else None),
+         lambda v, p: " + ".join(x for x, c in (("corners", "corners_and_indirect_freekicks_order"), ("direct FKs", "direct_freekicks_order"))
+                                 if _order(p, c) == 1), None, "First choice on corners / indirect free kicks and direct free kicks (FPL)"),
         ("Yellow cards", lambda p: val(p, "yellow_cards"), "{:.0f}", "lo", "Yellow cards this season"),
         ("Ban risk", lambda p: val(p, "ban_prob"), "{:.0%}", "lo", "Chance of a yellow-card ban within the projection horizon"),
     ]

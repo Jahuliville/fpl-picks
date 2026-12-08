@@ -1117,6 +1117,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
                 "player_id", "web_name", "team_id", "position", "price", "status",
                 "chance_of_playing_next_round", "news", "news_added", "form", "total_points",
                 "minutes", "expected_goals", "expected_assists", "yellow_cards", "red_cards",
+                "penalties_order", "corners_and_indirect_freekicks_order", "direct_freekicks_order",
                 *RECENT_STATS.keys(),
             ] if c in players.columns
         ]]
@@ -1152,6 +1153,12 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["xp"] = projected_points(df, horizon)
     df["xp_base"] = underlying_points(df)
     df["play"] = play_factor(df).round(3)
+    # Stand-in penalty taker: established takers' xG already includes their penalties, so no bonus for them;
+    # but when a club's first choice is unavailable, the next available taker inherits the penalties.
+    df["pen_standin"] = penalty_standin(df)
+    bonus = df["pen_standin"] * df["play"]
+    df["xp_base"] = (df["xp_base"] + bonus).round(2)
+    df["xp"] = (df["xp"] + bonus * df["n_fix"].fillna(0) / max(horizon, 1)).round(2)
     df["xp_raw"], df["xp_base_raw"] = df["xp"], df["xp_base"]
     if CALIBRATION:
         a, b = CALIBRATION["intercept"], CALIBRATION["slope"]
@@ -1193,6 +1200,37 @@ def projected_points(df: pd.DataFrame, horizon: int) -> pd.Series:
 
 
 GOAL_PTS = {"GKP": 6, "DEF": 6, "MID": 5, "FWD": 4}
+
+# Penalties. FPL's expected_goals already include penalties a player has taken, so an established taker's
+# projection prices them in; the per-match history can't separate them (xG is per match, not per shot).
+# What history can't see is a change of taker: PEN_RATE x PEN_XG x goal points per match goes to the stand-in
+# when the first choice is unavailable. PEN_RATE ~ Premier League average (~105 penalties a season).
+PEN_RATE = 0.14   # penalties awarded per team per match
+PEN_XG = 0.79     # expected goals per penalty
+
+
+def penalty_standin(df: pd.DataFrame) -> pd.Series:
+    """Expected penalty points per match for a club's stand-in taker (0 for everyone else): the most-preferred
+    regular (starts 50%+, available) behind the first choice, weighted by the chance the first choice isn't
+    playing (1 - his chance of playing: 1 if injured, ~0 if nailed)."""
+    out = pd.Series(0.0, index=df.index)
+    if "penalties_order" not in df.columns:
+        return out
+    order = pd.to_numeric(df["penalties_order"], errors="coerce")
+    ok = df["available"] & (df["minutes_share"] >= 0.5)
+    play = play_factor(df)
+    for tid, g in df[order.notna()].assign(o=order).groupby("team_id"):
+        g = g.sort_values("o")
+        if g.iloc[0]["o"] != 1:
+            continue
+        absent = 1.0 - float(play.loc[g.index[0]])
+        stand = g.iloc[1:][ok.loc[g.index[1:]]]
+        if absent > 0.05 and len(stand):
+            i = stand.index[0]
+            out.loc[i] = round(absent * PEN_RATE * PEN_XG * GOAL_PTS.get(df.at[i, "position"], 4), 3)
+    return out
+
+
 CS_PTS = {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0}
 DC_THRESHOLD = {"DEF": 10, "MID": 12, "FWD": 12}  # defensive contributions needed for 2 pts in a match
 BLEND = {"model": 0.50, "recent": 0.35, "season": 0.15}
