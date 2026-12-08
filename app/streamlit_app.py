@@ -836,9 +836,9 @@ def candidates_html(rows, out_p) -> str:
     ]
     for c in rows:
         st_ = c.get("status") or c.get("fail") or ""
-        colour = ("#1B7A3D" if st_ == "recommended" else "#A3172B" if st_.startswith("not eligible")
+        colour = ("#1B7A3D" if st_.startswith("recommended") else "#A3172B" if st_.startswith("not eligible")
                   else INK if st_ in ("qualifies",) or st_.startswith("suggested") else MUTED)
-        weight = "700" if st_ == "recommended" else "400"
+        weight = "700" if st_.startswith("recommended") else "400"
         body.append(
             f'<tr><td style="font-weight:{weight}">{escape(c["name"])} <span class="sr-meta">{escape(c["team"])}</span></td>'
             f'<td>{c["price"]:.1f}</td><td><strong>{c["xp"]:.1f}</strong>{ban_mark(c)}</td><td>{c["model"]:.1f}</td><td>{c["form"]:.1f}</td>'
@@ -914,8 +914,15 @@ def verdict_html(s, verdict) -> str:
             f'<span class="sr-meta" style="text-transform:none;letter-spacing:0">({s.real_gain:+.2f}/GW: {escape(why)}; {escape(note)})</span></div>')
 
 
-def rec_card(s, out_p, in_p, verdict=None) -> str:
-    """Recommendation: OUT and IN stat-strip cards side by side, with deltas and reasons."""
+def has_alt(s) -> bool:
+    """True when a recommendation carries a close-call alternative (an "OR" signing)."""
+    a = getattr(s, "alt_id", None)
+    return a is not None and not (isinstance(a, float) and pd.isna(a))
+
+
+def rec_card(s, out_p, in_p, verdict=None, alt_p=None, alt_note: str = "") -> str:
+    """Recommendation: OUT and IN stat-strip cards side by side, with deltas and reasons. With a close-call
+    alternative (alt_p), a second IN card follows as an equal choice: OUT → IN or IN."""
     sign = "+" if s.cost_change >= 0 else "−"
     kind = getattr(s, "kind", "needed")
     tag = ('<span class="sr-tag" style="background:#A3172B;color:#fff !important">NEEDED</span>' if kind == "needed"
@@ -930,7 +937,9 @@ def rec_card(s, out_p, in_p, verdict=None) -> str:
            f'<span class="sr-cond" style="font-size:34px;line-height:1;color:{ACCENT}" '
            f'title="Projected points per GW gained over the fixture horizon">+{s.gain:.1f}</span>'
            f'<span class="sr-meta" style="margin-left:-8px">pts/GW</span>')
-        + f'<span class="sr-name" style="font-size:16px"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}</span>'
+        + f'<span class="sr-name" style="font-size:16px"><span class="sr-out">{escape(s.out_name)}</span> → {escape(s.in_name)}'
+        + (f' <span class="sr-meta" style="font-size:13px">or</span> {escape(s.alt_name)}' if alt_p is not None else "")
+        + '</span>'
         f'<span class="sr-meta">{POSITION_TITLES[s.position][:-1]} · projected {s.out_xp:.1f} → {s.in_xp:.1f} pts/GW (+{s.gain:.1f}) · '
         f'{sign}£{abs(s.cost_change):.1f}m · bank after £{s.bank_after:.1f}m</span>'
         f'</div>'
@@ -943,7 +952,19 @@ def rec_card(s, out_p, in_p, verdict=None) -> str:
         f'<div class="sr-rec-side"><span class="sr-tag" style="background:{INK};color:#F4F1EA !important">IN</span>'
         f'{squad_card(in_p, fx_cards.get(in_p.team_id, []), vs=out_p)}'
         f'<div class="sr-why"><strong>Why buy:</strong> {escape(s.buy_reason)}</div></div>'
-        f'</div>'
+        + (f'<div class="sr-rec-arrow sr-cond" style="font-size:22px" aria-hidden="true">OR</div>'
+           f'<div class="sr-rec-side"><span class="sr-tag" style="background:{INK};color:#F4F1EA !important">IN · ALTERNATIVE</span>'
+           f'{squad_card(alt_p, fx_cards.get(alt_p.team_id, []), vs=out_p)}'
+           f'<span class="sr-meta" style="text-transform:none;letter-spacing:0">projected {s.alt_xp:.1f} pts/GW (+{s.alt_gain:.1f}'
+           + (f', realistic {s.alt_real_total:+.1f} over {horizon} GWs' if pd.notna(getattr(s, "alt_real_total", float("nan"))) else "")
+           + f') · {"+" if s.alt_cost_change >= 0 else "−"}£{abs(s.alt_cost_change):.1f}m · bank after £{s.alt_bank_after:.1f}m</span>'
+           f'<div class="sr-why"><strong>Why buy:</strong> {escape(s.alt_buy_reason or "")}</div>'
+           + (f'<div class="sr-why"><em>{escape(alt_note)}</em></div>' if alt_note else "")
+           + '</div>' if alt_p is not None else "")
+        + f'</div>'
+        + (f'<div class="sr-why" style="margin-top:8px"><strong>Close call:</strong> {escape(s.in_name)} and {escape(s.alt_name)} are '
+           f'{abs(s.gain - s.alt_gain):.2f} pts/GW apart, within the model\'s margin of error, so either is a sound pick. '
+           f'Choose on price, fixtures or who you rate. The verdict above applies to both.</div>' if alt_p is not None else "")
         + (f'<div class="sr-why" style="border-top:1px solid {RULE};margin-top:10px;padding-top:8px">'
            f'<strong>Also considered</strong> (projected gain): {escape(s.alternatives)}</div>' if s.alternatives else "")
         + scenarios_html(getattr(s, "scenarios", None), out_p.web_name)
@@ -1703,14 +1724,15 @@ with tab_squad:
         if len(sugg):
             make = [r for r in sugg.sort_values("real_total", ascending=False).itertuples() if plan_ft.get((r.out_id, r.in_id), ("",))[0] in ("free", "hit")]
             roll = [r for r in sugg.itertuples() if plan_ft.get((r.out_id, r.in_id), ("",))[0] == "roll"]
-            items = "".join(f'<li><strong>{escape(r.out_name)} → {escape(r.in_name)}</strong> realistic {r.real_total:+.1f} pts over {horizon} GWs'
+            ins = lambda r: r.in_name + (f" or {r.alt_name}" if has_alt(r) else "")
+            items = "".join(f'<li><strong>{escape(r.out_name)} → {escape(ins(r))}</strong> realistic {r.real_total:+.1f} pts over {horizon} GWs'
                             + (" · <em>−4 hit</em>" if plan_ft[(r.out_id, r.in_id)][0] == "hit" else "") + "</li>" for r in make)
             html(f'<div class="sr-rec" style="margin:10px 0;border-color:#1B7A3D">'
                  f'<div class="sr-meta">Free-transfer plan · {max(0, ft - planned)} free</div>'
                  + (f'<ul class="sr-note" style="margin:6px 0">{items}</ul>' if make else
                     f'<p class="sr-note" style="margin:6px 0"><strong>Roll your transfer this week:</strong> nothing beats what a banked free transfer is worth (~{picks.FT_VALUE:g} pts).</p>')
                  + (f'<p class="sr-note" style="margin:4px 0 0">Not worth a transfer this week: '
-                    + ", ".join(escape(f"{r.out_name} → {r.in_name} ({r.real_total:+.1f})") for r in roll) + '.</p>' if roll else "")
+                    + ", ".join(escape(f"{r.out_name} → {ins(r)} ({r.real_total:+.1f})") for r in roll) + '.</p>' if roll else "")
                  + f'<p class="sr-note" style="margin:4px 0 0">Realistic gain = projected gain (after yellow-card ban risk)'
                  + (f' for replacing a player who\'s out or not starting; {picks.UPGRADE_SHRINK:.0%} of it for upgrading one who\'s playing. '
                     if picks.UPGRADE_SHRINK < 1 else
@@ -1719,11 +1741,29 @@ with tab_squad:
                    f'At {picks.MAX_FREE_TRANSFERS} free transfers, any gain is worth taking.</p></div>')
 
         def show_rec(r) -> None:
-            html(rec_card(r, by_id_row(r.out_id), by_id_row(r.in_id), plan_ft.get((r.out_id, r.in_id))))
+            alt = has_alt(r) and bool((table["player_id"] == int(r.alt_id)).any())
+            alt_p = by_id_row(int(r.alt_id)) if alt else None
+            # the alternative isn't reserved: say so if it's also the main pick for another player
+            elsewhere = sugg["out_id"] != r.out_id
+            main_for = (sugg.loc[elsewhere & (sugg["in_id"] == int(r.alt_id)), "out_name"].tolist() if alt else [])
+            alt_for = (sugg.loc[elsewhere & (pd.to_numeric(sugg["alt_id"], errors="coerce") == int(r.alt_id)), "out_name"].tolist() if alt else [])
+            note = " ".join(x for x in [
+                f"{r.alt_name} is also the pick to replace {', '.join(main_for)}: choosing him here means another option there." if main_for else "",
+                f"{r.alt_name} is also the alternative for {', '.join(alt_for)}: he can only come in once." if alt_for else ""] if x)
+            html(rec_card(r, by_id_row(r.out_id), by_id_row(r.in_id), plan_ft.get((r.out_id, r.in_id)), alt_p, note))
             nxt = planned + 1
-            label = (f"Try this swap ({nxt} of {ft} free)" if nxt <= ft else f"Try this swap (−4 hit)")
-            st.button(label, key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
-                      args=(r.position, r.out_id, r.in_id, r.cost_change, r.out_name, r.in_name))
+            cost_txt = f"({nxt} of {ft} free)" if nxt <= ft else "(−4 hit)"
+            if alt:
+                b1, b2 = st.columns(2)
+                with b1:
+                    st.button(f"Try {r.out_name} → {r.in_name} {cost_txt}", key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
+                              args=(r.position, r.out_id, r.in_id, r.cost_change, r.out_name, r.in_name))
+                with b2:
+                    st.button(f"Try {r.out_name} → {r.alt_name} {cost_txt}", key=f"swap_{r.out_id}_{int(r.alt_id)}", on_click=apply_swap,
+                              args=(r.position, r.out_id, int(r.alt_id), r.alt_cost_change, r.out_name, r.alt_name))
+            else:
+                st.button(f"Try this swap {cost_txt}", key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
+                          args=(r.position, r.out_id, r.in_id, r.cost_change, r.out_name, r.in_name))
 
         html('<p class="sr-note">One section per position. <strong>Needed</strong> = a player with a reason to sell; '
              '<strong>Optional</strong> = no one needs moving, but this upgrades your weakest projected player there. '
@@ -1935,7 +1975,10 @@ with tab_debrief:
                       "since_out": ("Since: out", "{:.0f}"), "since_in": ("Since: in", "{:.0f}"), "since_gain": ("Gain", "{:+.0f}"),
                       "gws": ("GWs", "{:.0f}")}
             if len(sug):
-                html('<div class="sr-meta">What we suggested</div>' + tbl(sug, cols_t, left=("kind", "player_out", "player_in")))
+                cols_s = dict(cols_t)
+                if "player_alt" in sug.columns and sug["player_alt"].notna().any():   # close-call "or" options
+                    cols_s.update({"player_alt": ("Or", None), "since_alt": ("Since: or", "{:.0f}")})
+                html('<div class="sr-meta">What we suggested</div>' + tbl(sug, cols_s, left=("kind", "player_out", "player_in", "player_alt")))
             else:
                 html('<p class="sr-note">No transfer suggestions stored for this gameweek (needs your team loaded).</p>')
             if len(yours):

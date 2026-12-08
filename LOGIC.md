@@ -1,6 +1,6 @@
 # How FPL Picks works: the full logic in plain English
 
-This is the end-to-end logic as of `MODEL_VERSION` 9 (8 Dec 2026). Setting names are in
+This is the end-to-end logic as of `MODEL_VERSION` 10 (8 Dec 2026). Setting names are in
 `code` so each step can be found in `app/picks.py` or `app/debrief.py`. `LEARNING.md` has the evidence
 behind each choice; `README.md` has the app and data details.
 
@@ -101,8 +101,9 @@ DEF, 2–5 MID, 1–3 FWD) is picked; captain = highest, vice = next. Close call
    - not be worse by 0.5+ on form, season or the model.
 
    An injured or out player only needs the gain. The largest gain is chosen, and each replacement is used once.
-   **Close call:** if the next qualifying option is within the model's margin (`CLOSE_CALL`, 0.5 pts × the
-   calibration slope, ~0.24 now), *Why buy* names it and says either is a sound pick. **Fixture note:** when a
+   **Close call ("OR"):** if the next qualifying option is within the model's margin (`CLOSE_CALL`, 0.5 pts ×
+   the calibration slope, ~0.24 now), it's shown as a second IN card: OUT → IN **or** IN, each with its own
+   *Try this swap* button. It isn't reserved, so it can also be another player's pick; the card says so. **Fixture note:** when a
    run's colour (which includes the club's own strength) differs from how it compares with what that club has
    already faced, *Why buy* says so, since the second is what the projection uses. Both are text only.
 3. **Ban risk:** booking rate (shrunk to 0.15/90) gives the chance of reaching the next yellow threshold in
@@ -157,7 +158,7 @@ because he has outscored him (69 pts in 14 vs 52 in 12, same xGI/90), and Covent
 than what they've already faced. Only v7's double count put Szoboszlai ahead. Back-tested alternatives (team-aware
 prior, stronger home/away shrinkage, more fixture swing) were all neutral (ranking 0.343–0.344), so the decision
 logic stands. Adopted the team-aware xG/xA prior (sound, neutral, narrows the gap), the close-call note and the
-fixture note.
+fixture note. (v10: the close call became a second IN card, see section 7.)
 
 Checked and consistent: calibration fitted and applied on the same scale; each source shrunk once (EB),
 then calibrated once; penalties counted once; clean sheets only via 60+ minutes; ban cost subtracted once;

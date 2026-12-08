@@ -1138,21 +1138,19 @@ def transfer_suggestions(
                                     "position": out.position, "sell_reason": "; ".join(why_sell)})
                 continue
             i, why_buy = pick
-            # close call: the next qualifying option is within the model's margin of error (CLOSE_CALL, slope-scaled)
+            # close call ("OR"): the next qualifying option within the model's margin of error (CLOSE_CALL, slope-scaled)
+            # is offered alongside as an equal choice. It isn't reserved, so it can still be the pick for another player.
             gain_i = next(g for g, _, c, _ in options if c.player_id == i.player_id)
-            alt = next(((g, c) for g, _, c, _ in options if c.player_id not in used and c.player_id != i.player_id), None)
-            if alt and gain_i - alt[0] <= CLOSE_CALL:
-                g2, c2 = alt
-                ctx = fixture_context(c2)
-                why_buy = why_buy + [f"close call: {c2.web_name} ({c2.team}, £{c2.price:.1f}m) is only {gain_i - g2:.2f} pts/GW behind, "
-                                     f"within the model's margin, so either is a sound pick" + (f" ({ctx})" if ctx else "")]
+            alt = next(((g, c, w) for g, _, c, w in options if c.player_id not in used and c.player_id != i.player_id), None)
+            alt = alt if alt and gain_i - alt[0] <= CLOSE_CALL else None
             used.add(i.player_id)
             used_for[i.player_id] = out.web_name
             alts = [f"{c.web_name} ({c.team}, £{c.price:.1f}m, +{g:.1f})"
                     + (f", already suggested for {used_for[c.player_id]}" if c.player_id in used_for else "")
-                    for g, _, c, _ in options if c.player_id != i.player_id][:ALTERNATIVES]
+                    for g, _, c, _ in options if c.player_id != i.player_id and not (alt and c.player_id == alt[1].player_id)][:ALTERNATIVES]
             for row in shown:
                 row["status"] = ("recommended" if row["id"] == i.player_id
+                                 else "recommended (or)" if alt and row["id"] == alt[1].player_id
                                  else f"suggested for {used_for[row['id']]}" if row["id"] in used_for and row["fail"] is None
                                  else "qualifies" if row["fail"] is None else row["fail"])
             rows.append({
@@ -1171,6 +1169,18 @@ def transfer_suggestions(
                 **dict(zip(("real_gain", "real_total", "replacing"), realistic_gain(
                     round(i.xp_adj - (out.xp - out_loss_for(out)), 2), out, horizon,
                     ban_part=out_loss_for(out) - float(i.ban_cost)))),
+            })
+            ol = out_loss_for(out)
+            rows[-1].update({
+                "alt_id": alt[1].player_id if alt else None, "alt_name": alt[1].web_name if alt else None,
+                "alt_team": alt[1].team if alt else None, "alt_price": alt[1].price if alt else None,
+                "alt_xp": alt[1].xp if alt else None, "alt_gain": round(alt[0], 2) if alt else None,
+                "alt_cost_change": round(alt[1].price - out.price, 1) if alt else None,
+                "alt_bank_after": round(bank - (alt[1].price - out.price), 1) if alt else None,
+                "alt_buy_reason": "; ".join(alt[2]) if alt else None,
+                **dict(zip(("alt_real_gain", "alt_real_total"), realistic_gain(round(alt[0], 2), out, horizon,
+                                                                                ban_part=ol - float(alt[1].ban_cost))[:2]
+                           if alt else (None, None))),
             })
             if MAX_SUGGESTIONS and len(rows) >= MAX_SUGGESTIONS:
                 return
@@ -1212,7 +1222,8 @@ def transfer_suggestions(
     cols = ["kind", "position", "out_id", "out_name", "out_team", "out_team_id", "out_price", "out_score",
             "in_id", "in_name", "in_team", "in_team_id", "in_price", "in_score", "gain", "score_gain", "out_xp", "in_xp",
             "cost_change", "bank_after", "sell_reason", "buy_reason", "alternatives", "candidates", "priority", "scenarios",
-            "real_gain", "real_total", "replacing"]
+            "real_gain", "real_total", "replacing", "alt_id", "alt_name", "alt_team", "alt_price", "alt_xp", "alt_gain",
+            "alt_cost_change", "alt_bank_after", "alt_buy_reason", "alt_real_gain", "alt_real_total"]
     sugg = pd.DataFrame(rows, columns=cols).reset_index(drop=True)
     return sugg, pd.DataFrame(flagged, columns=["out_id", "out_name", "out_team", "position", "sell_reason", "candidates"])
 

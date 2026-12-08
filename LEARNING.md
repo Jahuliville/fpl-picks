@@ -293,3 +293,13 @@ the sound alternatives.
 **Live test:** Rudoni vs Szoboszlai over GW15–19 (and generally whether tough-looking but "normal-for-them" runs
 hold up). If relative fixtures under-rate absolute difficulty across many players, `FIXTURE_DAMP` in the tuning grid
 will show it.
+
+## 2026-12-08 · Close calls as an OR card (MODEL_VERSION 10)
+
+The close-call note became a second IN card (OUT → IN **or** IN), each with its own *Try this swap*. It's
+presentation only: the same rule (`CLOSE_CALL` × slope, ~0.24 pts/GW) picks the alternative, the verdict and
+free-transfer plan apply to both, and the alternative isn't reserved (the card notes when he's also another
+player's pick or alternative). Plans store `alt_in` and the Debrief scores it (*Or*, *Since: or*), so over time
+we can see whether the model's narrow favourite beats the alternative more often than chance. GW15: King → Rudoni
+or Szoboszlai, Calafiori → De Cuyper or Mukiele, N.Jackson → Calvert-Lewin or Barry, Rogers → Gibbs-White or
+Szoboszlai, Raya → Verbruggen (no close alternative).

@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **OR cards**: close-call alternatives shown as a second IN card with their own Try-this-swap button; free-transfer plan and Debrief include them. *(2026-12-08)*
+
 - [x] **Rudoni vs Szoboszlai follow-up** (v9): team-aware xG/xA prior, close-call and fixture notes on recommendations. Decision rules unchanged (alternatives back-tested neutral). *(2026-12-08)*
 
 - [x] **Logic sense check** (`LOGIC.md`): removed a fixture double count (club strength counted in both player rates and the fixture multiplier), relative difficulty for tough-run/compare/Picks score, recent form per GW played, return cut only when unflagged, Debrief play factor aligned, ban cost not shrunk, `UPGRADE_SHRINK` 1.0, poor-form wording. Back-test ranking 0.316 → 0.343. `MODEL_VERSION` 8. *(2026-12-08)*
@@ -89,7 +91,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 ## Next ideas
 
 - [ ] Re-check with live weeks (LEARNING.md): `UPGRADE_SHRINK` (1.0 since v8), `FT_VALUE` (a week's best upgrade earned median +4 over its horizon in v8, so 1.5 may be low), `FIXTURE_DAMP`, return cut, start correction, transfer thresholds.
-- [ ] After the v9 deploy: King → Rudoni now carries a close-call note naming Szoboszlai and fixture notes for both. Check the notes read clearly. Track Rudoni vs Szoboszlai in Debrief over GW15–19 as a live test of relative vs absolute fixtures.
+- [ ] After the v10 deploy: King → Rudoni **or** Szoboszlai shows both cards; try each swap and revert. Check three cards fit your screen (they stack on narrow ones). Track Rudoni vs Szoboszlai in Debrief over GW15–19 as a live test of relative vs absolute fixtures.
 - [ ] Optional cap on signings' ban risk (e.g. "avoid signings with >60% ban chance") if the expected-cost approach feels too relaxed.
 - [ ] Rotation risk (cup/European congestion) as a small projection cut rather than only a tag.
 - [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).

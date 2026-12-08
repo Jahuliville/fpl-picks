@@ -88,7 +88,7 @@ def availability_after(data: dict, gw: int) -> set:
 
 # --------------------------------------------------------------------------- predictions
 
-MODEL_VERSION = 9   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
+MODEL_VERSION = 10   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
 MIN_CAL_STARTS = 300  # starts needed before a calibration is trusted
 MIN_POS_STARTS = 100  # starts needed before a position gets its own calibration line
 
@@ -166,7 +166,9 @@ def _predict(data, gw, squad_ids, bank, source, calibration):
                                               long=long, next_gw=gw, outlook={}, fixtures=data["fixtures"])
             plan["transfers"] = [{"kind": r.kind, "out": int(r.out_id), "in": int(r.in_id), "gain": float(r.gain),
                                   "real_gain": float(r.real_gain), "replacing": bool(r.replacing),
-                                  "out_name": r.out_name, "in_name": r.in_name} for r in s.itertuples()]
+                                  "out_name": r.out_name, "in_name": r.in_name,
+                                  "alt_in": (int(r.alt_id) if pd.notna(r.alt_id) else None) if hasattr(r, "alt_id") else None}
+                                 for r in s.itertuples()]
     return {"players": players, "teams": teams, "plan": plan}
 
 
@@ -376,7 +378,10 @@ def transfer_review(plan: dict, history: pd.DataFrame, players: pd.DataFrame, up
                      "player_out": names.get(t["out"], t["out"]),
                      "player_in": names.get(t["in"], t["in"]),
                      "predicted_gain": t["gain"], "gw_in": a1(t["in"]), "gw_out": a1(t["out"]),
-                     "since_in": a(t["in"]), "since_out": a(t["out"]), "gws": len(gws)})
+                     "since_in": a(t["in"]), "since_out": a(t["out"]), "gws": len(gws),
+                     # close-call alternative offered as an "or" (None if there wasn't one)
+                     "player_alt": names.get(t["alt_in"], t["alt_in"]) if t.get("alt_in") else None,
+                     "since_alt": a(t["alt_in"]) if t.get("alt_in") else np.nan})
     df = pd.DataFrame(rows)
     if len(df):
         df["since_gain"] = df["since_in"] - df["since_out"]
