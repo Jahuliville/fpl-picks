@@ -202,3 +202,7 @@ Calvert-Lewin with a 3rd (+1.7); Rogers → Gibbs-White not worth one (+0.9). `M
 
 **Review complete** (items 1–4 plus penalties). Remaining ideas are low priority or need live weeks: low-score
 correction, exponential recency, bookmaker odds, and refitting the minutes/return parameters with injury-flag data.
+
+## 2026-12-08 · Fix: stale cached results after a model change
+
+After the transfer update, My Squad crashed with `KeyError: 'real_total'`. Streamlit keys `st.cache_data` on the cached function's own source and arguments; `_suggestions` hadn't changed, and the data run hadn't either, so it served a table computed by the previous model (no `real_total`). All three model caches (suggestions, calibration, debrief scoring) are now keyed on the data run **plus a hash of `picks.py` and `debrief.py`**, so any model change invalidates them automatically, with no manual version bump.

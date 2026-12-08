@@ -19,6 +19,12 @@ import debrief
 picks = importlib.reload(picks)
 importlib.reload(debrief)
 
+# Cached results must not outlive the code that produced them: Streamlit keys a cache on the cached
+# function's own source, not on picks.py/debrief.py, so a model change would serve stale tables
+# (e.g. missing new columns). Every model cache is keyed on the data run plus this code hash.
+import hashlib
+CODE_HASH = hashlib.sha1(b"".join(open(m.__file__, "rb").read() for m in (picks, debrief))).hexdigest()[:12]
+
 st.set_page_config(page_title="FPL Picks · Scout Report", layout="wide")
 
 ACCENT = "#C2410C"
@@ -164,6 +170,11 @@ def get_data(version: str):
 
 
 data, meta = get_data(picks.load_metadata().get("run_utc", ""))
+
+
+def cache_version() -> str:
+    """Cache key for model results: the data run plus the model code hash."""
+    return f'{meta.get("run_utc", "")}|{CODE_HASH}'
 last_finished, next_gw = picks.gw_context(data["gameweeks"])
 # Price sliders go up to £20m, or higher if any player ever costs more (never hide expensive players)
 _top_price = float(data["players"]["now_cost"].max()) / 10 if "now_cost" in data["players"] else 0.0
@@ -951,7 +962,7 @@ def _calibration(version: str, next_gw_: int):
     return debrief.fit_calibration(data["predictions"]["players"], data["player_gw_history"], next_gw_)
 
 
-cal_fit = _calibration(meta.get("run_utc", ""), next_gw)
+cal_fit = _calibration(cache_version(), next_gw)
 
 f1, f2 = st.columns([4, 1], vertical_alignment="center")
 with f1:
@@ -1128,7 +1139,7 @@ def _suggestions(version, squad_key, bank, n_, horizon_, min_minutes_, calibrate
 
 
 def cached_suggestions(squad_key, bank, n_, horizon_, min_minutes_):
-    return _suggestions(meta.get("run_utc", ""), squad_key, bank, n_, horizon_, min_minutes_, picks.CALIBRATION is not None,
+    return _suggestions(cache_version(), squad_key, bank, n_, horizon_, min_minutes_, picks.CALIBRATION is not None,
                         table, long, bd, data["fixtures"], next_gw)
 
 
@@ -1872,7 +1883,7 @@ def tbl(df: pd.DataFrame, cols: dict, left: tuple = ()) -> str:
 
 
 with tab_debrief:
-    dd = debrief_data(meta.get("run_utc", ""))
+    dd = debrief_data(cache_version())
     if dd is None or dd["by_gw"].empty:
         html('<div class="sr-cond sr-h2">Debrief</div><p class="sr-note">No predictions stored yet. The extract writes them '
              '(and back-tests every past gameweek) on its next run.</p>')
