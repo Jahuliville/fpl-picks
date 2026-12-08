@@ -904,8 +904,10 @@ def verdict_html(s, verdict) -> str:
     colour, label = VERDICT_STYLE[kind]
     why = ("replacing a player who's out or not starting: the projected gain has held up in the back-test"
            if s.replacing else
-           f"an upgrade on a player who's playing: shown at {picks.UPGRADE_SHRINK:.0%} of the projected gain, since upgrades "
-           f"have delivered about half of what's projected (picking the best of many noisy projections overstates the winner)")
+           (f"an upgrade on a player who's playing: shown at {picks.UPGRADE_SHRINK:.0%} of the projected gain, since upgrades "
+            f"have been overstated in the back-test (picking the best of many noisy projections flatters the winner)"
+            if picks.UPGRADE_SHRINK < 1 else
+            "an upgrade on a player who's playing: calibrated upgrade gains have held up in the back-test"))
     return (f'<div class="sr-line" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;margin:8px 0 2px">'
             f'<span class="sr-tag" style="background:{colour};color:#fff !important">{label}</span>'
             f'<span class="sr-name" style="font-size:14px">Realistic gain {s.real_total:+.1f} pts over {horizon} GWs</span>'
@@ -1688,7 +1690,7 @@ with tab_squad:
         html(
             f'<div class="sr-cond sr-h2" style="margin-top:32px">Recommended transfers · GW{next_gw}</div>'
             f'<p class="sr-note">Only players with a reason to sell are considered: injured or doubtful, few minutes, '
-            f'poor form (under {picks.SELL["form_ppg"]:.1f} pts/GW or bottom {picks.SELL["form_pct"]:.0%} of regular starters) or a tough run of fixtures. '
+            f'poor form (under {picks.SELL["form_ppg"]:.1f} pts/GW or bottom {picks.SELL["form_pct"]:.0%} of regular starters) or a tough run of fixtures for their club (vs their usual opposition, since a club\'s own strength is already in its players\' numbers). '
             f'Each replacement is compared like for like with the player going out. Projected points blend an underlying model '
             f'(xG, xA, clean sheets, bonus, def con), recent form with the best and worst GW dropped (so one haul can\'t inflate it) '
             f'and season pts/match, adjusted for fixtures and minutes. The replacement must add at least '
@@ -1709,9 +1711,11 @@ with tab_squad:
                     f'<p class="sr-note" style="margin:6px 0"><strong>Roll your transfer this week:</strong> nothing beats what a banked free transfer is worth (~{picks.FT_VALUE:g} pts).</p>')
                  + (f'<p class="sr-note" style="margin:4px 0 0">Not worth a transfer this week: '
                     + ", ".join(escape(f"{r.out_name} → {r.in_name} ({r.real_total:+.1f})") for r in roll) + '.</p>' if roll else "")
-                 + f'<p class="sr-note" style="margin:4px 0 0">Realistic gain = projected gain for replacing a player who\'s out or not starting; '
-                   f'{picks.UPGRADE_SHRINK:.0%} of it for upgrading one who\'s playing (upgrades have delivered roughly a third to two-thirds of their projected gain in the back-test). '
-                   f'A free transfer is worth ~{picks.FT_VALUE:g} pts banked (what a week\'s best upgrade has delivered), a hit costs {picks.HIT_PTS}. '
+                 + f'<p class="sr-note" style="margin:4px 0 0">Realistic gain = projected gain (after yellow-card ban risk)'
+                 + (f' for replacing a player who\'s out or not starting; {picks.UPGRADE_SHRINK:.0%} of it for upgrading one who\'s playing. '
+                    if picks.UPGRADE_SHRINK < 1 else
+                    ': in the back-test, calibrated gains have held up for replacements and upgrades alike (with "Calibrated points" on). ')
+                 + f'A free transfer is worth ~{picks.FT_VALUE:g} pts banked (what a week\'s best upgrade has delivered), a hit costs {picks.HIT_PTS}. '
                    f'At {picks.MAX_FREE_TRANSFERS} free transfers, any gain is worth taking.</p></div>')
 
         def show_rec(r) -> None:

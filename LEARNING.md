@@ -206,3 +206,55 @@ correction, exponential recency, bookmaker odds, and refitting the minutes/retur
 ## 2026-12-08 · Fix: stale cached results after a model change
 
 After the transfer update, My Squad crashed with `KeyError: 'real_total'`. Streamlit keys `st.cache_data` on the cached function's own source and arguments; `_suggestions` hadn't changed, and the data run hadn't either, so it served a table computed by the previous model (no `real_total`). All three model caches (suggestions, calibration, debrief scoring) are now keyed on the data run **plus a hash of `picks.py` and `debrief.py`**, so any model change invalidates them automatically, with no manual version bump.
+
+## 2026-12-08 · Sense check of the whole logic (MODEL_VERSION 8)
+
+Traced data → team strength → fixtures → projection → calibration → line-up/transfers/chips → debrief, looking
+for anything counted twice or working against something else. Full logic now in `LOGIC.md`. Back-test GW3–14,
+every player with a start (unconditional points):
+
+| Variant | Ranking (corr) | Rank corr | Slope | Avg miss | Top-50 actual | Bias |
+|---|---|---|---|---|---|---|
+| v7 (fixtures vs league average, full swing) | 0.316 | 0.414 | 0.53 | 2.04 | 4.05 | +0.04 |
+| No fixture effect at all (control) | 0.341 | 0.439 | 0.72 | 1.98 | 4.05 | +0.08 |
+| Fixtures vs the club's own played fixtures, full swing | 0.321 | 0.408 | 0.63 | 2.02 | 3.90 | +0.05 |
+| … 25% of the swing | 0.344 | 0.437 | 0.73 | 1.98 | 4.08 | +0.07 |
+| **v8: … 25% + recent form per GW played** | **0.343** | **0.435** | **0.74** | **1.99** | **4.07** | **+0.02** |
+
+**Findings and fixes:**
+1. **Fixture double count (the big one).** The fixture multiplier compared each fixture's xG and clean-sheet
+   chance with the *league-average* fixture. Those include the club's own strength, which is already in its
+   players' xG, form and clean-sheet rate, so strong clubs' players were boosted twice and weak clubs' cut twice.
+   That's most of the "model is over-spread" problem calibration was absorbing (if-starts slope 0.28 → 0.48).
+   Now vs the fixtures the club has already played (`FIXTURE_REF` "team"), with 25% of the swing (`FIXTURE_DAMP`;
+   0.5 was P3's earlier finding). With no fixture effect at all, results are about as good, so the fixture signal
+   is real but small at this stage of the season.
+2. **Tough run = weak team.** Fixture ease (sell reason, transfer compare, Picks score) used the same strength-laden
+   difficulty: correlation 0.92 with team strength, so Everton/Coventry/Palace/Ipswich/United regulars were always
+   "tough run". Now relative difficulty (opponent and venue vs the club's usual). The fixture colours are unchanged.
+3. **Minutes counted twice in recent form.** 53% of history rows are 0-minute GWs; recent form averaged them in,
+   then the projection multiplied by chance of playing again. Projection now uses form over GWs he played
+   (`FORM_PER_APP`); shown form and transfer rules unchanged. Bias +0.07 → +0.02, ranking neutral.
+4. **Return cut + injury flag** both applied to flagged returners. The return cut now applies only to unflagged
+   players (back-test unaffected: no historic flags).
+5. **Stored "if he starts"** divided by start share only, not the projection's own chance of playing (return cut).
+   Now uses `play` from the projection, so calibration is fitted on the scale it's applied on.
+6. **Realistic gain** shrank the yellow-card ban cost along with the projection. Only the projection is shrunk now.
+7. **`UPGRADE_SHRINK` 0.5 → 1.0.** Refit after 1–3: 127 squad → best replacement pairs (calibrated) +0.50
+   projected vs +0.74 actual; our 29 calibrated suggestions +1.08 vs +1.93; all 39 suggestions earned +1.16
+   pts/GW (v7: 23 earned +0.78). The over-statement came from the double count, not "best of many". Noisy: refit
+   at 40+ live suggestions. Also: a week's best upgrade earned median +4 (mean +9.4, n=9) over its horizon, so
+   `FT_VALUE` 1.5 may be cautious; left as is until there are live weeks.
+8. Wording: "poor form … bottom 55%" (flat 3.0 rule fired) now names the rule.
+
+**Checked, consistent:** calibration fitted and applied on the same scale; each source shrunk once (EB) and
+calibrated once; penalties once (stand-in only); clean sheets via 60+ only; ban cost subtracted once; stored
+predictions raw, plans calibrated as at the time; caches keyed on code.
+
+**GW15 under v8:** calibration GKP 2.75 + 0.27×, DEF 2.25 + 0.45×, MID 2.35 + 0.41×, FWD 2.17 + 0.61×.
+Captain Haaland, vice Evanilson, XI 54.6 (3-4-3). Suggested: King → Rudoni (+1.96/GW; Szoboszlai qualifies),
+Calafiori → De Cuyper (+1.92), N.Jackson → Calvert-Lewin (+1.06), Rogers → Gibbs-White (+0.54), Raya → Verbruggen
+(+0.43, new: Arsenal's double-counted strength had been propping Raya up).
+
+**Watch:** `FIXTURE_DAMP` in the tuning grid each week (now 0 / 0.25 / 0.5 / 1.0); `UPGRADE_SHRINK` and `FT_VALUE`
+with live suggestions.

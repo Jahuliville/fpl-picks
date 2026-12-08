@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Logic sense check** (`LOGIC.md`): removed a fixture double count (club strength counted in both player rates and the fixture multiplier), relative difficulty for tough-run/compare/Picks score, recent form per GW played, return cut only when unflagged, Debrief play factor aligned, ban cost not shrunk, `UPGRADE_SHRINK` 1.0, poor-form wording. Back-test ranking 0.316 → 0.343. `MODEL_VERSION` 8. *(2026-12-08)*
+
 - [x] **Realistic transfer gains + free-transfer plan (review #4)**: upgrades shrunk ×0.5 ("best of many"), replacements at face value; verdict per recommendation (free transfer / −4 hit / roll; FT worth ~1.5 pts, use-or-lose at 5); plan allocates free transfers; realistic vs actual tracked in Debrief. Model version 7. *(2026-12-08)*
 - [x] **Minutes model (review #2)**: back-tested options; adopted hybrid (recent start share × injury-return cut; clean sheets on shrunk 60+ rate). No congestion effect found. Model version 6. *(2026-12-08)*
 - [x] **Empirical-Bayes shrinkage + per-position calibration** (statistical review #1): player/team rates shrunk to position/league priors; calibration line per position; thresholds scaled per position. Model version 5. *(2026-12-08)*
@@ -66,7 +68,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 ## To check (after deploy)
 
 - [ ] **Add the `FPL_TEAM_ID` secret**, run the workflow: `data/my_team/` and `data/predictions/` appear; Debrief → Your week fills in.
-- [ ] Watch Debrief → Our transfer suggestions so far; revisit `MIN_XP_GAIN` at ~40+ calibrated suggestions (LEARNING.md). P2 (early-season shrinkage) before next August; P3 (fixture damping) low priority.
+- [ ] Watch Debrief → Our transfer suggestions so far; revisit `MIN_XP_GAIN` at ~40+ calibrated suggestions (LEARNING.md). P2 (early-season shrinkage) before next August. P3 (fixture damping) done in the sense check (0.25, team-relative).
 - [ ] After the next extract run: a file appears in `data/history/players/` and `player_snapshot` in `_run_metadata.json` row counts; Player history shows a daily price point and news from then on.
 - [ ] Derbies: every real rivalry in this season's league is marked (check promoted clubs' names match); tune `DERBY_PULL` or a pair's intensity in `DERBIES` if they look too strong or weak.
 - [ ] Best XI & captain with your real squad: captain and bench order look sensible; closest-call note useful. Tune `CAPTAIN_OPTIONS`, `CLOSE_CALL`.
@@ -84,7 +86,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
-- [ ] Re-check with live weeks (LEARNING.md): `UPGRADE_SHRINK`, `FT_VALUE`, return cut, start correction, transfer thresholds.
+- [ ] Re-check with live weeks (LEARNING.md): `UPGRADE_SHRINK` (1.0 since v8), `FT_VALUE` (a week's best upgrade earned median +4 over its horizon in v8, so 1.5 may be low), `FIXTURE_DAMP`, return cut, start correction, transfer thresholds.
+- [ ] After the v8 deploy: GW15 recommendations changed (King → Rudoni rather than Szoboszlai; Raya → Verbruggen now appears). Sanity-check against your own view.
 - [ ] Optional cap on signings' ban risk (e.g. "avoid signings with >60% ban chance") if the expected-cost approach feels too relaxed.
 - [ ] Rotation risk (cup/European congestion) as a small projection cut rather than only a tag.
 - [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).

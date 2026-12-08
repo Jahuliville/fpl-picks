@@ -1,5 +1,7 @@
 # FPL Picks
 
+> **How it all works, in plain English: [`LOGIC.md`](LOGIC.md).** Evidence and decisions: [`LEARNING.md`](LEARNING.md).
+
 Personal Fantasy Premier League dataset and app for identifying week-by-week player picks.
 
 ## Architecture
@@ -128,8 +130,9 @@ Replaces FPL's fixture difficulty rating (FDR) everywhere: grids, chips, project
 - **Form**: each team's last `RECENT_MATCHES` (6) count `RECENT_WEIGHT` (2×) as much as older matches. A team on a losing run is rated lower even if its next opponent looks easy.
 - **Small samples**: home/away ratings are pulled towards the team's overall rating (`SHRINK_VENUE` = 3 matches' worth), and that towards average (`SHRINK_OVERALL` = 2).
 - **Per fixture**: expected goals for = league home (or away) average × my attack at that venue × opponent's defence at theirs; against likewise. Clean-sheet chance = e^(−xG against); win chance from Poisson scorelines.
-- **Difficulty** = 3 − (xG for − xG against) / `MDR_STEP` (0.9), clipped to 1–5. FPL's rating is kept as `fpl_fdr`.
-- **Projections**: each position takes a mix (`POS_MIX`) of team attack (xG vs average fixture), clean-sheet chance (vs average) and a flat part: GKP 0/70/30, DEF 30/50/20, MID 60/10/30, FWD 75/0/25 (%). So a defender gains from a clean-sheet-friendly fixture and a forward from a high-scoring one.
+- **Difficulty** = 3 − (xG for − xG against) / `MDR_STEP` (0.9), clipped to 1–5. FPL's rating is kept as `fpl_fdr`. This is the colour shown; it includes the club's own strength.
+- **Relative difficulty** (`rel_fdr`, `avg_rel_fdr`): the same, vs the club's usual (its average over fixtures played), so opponent and venue only (3 = a normal fixture for them). Used for "tough run" sell reasons, the fixtures comparison in transfers and the Picks fixtures score, since a club's own quality is already in its players' numbers.
+- **Projections**: each position takes a mix (`POS_MIX`) of team attack (xG vs the fixtures that club has already played, `FIXTURE_REF` = "team"), clean-sheet chance (likewise) and a flat part, with `FIXTURE_DAMP` (0.25) of the swing: GKP 0/70/30, DEF 30/50/20, MID 60/10/30, FWD 75/0/25 (%). So a defender gains from a clean-sheet-friendly fixture and a forward from a high-scoring one.
 - **Derbies** (`DERBIES`, `DERBY_PULL`): each rivalry has an intensity (1.0 for the big ones such as Merseyside, North London, Manchester, Tyne–Wear; 0.5–0.8 for lesser London, Midlands, North-West, Coventry–Villa and Yorkshire (Hull–Leeds) ones). In a derby both sides' expected goals are pulled `DERBY_PULL` × intensity (30% at 1.0) of the way towards an even game; total goals are unchanged. So the favourite's edge and home advantage count for less, and win chance, clean-sheet chance and difficulty follow. Clubs are matched on normalised full names, so a pair applies whenever both are in the league. Players whose next fixture is a derby get a **DERBY** tag (hover: which derby, bookings ~30% higher, ban warning if 1 yellow away); the fixture grid marks derbies and every cell now has a tooltip.
 - Falls back to FPL's FDR if there are no results yet (start of season).
 - Fixtures tab: **Team form & strength** table (last 6, PPG, attack and defence home/away). Hover any W/D/L for GW, score, opponent and date.
@@ -147,14 +150,14 @@ Replaces FPL's fixture difficulty rating (FDR) everywhere: grids, chips, project
 
 **Recommended transfers** (`transfer_suggestions` in `app/picks.py`) are reasoned single transfers, not one per player:
 
-1. **Reason to sell** (any of): injured, doubtful or suspended; starting under 60% of the last N GWs (60+ mins = a start, 1–59 = half); form under 3.0 pts/GW **or** in the bottom 35% of regular starters in the position; fixtures in the bottom 30%, or a blank. Backup keepers and bench picks at £4.5m or less are only flagged when unavailable.
+1. **Reason to sell** (any of): injured, doubtful or suspended; starting under 60% of the last N GWs (60+ mins = a start, 1–59 = half); form under 3.0 pts/GW **or** in the bottom 35% of regular starters in the position; relative fixtures in the bottom 30% (opponent and venue vs the club's usual), or a blank. Backup keepers and bench picks at £4.5m or less are only flagged when unavailable.
 2. **Replacement, compared like for like with the player going out**: same position, available, at least 60% of minutes (or the Filters setting), affordable from the bank, max 3 per club, and:
    - **Projected points** (`xp`) at least **+1.0 pts/GW or +25%** over the fixture horizon.
      - *Underlying model* (`model_ppm`, expected pts per match if he plays, from season rates): 2 + xG/90 × goal pts (GKP/DEF 6, MID 5, FWD 4) + xA/90 × 3 + team clean-sheet rate × CS pts (GKP/DEF 4, MID 1) + bonus per match + share of games reaching the def-con threshold (DEF 10, MID/FWD 12) × 2 + saves/3 (GKP) − team goals conceded per game ÷ 2 (GKP/DEF).
-     - *Robust recent form* (`pts_trim`): last-N points with the single best and worst GW dropped, so one haul (e.g. 2, 3, 1, **16**, 3) can't inflate it.
+     - *Robust recent form* (`pts_trim`): last-N points with the single best and worst GW dropped, so one haul (e.g. 2, 3, 1, **16**, 3) can't inflate it. Shown and used by the transfer rules per club GW; the projection uses the same over GWs he played (`pts_trim_app`, `FORM_PER_APP`), since it applies the chance of playing separately.
      - *Projection* = (50% model + 35% robust form + 15% season pts/match) × fixture multiplier (team-strength model by position, × fixtures/horizon; see below) × likelihood of playing (**start share**: GWs with 60+ mins count fully, 1–59 half, so a 70-minute regular is 100%). FPL form is shown but not used (it's haul-prone too).
    - **Underlying output** (projection ignoring fixtures, `xp_base`) at least **+0.5 pts/GW**, so easier fixtures alone never justify a transfer.
-   - **Clearly better on at least 3** of: robust form (+0.8), consistency (1+ more GWs with 5+ pts), season pts/match (+0.7), underlying model (+0.5), fixtures (avg difficulty 0.5 lower), xGI/90 (+0.10, not keepers).
+   - **Clearly better on at least 3** of: robust form (+0.8), consistency (1+ more GWs with 5+ pts), season pts/match (+0.7), underlying model (+0.5), fixtures (relative difficulty 0.5 lower), xGI/90 (+0.10, not keepers).
    - **Not worse by 0.5+** on robust form, season pts/match or the underlying model.
    - If the outgoing player is injured or ≤25% to play, only the projection gain is required.
 3. **One section per position (GK, DEF, MID, FWD).** *Needed* = a player with a reason to sell. If a position has none, an *Optional* upgrade for your weakest projected starter there (bench picks excluded) is shown if one qualifies; otherwise "No transfer worth making". Extra recommendations for a position sit in an expander. Each card (and each watch-list player) has a **Top candidates checked** table (projection, model, robust form, season pts/match, difficulty, xGI/90 and status: recommended / qualifies / suggested for another player / why it failed). It also lists the strongest players at that position that were **not eligible**, with the reason: not enough in the bank ("needs £0.7m, you have £0.6m"), already 3 from that club, flagged, or not starting enough.
@@ -212,14 +215,14 @@ Looks back at a finished gameweek (default: the latest one with all matches play
 - **Sections:** *Your week* (your points, what our XI and captain would have scored with your actual 15, best possible in hindsight, bench points); *Transfers* (what we suggested and what you did: points in vs out that GW and since); *How close we were* (average miss, bias, ranking, by position, biggest misses, players expected to play who didn't, fixtures predicted vs actual); *Season & learning* (trend chart, calibration table, consistent patterns, back-tested settings).
 - **Scoring:** predicted points *if he starts* vs actual, for players who played 60+ minutes. That compares like with like, since projections already discount the chance of not playing.
 - **Tuning** (`tune()`, `maybe_tune()`): when a new GW completes, the extract back-tests alternative settings one at a time (`TUNING_GRID`: `FIXTURE_DAMP`, `XG_WEIGHT`, `RECENT_WEIGHT`, `BLEND`) and stores `data/debrief/tuning.parquet`. Nothing changes automatically: proposals and decisions go in **`LEARNING.md`**.
-- `FIXTURE_DAMP` (in `picks.py`, default 1.0) scales how much of a fixture's swing vs an average fixture reaches projections.
+- `FIXTURE_DAMP` (in `picks.py`, now 0.25) scales how much of a fixture's swing vs the club's usual fixture reaches projections.
 - **Our transfer suggestions so far**: every suggestion in the stored plans, predicted vs actual gain per GW since, by predicted-gain band. The evidence for moving the transfer thresholds.
 
 ## Realistic transfer gains & the free-transfer plan (`realistic_gain()`, `ft_plan()`)
 
-Picking the best of ~60 noisy projections overstates the winner ("best of many"). Back-test (GW5–13, calibrated):
-- **replacing a player who's out or not starting:** predicted +4.43 vs actual +4.69 pts/GW, taken at face value
-- **upgrading a player who's playing:** actual ≈ 0.34 × predicted over 127 squad upgrades, and 0.59 × over our 23 actual suggestions, so **`UPGRADE_SHRINK` 0.5**
+Picking the best of ~60 noisy projections can overstate the winner ("best of many"), so upgrades on a player who's playing are multiplied by `UPGRADE_SHRINK`; replacements of a player who's out or not starting are taken at face value. Only the projection part is shrunk, not the yellow-card ban cost.
+- Review #4 (model v7): calibrated upgrades delivered 0.34–0.59× their projection, so 0.5.
+- Sense check (model v8): that over-statement came mainly from the fixture double count. With it fixed, 127 squad upgrades delivered +0.74 vs +0.50 projected and our 29 calibrated suggestions +1.93 vs +1.08, so **`UPGRADE_SHRINK` 1.0** (face value). Refit with live weeks.
 
 Each recommendation's headline number is the **realistic gain per GW** (projected shown in the small print), with a verdict:
 - **USE A FREE TRANSFER:** realistic total over the horizon ≥ `FT_VALUE` (1.5 pts, roughly what a week's best upgrade delivered), or any gain when you're at the 5 free-transfer cap (use it or lose it)
@@ -232,11 +235,11 @@ A **free-transfer plan** above the list allocates your remaining free transfers 
 
 **Empirical-Bayes shrinkage** (`EB_STRENGTH`, `EB_K`): small samples give extreme rates, so each rate is pulled towards a prior: *shrunk = (his total + prior × k) / (his games + k)*. Player per-90 xG and xA (k = 6 × 90 mins) and per-match bonus, saves and def-con rate (k = 6 apps) shrink towards his **position's average**. Team clean-sheet and conceded rates (k = 4 matches) shrink towards the **league average**. Season pts/match (k = 4) shrinks towards his position's average, and recent form (k = 2 GWs) towards his own shrunk season rate. Shown figures and transfer rules keep the actual form/season numbers; the shrunk ones (`pts_trim_eb`, `season_ppg_eb`) feed the projection only. Back-test GW3–14: ranking unchanged (0.133 → 0.129, within noise), average miss 2.58 → 2.44, early season 2.94 → 2.66.
 
-**Calibration**: the model still separates players more than reality does, so projections are corrected: **expected = a × chance of playing × fixtures + b × raw**, with a separate line **per position** (fitted on 100+ regular starts, else the pooled line), refitted every run from all stored predictions before the next GW (needs 300+ starts overall and a slope ≥ 0.05, else raw). Current fit: GKP 3.32 + 0.10×, DEF 2.76 + 0.30×, MID 2.89 + 0.26×, FWD 3.10 + 0.38× (the model barely separates keepers; forwards best). Per-position beat pooled in 8 of 9 weeks out of sample. Applies everywhere: Picks, Best XI and captain, transfers, ban scenarios, chips.
+**Calibration**: the model still separates players more than reality does (less since v8: pooled slope ~0.48, was ~0.25), so projections are corrected: **expected = a × chance of playing × fixtures + b × raw**, with a separate line **per position** (fitted on 100+ regular starts, else the pooled line), refitted every run from all stored predictions before the next GW (needs 300+ starts overall and a slope ≥ 0.05, else raw). Current fit (v8, through GW14): GKP 2.75 + 0.27×, DEF 2.25 + 0.45×, MID 2.35 + 0.41×, FWD 2.17 + 0.61× (keepers hardest to separate; forwards best). Per-position beat pooled in 8 of 9 weeks out of sample. Applies everywhere: Picks, Best XI and captain, transfers, ban scenarios, chips.
 - Raw values are kept (`xp_raw`, `xp_base_raw`) and **stored predictions are always raw**, so the calibration keeps being learned; each back-tested plan uses only the calibration known before its GW.
 - Transfer thresholds are the raw ones × **that position's slope** (`RAW_THRESHOLDS`, `cal_slope()`; the % rule uses the slope-scaled raw projection), so decisions stay consistent while the gains shown are realistic.
 - Filters → **Calibrated points** toggle (on by default) shows the fitted lines; off = raw model.
-- `debrief.MODEL_VERSION` (now 5): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
+- `debrief.MODEL_VERSION` (now 8): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
 
 ## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
 
@@ -266,10 +269,10 @@ Each component is a percentile **within position** (0–1), weighted and scaled 
 
 | Component | Weight | Measure |
 |---|---|---|
-| Form | 35% | points per gameweek over the last N finished GWs |
+| Form | 35% | robust form: points per GW over the last N club GWs, best and worst dropped (`pts_trim`) |
 | xGI | 25% | xGI per 90 over the same window |
-| Fixtures | 25% | (fixtures in horizon / horizon) × (6 − avg FDR), rewarding doubles and penalising blanks |
-| Minutes | 15% | minutes ÷ (90 × N), capped at 1 |
+| Fixtures | 25% | (fixtures in horizon / horizon) × (6 − avg **relative** difficulty), rewarding doubles and penalising blanks; relative = vs the club's usual, so it isn't team quality again |
+| Minutes | 15% | start share: GWs with 60+ mins count 1, 1–59 count ½ |
 
 Players not fully available (status ≠ a, or chance of playing < 75%) have their score halved. Weights live in `app/picks.py` → `WEIGHTS`.
 

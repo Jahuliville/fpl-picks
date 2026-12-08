@@ -88,7 +88,7 @@ def availability_after(data: dict, gw: int) -> set:
 
 # --------------------------------------------------------------------------- predictions
 
-MODEL_VERSION = 7   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
+MODEL_VERSION = 8   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
 MIN_CAL_STARTS = 300  # starts needed before a calibration is trusted
 MIN_POS_STARTS = 100  # starts needed before a position gets its own calibration line
 
@@ -134,10 +134,9 @@ def _predict(data, gw, squad_ids, bank, source, calibration):
             "pts_trim", "season_ppg", "model_ppm", "xp_base", "xp", "n_fix", "avg_fdr", "ban_prob"]
     players = table[[c for c in keep if c in table.columns]].merge(pts, on="player_id", how="left")
     players["pts_gw"] = players["pts_gw"].fillna(0.0)
-    # chance he plays (start share x chance of playing), as used in the projection; pts_if_starts undoes it
-    chance = table["chance_of_playing_next_round"].where(~table["available"]).fillna(100) / 100
-    play = (table["minutes_share"].clip(0, 1) * chance.where(~table["available"], 1)).values
-    players["play"] = np.round(play, 3)
+    # chance he plays exactly as the projection used it (picks.play_factor: start share, injury-return cut,
+    # chance of playing); pts_if_starts undoes it
+    players["play"] = players["player_id"].map(table.set_index("player_id")["play"]).fillna(0).round(3)
     players["pts_if_starts"] = (players["pts_gw"] / players["play"].where(players["play"] > 0)).round(2)
     players.insert(0, "gameweek", gw)
     players["source"] = source
@@ -448,7 +447,7 @@ def findings(season: pd.DataFrame, pos: pd.DataFrame, team: pd.DataFrame, recent
 
 
 TUNING_GRID = {
-    "FIXTURE_DAMP": [1.0, 0.75, 0.5, 0.25],
+    "FIXTURE_DAMP": [0.0, 0.25, 0.5, 1.0],
     "XG_WEIGHT": [0.0, 0.5, 0.7, 0.9],
     "RECENT_WEIGHT": [1.0, 2.0, 3.0],
     "BLEND": [{"model": 0.50, "recent": 0.35, "season": 0.15},
