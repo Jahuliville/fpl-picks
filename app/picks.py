@@ -186,6 +186,7 @@ XG_WEIGHT = 0.7   # ratings use this share of expected goals and the rest actual
 # Fixture factor (sense check 2026-12-08): vs the fixtures the team has already played ("team"), not the league-average
 # fixture ("league"), which counted a club's own strength a second time (it is already in its players' rates).
 FIXTURE_REF = "team"
+REF_K = 4.0   # matches' worth of pull from the played-fixtures reference towards the club's season average
 FIXTURE_DAMP = 0.25   # how much of the fixture swing (vs an average fixture) reaches points projections
 
 
@@ -438,18 +439,26 @@ def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict, derbies: 
     # difficulty vs the team's usual (opponent and venue only): what "a tough run" means for sell reasons,
     # transfer comparisons and the Picks fixtures score; `fdr` above also carries the team's own strength
     done = out["finished"].astype(bool) if "finished" in out.columns else pd.Series(False, index=out.index)
-    gd_ref = gd.where(done).groupby(out["team_id"]).transform("mean").fillna(gd.groupby(out["team_id"]).transform("mean"))
+    n_d = done.groupby(out["team_id"]).transform("sum").astype(float)
+    gd_ref = ((gd.where(done).groupby(out["team_id"]).transform("mean").fillna(0) * n_d
+               + gd.groupby(out["team_id"]).transform("mean") * REF_K) / (n_d + REF_K))
     out["rel_fdr"] = (3 - ((gd - gd_ref) / MDR_STEP)).clip(1, 5).round(1).fillna(out["fpl_fdr"])
     # factors vs the average fixture (1.0 = average attacking / clean-sheet prospects)
     # FIXTURE_DAMP shrinks the swing towards an average fixture (1.0 = full model, 0.5 = half the swing)
     if FIXTURE_REF == "team":
         # vs the fixtures this team has already played: a player's rates were earned against those, so only the
         # change of opponent and venue should move his projection (his own team's strength is already in them)
+        # early season the played fixtures are few (1 game = a noisy reference), so the reference is shrunk towards
+        # the club's whole-season fixture average by REF_K matches' worth
         done = out["finished"].astype(bool) if "finished" in out.columns else pd.Series(False, index=out.index)
-        ref_f = out["xg_for"].where(done).groupby(out["team_id"]).transform("mean")
-        ref_c = out["cs_prob"].where(done).groupby(out["team_id"]).transform("mean")
-        ref_f = ref_f.fillna(out["xg_for"].groupby(out["team_id"]).transform("mean"))
-        ref_c = ref_c.fillna(out["cs_prob"].groupby(out["team_id"]).transform("mean"))
+        g = out["team_id"]
+        n_done = done.groupby(g).transform("sum").astype(float)
+
+        def ref(col):
+            played = out[col].where(done).groupby(g).transform("mean").fillna(0)
+            season = out[col].groupby(g).transform("mean")
+            return (played * n_done + season * REF_K) / (n_done + REF_K)
+        ref_f, ref_c = ref("xg_for"), ref("cs_prob")
     else:
         ref_f, ref_c = out["xg_for"].mean(), out["cs_prob"].mean()
     out["att_f"] = (1 + FIXTURE_DAMP * (out["xg_for"] / ref_f - 1)).round(3)

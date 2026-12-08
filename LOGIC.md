@@ -1,6 +1,6 @@
 # How FPL Picks works: the full logic in plain English
 
-This is the end-to-end logic as of `MODEL_VERSION` 10 (8 Dec 2026). Setting names are in
+This is the end-to-end logic as of `MODEL_VERSION` 11 (8 Dec 2026). Setting names are in
 `code` so each step can be found in `app/picks.py` or `app/debrief.py`. `LEARNING.md` has the evidence
 behind each choice; `README.md` has the app and data details.
 
@@ -60,7 +60,8 @@ used instead, never both. Clean-sheet points only count with the **chance of 60+
 **c. Fixtures.** Each upcoming fixture is compared with the fixtures that club has **already played**, by
 position: forwards follow the team's expected goals, defenders and keepers mostly the clean-sheet chance
 (`POS_MIX`). Only a quarter of the swing is used (`FIXTURE_DAMP` 0.25), which back-tested best. A blank
-counts 0 and a double counts twice.
+counts 0 and a double counts twice. Early in the season "the fixtures already played" are few (after GW1, just one),
+so that reference is blended with the club's whole-season fixture average, 4 matches' worth (`REF_K`).
 
 **d. Penalties.** An established taker's penalties are already in his xG. If a club's first-choice taker
 may miss out, the next taker inherits penalty points in proportion to that chance.
@@ -139,6 +140,21 @@ are 2+ more than your free ones. One chip per GW, within each half-season's chip
 - Each new GW: calibration refits, alternative settings are back-tested (`TUNING_GRID`), and suggestions
   are tracked (realistic vs actual). Nothing changes automatically: decisions go in `LEARNING.md`, and
   `MODEL_VERSION` rebuilds back-tested files when the logic changes.
+
+## 11. AI Squad (the app following its own advice)
+
+A simulated manager (`app/ai_squad.py`, run by the extract, stored in `data/ai_squad/`):
+- **GW1:** £100m, no match data yet, so the squad is picked on price (expected pts/GW ≈ 0.55 × price − 0.9) ×
+  FPL's fixture difficulty, by an exact optimiser (2/5/5/3, max 3 per club, budget; best XI + captain, bench 10%).
+- **From GW2:** using only what was known before each deadline (and the calibration known then), it makes the
+  recommended transfers the free-transfer plan says to make (free, or a −4 hit when worth it), best realistic total
+  first, re-running the recommendations after each one. It then takes the Best XI, bench order, captain and vice.
+- **Chips** when the Chips tab names this GW. Wildcard and Free Hit rebuild the squad with the optimiser (Free Hit
+  on that GW's points only, then reverts); Bench Boost counts the bench; Triple Captain ×3.
+- **FPL rules:** 1 free transfer a week (max 5, kept on Wildcard/Free Hit weeks), selling price = purchase + half
+  any rise, auto-subs (bench order, formation, keeper for keeper), vice-captain if the captain doesn't play.
+- **Limits:** GW1 is blind, and replayed weeks had no injury flags; live weeks see them. Played GWs are final, and the
+  next GW updates until its deadline. Replayed weeks are rebuilt when `MODEL_VERSION` changes, until the first live week.
 
 ## What the sense check found and fixed (MODEL_VERSION 8)
 

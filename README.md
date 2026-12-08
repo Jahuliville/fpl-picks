@@ -28,9 +28,10 @@ fpl-picks/
 ├── extract/history.py              # daily player snapshot
 ├── extract/my_team.py              # my FPL team per GW (needs FPL_TEAM_ID secret)
 ├── app/debrief.py                  # predictions, back-test, accuracy, tuning (Debrief tab)
+├── app/ai_squad.py                 # AI Squad: the app's advice followed from GW1 with £100m (AI Squad tab)
 ├── LEARNING.md                     # weekly learning log: findings, proposals, decisions
 ├── data/                           # output tables; data/csv/ = CSV copies; data/history/ = snapshots
-├── app/streamlit_app.py            # UI: Picks, My Squad, Player, Fixtures, Chips, Debrief tabs
+├── app/streamlit_app.py            # UI: Picks, My Squad, Player, Fixtures, Chips, Debrief, AI Squad tabs
 ├── app/picks.py                    # scoring, standings, squad rules (no Streamlit dependency)
 ├── .streamlit/config.toml          # theme
 ├── TODO.md                         # to-do list
@@ -94,6 +95,7 @@ Streamlit app in the Scout Report design (`.streamlit/config.toml` + custom CSS 
 | Player | Player finder: filter by name, position, team, max price, min goals, min assists, min FPL form, min score, available only; sort by score, form, pts/GW, goals, assists, bonus, def con, xGI/90 or price. Results as player cards (24 at a time, Show more) with Add to My Squad. Expander for one player's points and xGI by gameweek |
 | Fixtures | Fixture difficulty grid with league positions, cup & European games, blanks & doubles, and the Premier League table |
 | Chips | Chip planner: chips left per half, recommended GW for each, and a GW-by-GW table for your squad |
+| AI Squad | The app following its own advice since GW1 (£100m): total vs yours, running-total chart, this week's AI team and prediction, season table (points, captain, chips, hits, transfers) |
 
 **Flags**: red = injured, suspended or unavailable (0% chance); yellow = doubtful (25/50/75%). Hover the flag for the FPL news, chance of playing, and, when the news gives a date ("Expected back 20 Dec", "Suspended until 3 Jan"), the expected return gameweek and games likely missed (worked out from GW deadlines in `gameweeks`). `availability()` in `app/picks.py`.
 
@@ -205,6 +207,15 @@ Nothing is stored that can be rebuilt; only what FPL overwrites is snapshotted.
 - **Daily player snapshot** (`extract/history.py`, run by the daily extract): price, status, news, chance of playing, FPL form, ep_next, total points, transfers in/out this GW, price change this GW. One file per UTC day in `data/history/players/YYYY-MM-DD.parquet` (~25 KB; a re-run the same day overwrites it), so git doesn't store a growing file every day. A failure here never stops the main extract.
 - **Player tab → Player history** (pick a player from the current filter results): price over time (per GW from FPL's own history, plus daily points once snapshots exist), points per gameweek, and an **injury & availability news** timeline (each day status or news changed).
 
+## AI Squad (AI Squad tab; `app/ai_squad.py`)
+
+A simulated manager that does what the app recommends, from GW1 with £100m, under FPL's rules. Built by the extract after the predictions (it uses their point-in-time calibration) and stored as `data/ai_squad/gw_XX.json` (squad with purchase prices, bank, free transfers, transfers, hits, chip, XI, bench order, captain, vice, predicted points). Points are scored from `player_gw_history` with auto-subs and vice-captain cover.
+- **GW1**: no match data, so the squad is picked on price and FPL fixture difficulty by an exact integer programme (`optimise_squad`, scipy `milp`; `GW1_PPG`).
+- **GW2 on**: point-in-time data (`debrief.as_of`), the transfers the free-transfer plan says to make (best realistic total first, recommendations re-run after each), Best XI and captain, and chips in the week the chip planner names. Wildcard / Free Hit use the optimiser; Free Hit reverts the next week.
+- Rules: 1 FT/GW (max 5, kept on Wildcard/Free Hit), −4 hits, selling price = purchase + half any rise (rounded down), max 3 per club, `MAX_TRANSFERS_GW` 4 cap.
+- Played GWs are final; the next GW is rewritten each run until its deadline. Replayed (back-tested) GWs are rebuilt from GW1 when `MODEL_VERSION` changes, but only until the first live GW exists.
+- Limits: replayed weeks had no injury flags (as in the back-test), and GW1 is a blind pick.
+
 ## Debrief (Debrief tab; `app/debrief.py`)
 
 Looks back at a finished gameweek (default: the latest one with all matches played) and over the season.
@@ -239,7 +250,7 @@ A **free-transfer plan** above the list allocates your remaining free transfers 
 - Raw values are kept (`xp_raw`, `xp_base_raw`) and **stored predictions are always raw**, so the calibration keeps being learned; each back-tested plan uses only the calibration known before its GW.
 - Transfer thresholds are the raw ones × **that position's slope** (`RAW_THRESHOLDS`, `cal_slope()`; the % rule uses the slope-scaled raw projection), so decisions stay consistent while the gains shown are realistic.
 - Filters → **Calibrated points** toggle (on by default) shows the fitted lines; off = raw model.
-- `debrief.MODEL_VERSION` (now 10): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
+- `debrief.MODEL_VERSION` (now 11): back-tested files from an older version are rebuilt on the next run; live predictions are never overwritten.
 
 ## Chip planner (Chips tab; `chip_plan()` / `best_chip_weeks()` in `app/picks.py`)
 

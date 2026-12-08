@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **AI Squad tab**: the app's advice followed from GW1 with £100m (transfers via the free-transfer plan, best XI, captain, chips, FPL rules, auto-subs). Early-season fixture reference shrunk (`REF_K`). `MODEL_VERSION` 11. *(2026-12-08)*
+
 - [x] **OR cards**: close-call alternatives shown as a second IN card with their own Try-this-swap button; free-transfer plan and Debrief include them. *(2026-12-08)*
 
 - [x] **Rudoni vs Szoboszlai follow-up** (v9): team-aware xG/xA prior, close-call and fixture notes on recommendations. Decision rules unchanged (alternatives back-tested neutral). *(2026-12-08)*
@@ -70,6 +72,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 - [x] Daily GitHub Actions extract → Parquet in `data/`. *(2026-12-03)*
 
 ## To check (after deploy)
+
+- [ ] AI Squad after the next run: `data/ai_squad/gw01–gw15.json` appear (log: "AI squad wrote GWs …"); the tab shows ~754 through GW14 vs your 811 (from the local replay); GW15 team and prediction look sensible.
 
 - [ ] **Add the `FPL_TEAM_ID` secret**, run the workflow: `data/my_team/` and `data/predictions/` appear; Debrief → Your week fills in.
 - [ ] Watch Debrief → Our transfer suggestions so far; revisit `MIN_XP_GAIN` at ~40+ calibrated suggestions (LEARNING.md). P2 (early-season shrinkage) before next August. P3 (fixture damping) done in the sense check (0.25, team-relative).

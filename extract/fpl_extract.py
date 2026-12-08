@@ -11,6 +11,7 @@ Outputs (data/):
     history/players/YYYY-MM-DD.parquet  daily player snapshot (price, status, news, transfers): extract/history.py
     my_team/*.parquet         my FPL team per GW (picks, points, bank, transfers, chips): extract/my_team.py, needs FPL_TEAM_ID
     predictions/              predicted points per player and fixture, and my plan, per GW (live + back-test): app/debrief.py
+    ai_squad/gw_XX.json       AI Squad: the app's own advice followed from GW1 with £100m (app/ai_squad.py)
     csv/...csv.gz             gzipped CSV copy of every parquet file above (readable without pyarrow)
 
 Usage:
@@ -240,6 +241,12 @@ def write_predictions(tables: dict) -> dict:
         out["tuned_through_gw"] = debrief.maybe_tune(data, OUT_DIR / "debrief")
     except Exception:
         log.exception("tuning failed")
+    try:   # AI Squad: the app following its own advice from GW1 with £100m (after predictions: uses their calibration)
+        import ai_squad
+        out["ai_squad_gws"] = ai_squad.run(data, OUT_DIR / "ai_squad", folder)
+        log.info("AI squad wrote GWs %s", out["ai_squad_gws"])
+    except Exception:
+        log.exception("AI squad failed")
     return out
 
 

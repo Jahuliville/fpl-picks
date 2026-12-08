@@ -13,11 +13,13 @@ import streamlit as st
 
 import picks
 import debrief
+import ai_squad
 
 # Streamlit Cloud reruns this file on each push but can keep an old copy of picks.py in memory,
 # so new logic/columns silently go missing. Reload it every run (it's small and fast).
 picks = importlib.reload(picks)
 importlib.reload(debrief)
+importlib.reload(ai_squad)
 
 # Cached results must not outlive the code that produced them: Streamlit keys a cache on the cached
 # function's own source, not on picks.py/debrief.py, so a model change would serve stale tables
@@ -164,6 +166,7 @@ def get_data(version: str):
     d["snapshots"] = picks.load_snapshots()
     d["predictions"] = debrief.load_predictions(picks.DATA_DIR / "predictions")
     d["my"] = debrief.load_my_team(picks.DATA_DIR)
+    d["ai"] = ai_squad.load(picks.DATA_DIR / "ai_squad")
     tf = picks.DATA_DIR / "debrief" / "tuning.parquet"
     d["tuning"] = pd.read_parquet(tf) if tf.exists() else pd.DataFrame()
     return d, picks.load_metadata()
@@ -1168,8 +1171,8 @@ def cached_suggestions(squad_key, bank, n_, horizon_, min_minutes_):
 
 bd = picks.blank_double_outlook(data["fixtures"], data["gameweeks"], data["teams"], data.get("cup_fixtures"), next_gw)
 
-tab_picks, tab_squad, tab_player, tab_fixtures, tab_chips, tab_debrief = st.tabs(
-    ["Picks", "My Squad", "Player", "Fixtures", "Chips", "Debrief"])
+tab_picks, tab_squad, tab_player, tab_fixtures, tab_chips, tab_debrief, tab_ai = st.tabs(
+    ["Picks", "My Squad", "Player", "Fixtures", "Chips", "Debrief", "AI Squad"])
 
 # ------------------------------------------------------------------ picks
 with tab_picks:
@@ -2080,3 +2083,81 @@ with tab_debrief:
                          "corr": ("Ranking", "{:.3f}"), "slope": ("Calibration", "{:.2f}"), "bias": ("Bias", "{:+.2f}")}, left=("setting", "value", "now"))
                      + '<p class="sr-note">Lower average miss and higher ranking = better. Changes are proposed and agreed in '
                        '<code>LEARNING.md</code>, never applied automatically, and only on several weeks of evidence.</p>')
+
+
+# ------------------------------------------------------------------ AI squad
+CHIP_NAMES = {"wildcard": "Wildcard", "freehit": "Free Hit", "bboost": "Bench Boost", "3xc": "Triple Captain"}
+
+with tab_ai:
+    html('<div class="sr-cond sr-h2">AI Squad</div>'
+         '<p class="sr-note">What this app would have scored if you\'d followed its own advice all season: £100m at GW1, then '
+         'every week the recommended transfers its free-transfer plan says to make, its best XI and captain, and chips when the '
+         'Chips tab says so. Same FPL rules as you: 1 free transfer a week (rolls to 5), −4 hits, selling prices, '
+         'max 3 per club, auto-subs, vice-captain cover. Just for fun.</p>')
+    ai = data.get("ai") or {}
+    if not ai:
+        html('<p class="sr-note">No AI season yet: it\'s built by the next extract run.</p>')
+    else:
+        done_ai = debrief.complete_gws(data["fixtures"])
+        upto = max([g for g in done_ai if g < next_gw], default=0)
+        ss = ai_squad.season(ai, data["player_gw_history"], data["players"], upto)
+        my_h = (data["my"].get("history") if data.get("my") else None)
+        my_h = my_h if my_h is not None and len(my_h) else pd.DataFrame(columns=["gameweek", "points", "total_points"])
+        played_ss = ss[ss["gameweek"] <= upto]
+        ai_total = int(played_ss["total"].iloc[-1]) if len(played_ss) else 0
+        mine = my_h[my_h["gameweek"] <= upto]
+        my_total = int(mine["total_points"].iloc[-1]) if len(mine) else None
+        nxt = ai.get(next_gw)
+        your_plan = data["predictions"]["plans"].get(next_gw, {})
+        boxes = [stat_box(f"AI total · GW{upto}", f"{ai_total}",
+                          f"{played_ss['hits'].sum():.0f} pts of hits" if played_ss["hits"].sum() else "no hits")]
+        if my_total is not None:
+            diff = ai_total - my_total
+            boxes.append(stat_box(f"You · GW{upto}", f"{my_total}",
+                                  ("AI ahead by " if diff > 0 else "you're ahead by " if diff < 0 else "level") + (f"{abs(diff)}" if diff else "")))
+        if nxt:
+            boxes.append(stat_box(f"AI predicted · GW{next_gw}", f"{nxt['predicted']:.0f}",
+                                  (CHIP_NAMES.get(nxt.get("chip"), "") + " · " if nxt.get("chip") else "") + "incl. captain"
+                                  + (f", −{nxt['hits']} hits" if nxt.get("hits") else "")))
+        if your_plan.get("xi_pts") is not None:
+            boxes.append(stat_box(f"You predicted · GW{next_gw}", f"{your_plan['xi_pts']:.0f}", "our best XI from your squad"))
+        html('<div class="sr-stat">' + "".join(boxes) + '</div>')
+
+        # running totals
+        chart = ss[ss["gameweek"] <= upto][["gameweek", "total"]].rename(columns={"total": "AI"}).set_index("gameweek")
+        if len(mine):
+            chart = chart.join(mine.set_index("gameweek")["total_points"].rename("You"), how="outer")
+        if len(chart):
+            st.line_chart(chart, x_label="Gameweek", y_label="Total points", height=300, color=[ACCENT, INK][:chart.shape[1]])
+
+        # this week's team
+        if nxt:
+            html(f'<div class="sr-cond sr-h2" style="margin-top:24px">AI team · GW{next_gw}</div>')
+            moves = [t for t in nxt.get("transfers", []) if t.get("in")]
+            chip = CHIP_NAMES.get(nxt.get("chip"))
+            bits = [f"<strong>{chip}</strong>" + (f": {escape(nxt.get('chip_why') or '')}" if nxt.get("chip_why") else "")] if chip else []
+            bits.append(("Transfers: " + ", ".join(f"{escape(t['out_name'])} → {escape(t['in_name'])}" for t in moves)
+                         + (f" (−{nxt['hits']} hit)" if nxt.get("hits") else "")) if moves else "No transfers: rolling the free transfer.")
+            bits.append(f"Bank £{nxt['bank']:.1f}m · free transfers next week {nxt.get('ft_after', 1)}")
+            html('<p class="sr-why">' + " · ".join(bits) + "</p>")
+            sq_ids = [int(i) for i in nxt["squad"]]
+            lu_ai = picks.gw_lineup(table[table["player_id"].isin(sq_ids)], long, bd, next_gw)
+            if lu_ai:
+                html(lineup_html(lu_ai))
+            html('<p class="sr-note">Updated every extract run until the deadline, then frozen like yours.</p>')
+
+        # season so far
+        html('<div class="sr-cond sr-h2" style="margin-top:24px">Season so far</div>')
+        tab_s = ss.merge(my_h[["gameweek", "points"]].rename(columns={"points": "yours"}), on="gameweek", how="left")
+        tab_s["chip"] = tab_s["chip"].map(CHIP_NAMES).fillna("")
+        tab_s["ai"] = tab_s["points"] if "points" in tab_s else float("nan")
+        tab_s["ai"] = tab_s["ai"].where(tab_s["gameweek"] <= upto)
+        html(tbl(tab_s.sort_values("gameweek", ascending=False), {
+            "gameweek": ("GW", "{:.0f}"), "ai": ("AI pts", "{:.0f}"), "yours": ("Your pts", "{:.0f}"),
+            "predicted": ("AI predicted", "{:.0f}"), "captain": ("Captain", None), "chip": ("Chip", None),
+            "hits": ("Hits", "{:.0f}"), "transfers": ("Transfers", None)}, left=("captain", "chip", "transfers")))
+        html('<p class="sr-note"><strong>How fair is it?</strong> GW1 is a blind pick on price and fixtures (no match data yet), '
+             'so it can start badly. Weeks before the AI went live were replayed with only what was known before each deadline, '
+             'except injury flags (not recorded back then), so the AI couldn\'t see who was injured; from now on it sees the real '
+             'flags. Points come from the same match data as yours. Details: <code>LOGIC.md</code>.</p>')
+

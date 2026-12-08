@@ -303,3 +303,21 @@ player's pick or alternative). Plans store `alt_in` and the Debrief scores it (*
 we can see whether the model's narrow favourite beats the alternative more often than chance. GW15: King → Rudoni
 or Szoboszlai, Calafiori → De Cuyper or Mukiele, N.Jackson → Calvert-Lewin or Barry, Rogers → Gibbs-White or
 Szoboszlai, Raya → Verbruggen (no close alternative).
+
+## 2026-12-08 · AI Squad, and an early-season fixture fix (MODEL_VERSION 11)
+
+**AI Squad** (`app/ai_squad.py`): the app's own advice followed from GW1 with £100m. GW1 is picked on price ×
+fixtures (no data); from GW2 it follows the free-transfer plan, Best XI/captain and chip planner, point-in-time.
+
+**Found on the way: a one-game fixture blow-up.** With "fixtures vs those already played", after GW1 the reference
+is a single match, so a fixture factor could hit the 2.5× ceiling. At GW2 defenders projected 7.8 from a base of
+3.1, the AI's Wildcard XI predicted 134 pts and GW3–4 took 20 pts of hits. Fix: the reference is shrunk towards the
+club's whole-season fixture average, 4 matches' worth (`REF_K`). GW2 top projection 7.9 → 6.9 (sane); back-test
+GW3–14 unchanged (ranking 0.343, average miss 1.99 vs 2.00).
+
+**Replay (GW1–14, real data):** AI 754 vs your 811. GW1 17 (blind pick, 5 of the XI didn't play); Wildcard GW2
+(the chip planner's "many needed transfers" rule), Triple Captain GW7 (Haaland, 73), one −4 hit (GW4); otherwise
+mostly one transfer a week. GW15: captain Haaland, predicted 57, Evanilson and Gibbs-White in.
+
+**Watch:** the AI's live weeks (with injury flags) vs its replayed ones; whether the GW2 Wildcard-on-one-game
+habit is sensible (it follows the chip planner's rebuild rule, which might want a minimum number of GWs played).
