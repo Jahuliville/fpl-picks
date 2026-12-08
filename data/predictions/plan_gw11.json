@@ -1,10 +1,10 @@
 {
   "gameweek": 11,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.2490402713633906,
-    "intercept": 2.9947738103521204,
+    "slope": 0.2502213501565435,
+    "intercept": 2.9918117825706467,
     "n": 1157,
     "through_gw": 10
   },
@@ -30,16 +30,16 @@
     504,
     112,
     8,
+    330,
     124,
     13,
     40,
-    268,
     166,
     411,
     79
   ],
   "bench": [
-    330,
+    268,
     449,
     94,
     497
@@ -47,13 +47,13 @@
   "captain": 166,
   "vice": 504,
   "xi_pts": 57.5,
-  "formation": "3-4-3",
+  "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 94,
       "in": 53,
-      "gain": 1.47,
+      "gain": 1.49,
       "out_name": "Schade",
       "in_name": "Manzambi"
     },
@@ -61,7 +61,7 @@
       "kind": "needed",
       "out": 449,
       "in": 115,
-      "gain": 1.37,
+      "gain": 1.38,
       "out_name": "Hall",
       "in_name": "De Cuyper"
     }

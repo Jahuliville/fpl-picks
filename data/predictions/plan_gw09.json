@@ -1,10 +1,10 @@
 {
   "gameweek": 9,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.18564204162459025,
-    "intercept": 3.2766675594411945,
+    "slope": 0.18685780818361317,
+    "intercept": 3.2730340830631794,
     "n": 871,
     "through_gw": 8
   },
@@ -61,7 +61,7 @@
       "kind": "needed",
       "out": 569,
       "in": 79,
-      "gain": 0.54,
+      "gain": 0.55,
       "out_name": "Gonzalo",
       "in_name": "Evanilson"
     },

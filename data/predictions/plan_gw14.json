@@ -1,10 +1,10 @@
 {
   "gameweek": 14,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.22277436612776164,
-    "intercept": 3.0658240033627675,
+    "slope": 0.22342776250394858,
+    "intercept": 3.0649443264667036,
     "n": 1562,
     "through_gw": 13
   },
@@ -53,7 +53,7 @@
       "kind": "needed",
       "out": 8,
       "in": 60,
-      "gain": 1.55,
+      "gain": 1.59,
       "out_name": "Calafiori",
       "in_name": "Hill"
     },
@@ -61,7 +61,7 @@
       "kind": "needed",
       "out": 40,
       "in": 480,
-      "gain": 0.46,
+      "gain": 0.47,
       "out_name": "Rogers",
       "in_name": "Gibbs-White"
     }

@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-07T15:02:30+00:00",
+  "run_utc": "2026-12-08T01:59:12+00:00",
   "current_gameweek": 14,
   "row_counts": {
     "players": 679,
@@ -7,13 +7,13 @@
     "gameweeks": 38,
     "fixtures": 380,
     "player_gw_history": 9267,
-    "cup_fixtures": 104,
-    "cup_fixtures_pl": 104,
+    "cup_fixtures": 118,
+    "cup_fixtures_pl": 118,
     "cup_rounds": 34,
     "cup_espn_clubs": 20,
     "cup_unmatched_clubs": 0,
     "cup_by_competition": {
-      "FA Cup": 0,
+      "FA Cup": 14,
       "Carabao Cup": 34,
       "Champions League": 40,
       "Europa League": 24,
@@ -44,9 +44,9 @@
     "player_snapshot": 679,
     "months_rolled": 0,
     "daily_files_removed": 0,
-    "csv_written": 40,
-    "csv_skipped": 1,
+    "csv_written": 42,
+    "csv_skipped": 0,
     "csv_removed": 0
   },
-  "duration_s": 57.7
+  "duration_s": 52.6
 }

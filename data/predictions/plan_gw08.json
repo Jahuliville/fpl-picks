@@ -1,10 +1,10 @@
 {
   "gameweek": 8,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.20263183624864234,
-    "intercept": 3.1606372967293495,
+    "slope": 0.2036710377214519,
+    "intercept": 3.157707306308099,
     "n": 736,
     "through_gw": 7
   },
@@ -53,7 +53,7 @@
       "kind": "needed",
       "out": 449,
       "in": 115,
-      "gain": 1.41,
+      "gain": 1.42,
       "out_name": "Hall",
       "in_name": "De Cuyper"
     },

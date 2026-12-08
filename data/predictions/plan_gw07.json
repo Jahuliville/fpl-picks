@@ -1,10 +1,10 @@
 {
   "gameweek": 7,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.18649920753838137,
-    "intercept": 3.221802368222448,
+    "slope": 0.18756212140013087,
+    "intercept": 3.2185416470159316,
     "n": 585,
     "through_gw": 6
   },
@@ -46,7 +46,7 @@
   ],
   "captain": 411,
   "vice": 124,
-  "xi_pts": 56.5,
+  "xi_pts": 56.6,
   "formation": "4-5-1",
   "transfers": [
     {
@@ -61,7 +61,7 @@
       "kind": "optional",
       "out": 449,
       "in": 115,
-      "gain": 0.96,
+      "gain": 0.97,
       "out_name": "Hall",
       "in_name": "De Cuyper"
     },
@@ -69,7 +69,7 @@
       "kind": "optional",
       "out": 268,
       "in": 127,
-      "gain": 0.49,
+      "gain": 0.5,
       "out_name": "King",
       "in_name": "Gomez"
     }

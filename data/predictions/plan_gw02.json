@@ -1,7 +1,7 @@
 {
   "gameweek": 2,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": null,
   "squad": [
     1,

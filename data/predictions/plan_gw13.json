@@ -1,10 +1,10 @@
 {
   "gameweek": 13,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.22472941790266854,
-    "intercept": 3.077428958032224,
+    "slope": 0.2256661030665127,
+    "intercept": 3.075374284701274,
     "n": 1428,
     "through_gw": 12
   },
@@ -46,14 +46,14 @@
   ],
   "captain": 112,
   "vice": 366,
-  "xi_pts": 53.3,
+  "xi_pts": 53.4,
   "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 8,
       "in": 31,
-      "gain": 1.31,
+      "gain": 1.38,
       "out_name": "Calafiori",
       "in_name": "Konsa"
     },
@@ -61,7 +61,7 @@
       "kind": "optional",
       "out": 13,
       "in": 68,
-      "gain": 1.36,
+      "gain": 1.37,
       "out_name": "Rice",
       "in_name": "Tavernier"
     }

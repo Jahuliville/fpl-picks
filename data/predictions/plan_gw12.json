@@ -1,10 +1,10 @@
 {
   "gameweek": 12,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.23145942702959235,
-    "intercept": 3.0618185577950623,
+    "slope": 0.23280293140087596,
+    "intercept": 3.058187331143951,
     "n": 1288,
     "through_gw": 11
   },
@@ -53,7 +53,7 @@
       "kind": "needed",
       "out": 94,
       "in": 366,
-      "gain": 1.61,
+      "gain": 1.62,
       "out_name": "Schade",
       "in_name": "Wirtz"
     },
@@ -61,7 +61,7 @@
       "kind": "optional",
       "out": 449,
       "in": 115,
-      "gain": 1.06,
+      "gain": 1.05,
       "out_name": "Hall",
       "in_name": "De Cuyper"
     }

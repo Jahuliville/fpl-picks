@@ -1,10 +1,10 @@
 {
   "gameweek": 15,
   "source": "live",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.2123947742168876,
-    "intercept": 3.088950087565954,
+    "slope": 0.2131780683623146,
+    "intercept": 3.087581836462322,
     "n": 1701,
     "through_gw": 14
   },
@@ -46,7 +46,7 @@
   ],
   "captain": 411,
   "vice": 366,
-  "xi_pts": 51.1,
+  "xi_pts": 51.0,
   "formation": "3-4-3",
   "transfers": [
     {
@@ -61,7 +61,7 @@
       "kind": "needed",
       "out": 8,
       "in": 115,
-      "gain": 1.69,
+      "gain": 1.73,
       "out_name": "Calafiori",
       "in_name": "De Cuyper"
     },

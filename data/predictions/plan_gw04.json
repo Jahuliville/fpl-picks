@@ -1,7 +1,7 @@
 {
   "gameweek": 4,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": null,
   "squad": [
     1,
@@ -41,14 +41,14 @@
   ],
   "captain": 411,
   "vice": 8,
-  "xi_pts": 89.8,
+  "xi_pts": 89.7,
   "formation": "4-4-2",
   "transfers": [
     {
       "kind": "needed",
       "out": 337,
       "in": 237,
-      "gain": 6.42,
+      "gain": 6.47,
       "out_name": "Aaronson",
       "in_name": "Ndiaye"
     },

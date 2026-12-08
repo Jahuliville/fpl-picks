@@ -1,10 +1,10 @@
 {
   "gameweek": 10,
   "source": "backtest",
-  "model_version": 2,
+  "model_version": 3,
   "calibration": {
-    "slope": 0.20945385271385064,
-    "intercept": 3.156020161020417,
+    "slope": 0.2106885483269115,
+    "intercept": 3.1525766271691045,
     "n": 1016,
     "through_gw": 9
   },
@@ -61,7 +61,7 @@
       "kind": "needed",
       "out": 268,
       "in": 53,
-      "gain": 0.77,
+      "gain": 0.78,
       "out_name": "King",
       "in_name": "Manzambi"
     }
