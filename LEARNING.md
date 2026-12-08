@@ -258,3 +258,38 @@ Calafiori → De Cuyper (+1.92), N.Jackson → Calvert-Lewin (+1.06), Rogers →
 
 **Watch:** `FIXTURE_DAMP` in the tuning grid each week (now 0 / 0.25 / 0.5 / 1.0); `UPGRADE_SHRINK` and `FT_VALUE`
 with live suggestions.
+
+## 2026-12-08 · Rudoni (COV) over Szoboszlai (LIV)? (MODEL_VERSION 9)
+
+**Question:** why Rudoni (COV: AVL, bou, CHE, BRE, liv) over Szoboszlai (LIV: LEE, TOT, hul, avl, COV)?
+
+**Why the model prefers him:**
+- His own output is at least as good: xGI/90 0.47 vs 0.46, 69 pts in 14 vs 52 in 12, robust form 6.7 vs 6.0.
+- Coventry's next five aren't harder than what they've already faced (ARS, MCI, TOT, MUN, LEE away). Three are at
+  home, where Coventry's attack rates 0.95 vs 0.67 away, and Villa (def_A 1.22) and Chelsea (1.11) concede a lot.
+  Relative difficulty: COV 3.1, LIV 2.9 (3.0 = usual). Coventry's model xG for the run is 1.33/match vs their
+  1.18 so far; Liverpool's is 1.75 vs 1.88.
+
+| Variant | Rudoni xp | Szoboszlai xp | Back-test ranking |
+|---|---|---|---|
+| v8 | 5.12 | 4.72 | 0.343 |
+| Team-aware xG/xA prior | 5.09 | 4.77 | 0.343 |
+| + home/away shrink 6 (10: same) | 5.07 | 4.76 | 0.344 |
+| Full fixture swing (team-relative) | 5.33 | 4.68 | 0.321 |
+| v7 (league reference, double count) | 4.54 | 5.47 | 0.316 |
+
+Only the double count flips it, so forcing Szoboszlai ahead would re-introduce that error. The data can't separate
+the sound alternatives.
+
+**Adopted:**
+- `TEAM_PRIOR` 1.0: xG/xA shrink towards the position average × team attack. It's a better prior for small samples,
+  not a double count (it only weighs k/(n+k)), and neutral in back-test. Rudoni 5.07, Szoboszlai 4.76 raw.
+- Close-call note: when the next option is within `CLOSE_CALL` (0.5 × slope ≈ 0.24 pts/GW), *Why buy* names it.
+  Rudoni vs Szoboszlai is 0.13 calibrated.
+- Fixture note: when the colour (absolute, includes the club's own strength) and the relative run differ by 0.5+,
+  *Why buy* explains it. This was the visible contradiction: cards show absolute difficulty, the rules use relative.
+- `SHRINK_VENUE` unchanged (no evidence). Decision rules unchanged; both notes are text only.
+
+**Live test:** Rudoni vs Szoboszlai over GW15–19 (and generally whether tough-looking but "normal-for-them" runs
+hold up). If relative fixtures under-rate absolute difficulty across many players, `FIXTURE_DAMP` in the tuning grid
+will show it.

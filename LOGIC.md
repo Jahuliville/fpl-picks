@@ -1,6 +1,6 @@
 # How FPL Picks works: the full logic in plain English
 
-This is the end-to-end logic as of `MODEL_VERSION` 8 (sense check, 8 Dec 2026). Setting names are in
+This is the end-to-end logic as of `MODEL_VERSION` 9 (8 Dec 2026). Setting names are in
 `code` so each step can be found in `app/picks.py` or `app/debrief.py`. `LEARNING.md` has the evidence
 behind each choice; `README.md` has the app and data details.
 
@@ -48,7 +48,8 @@ news) builds a history. CSV copies are written alongside the Parquet files.
 | 15% | Season pts/match | |
 
 Every rate is **shrunk towards a sensible average** in proportion to how little evidence there is
-(empirical Bayes, `EB_K`): player rates towards his position's average, team rates towards the league's,
+(empirical Bayes, `EB_K`): player rates towards his position's average (for xG and xA, the average *at a club
+with his team's attack*, `TEAM_PRIOR`), team rates towards the league's,
 recent form towards his own season rate. A player with 3 good games doesn't look like a superstar. The
 numbers you see on cards are the real, unshrunk ones.
 
@@ -73,7 +74,7 @@ past predictions compared with what happened (regular starters, GW3 onwards, poi
 
 **calibrated = intercept × chance of playing × fixtures + slope × raw projection.**
 
-Current lines: GKP 2.75 + 0.27×, DEF 2.25 + 0.45×, MID 2.35 + 0.41×, FWD 2.17 + 0.61×. The model is now
+Current lines: GKP 2.75 + 0.27×, DEF 2.23 + 0.46×, MID 2.37 + 0.40×, FWD 2.14 + 0.62×. The model is now
 much less over-spread than before (pooled slope 0.48, up from about 0.25). Raw predictions are always
 stored, so calibration keeps re-learning. Transfer thresholds are scaled by the same slope, so the rules
 stay equally strict on either scale. The **Calibrated points** toggle switches the display.
@@ -100,6 +101,10 @@ DEF, 2–5 MID, 1–3 FWD) is picked; captain = highest, vice = next. Close call
    - not be worse by 0.5+ on form, season or the model.
 
    An injured or out player only needs the gain. The largest gain is chosen, and each replacement is used once.
+   **Close call:** if the next qualifying option is within the model's margin (`CLOSE_CALL`, 0.5 pts × the
+   calibration slope, ~0.24 now), *Why buy* names it and says either is a sound pick. **Fixture note:** when a
+   run's colour (which includes the club's own strength) differs from how it compares with what that club has
+   already faced, *Why buy* says so, since the second is what the projection uses. Both are text only.
 3. **Ban risk:** booking rate (shrunk to 0.15/90) gives the chance of reaching the next yellow threshold in
    time to serve a ban within the horizon. The cost is worked out week by week, re-picking the best XI with
    him banned in each possible week. That cost is subtracted once, from the projection.
@@ -146,6 +151,13 @@ are 2+ more than your free ones. One chip per GW, within each half-season's chip
 | 6 | Realistic-gain discount also discounted the yellow-card ban cost | Ban cost understated | Discount applies to the projection only (moot at 1.0) |
 | 7 | Upgrade discount 0.5 fitted on the over-spread model | With 1–3 fixed, calibrated upgrades delivered +0.74 vs +0.50 projected (suggestions +1.93 vs +1.08) | `UPGRADE_SHRINK` 1.0 |
 | 8 | "Poor form … bottom 55%" wording | Contradictory reason text | Names the rule that fired |
+
+**Follow-up (v9, Rudoni vs Szoboszlai):** Rudoni (COV) led Szoboszlai (LIV) despite tougher-looking fixtures
+because he has outscored him (69 pts in 14 vs 52 in 12, same xGI/90), and Coventry's next five are no harder
+than what they've already faced. Only v7's double count put Szoboszlai ahead. Back-tested alternatives (team-aware
+prior, stronger home/away shrinkage, more fixture swing) were all neutral (ranking 0.343–0.344), so the decision
+logic stands. Adopted the team-aware xG/xA prior (sound, neutral, narrows the gap), the close-call note and the
+fixture note.
 
 Checked and consistent: calibration fitted and applied on the same scale; each source shrunk once (EB),
 then calibrated once; penalties counted once; clean sheets only via 60+ minutes; ban cost subtracted once;

@@ -790,6 +790,18 @@ def _rel(p) -> float:
     return v if pd.notna(v) else (p.avg_fdr if pd.notna(p.avg_fdr) else 3.0)
 
 
+def fixture_context(p) -> str:
+    """Plain-English note when a run looks tough (or easy) on the fixture colours but is about normal for the club.
+    The colours include the club's own strength; projections and transfer rules use the run vs what the club has
+    already faced, because the player's numbers were earned against those opponents. Text only."""
+    a, r = getattr(p, "avg_fdr", np.nan), getattr(p, "avg_rel_fdr", np.nan)
+    if pd.isna(a) or pd.isna(r) or abs(a - r) < 0.5:
+        return ""
+    look = "tough" if a > r else "easy"
+    return (f"{p.team}'s fixtures look {look} (difficulty {a:.1f}) but are {r:.1f} vs what {p.team} have already faced "
+            f"(3.0 = usual), and {p.web_name}'s numbers were earned against those opponents")
+
+
 def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
     """Why a squad player is worth moving on. Empty list = keep.
 
@@ -917,6 +929,8 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str,
                 why_buy.append(f"also avoids {out.web_name}'s " + ban_note(out, out_loss, out_info))
             if worse:
                 why_buy.append("but worse on " + " / ".join(worse))
+            if fixture_context(cand):
+                why_buy.append(fixture_context(cand))
             if cand.ban_cost and cand.ban_prob >= BAN_NOTE_MIN:
                 why_buy.append("but " + ban_note(cand, cand.ban_cost, costs[cand.player_id][1]))
             options.append((cand_xp - out_xp, -cand.price, cand, why_buy))
@@ -1124,6 +1138,14 @@ def transfer_suggestions(
                                     "position": out.position, "sell_reason": "; ".join(why_sell)})
                 continue
             i, why_buy = pick
+            # close call: the next qualifying option is within the model's margin of error (CLOSE_CALL, slope-scaled)
+            gain_i = next(g for g, _, c, _ in options if c.player_id == i.player_id)
+            alt = next(((g, c) for g, _, c, _ in options if c.player_id not in used and c.player_id != i.player_id), None)
+            if alt and gain_i - alt[0] <= CLOSE_CALL:
+                g2, c2 = alt
+                ctx = fixture_context(c2)
+                why_buy = why_buy + [f"close call: {c2.web_name} ({c2.team}, £{c2.price:.1f}m) is only {gain_i - g2:.2f} pts/GW behind, "
+                                     f"within the model's margin, so either is a sound pick" + (f" ({ctx})" if ctx else "")]
             used.add(i.player_id)
             used_for[i.player_id] = out.web_name
             alts = [f"{c.web_name} ({c.team}, £{c.price:.1f}m, +{g:.1f})"
@@ -1350,6 +1372,9 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["score"] = sum(WEIGHTS[k] * v for k, v in comps.items()) * 100
     df.loc[~df["available"], "score"] *= 0.5  # doubtful/injured players sink but stay visible
     df["score"] = df["score"].round(1)
+    if TEAM_PRIOR:
+        ratings, _ = team_strength(with_team_xg(data["fixtures"], data["player_gw_history"]), teams)
+        df["team_att"] = df["team_id"].map(ratings.set_index("team_id")["att"]).fillna(1.0)
     df["model_ppm"] = underlying_model(df, data["player_gw_history"], data["fixtures"])
     df["xp"] = projected_points(df, horizon)
     df["xp_base"] = underlying_points(df)
@@ -1439,6 +1464,7 @@ CS_PTS = {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0}
 # k = how many games of evidence the prior counts for, x EB_STRENGTH (0 = off). Priors: position averages for
 # player rates, the league average for team rates, his own (shrunk) season rate for recent form.
 EB_STRENGTH = 1.0
+TEAM_PRIOR = 1.0   # xG/xA shrink towards the position average x his team's attack rating (0 = league-wide average)
 FORM_PER_APP = True   # recent form for projections per GW played (the chance of playing is applied separately)
 EB_K = {"per90": 6.0, "per_match": 6.0, "team": 4.0, "ppg": 4.0, "form": 2.0}
 
@@ -1481,7 +1507,11 @@ def underlying_model(df: pd.DataFrame, hist: pd.DataFrame, fixtures: pd.DataFram
     def per90(col):     # per-90 rate, shrunk to his position's average by minutes played
         if col not in df.columns:
             return zero
-        return eb(df[col], nineties, pos_prior(df, df[col], nineties), EB_K["per90"])
+        prior = pos_prior(df, df[col], nineties)
+        if TEAM_PRIOR and col in ("expected_goals", "expected_assists") and "team_att" in df.columns:
+            # attacking rates shrink towards the position average *at a club with his team's attack*
+            prior = prior * df["team_att"].clip(0.5, 2.0) ** TEAM_PRIOR
+        return eb(df[col], nineties, prior, EB_K["per90"])
 
     def per_match(col):  # per-appearance rate, shrunk to his position's average by appearances
         if col not in df.columns:
