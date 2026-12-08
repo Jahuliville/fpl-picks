@@ -167,6 +167,8 @@ def get_data(version: str):
     d["predictions"] = debrief.load_predictions(picks.DATA_DIR / "predictions")
     d["my"] = debrief.load_my_team(picks.DATA_DIR)
     d["ai"] = ai_squad.load(picks.DATA_DIR / "ai_squad")
+    rf = picks.DATA_DIR / "rivals" / "history.parquet"
+    d["rivals"] = pd.read_parquet(rf) if rf.exists() else pd.DataFrame()
     tf = picks.DATA_DIR / "debrief" / "tuning.parquet"
     d["tuning"] = pd.read_parquet(tf) if tf.exists() else pd.DataFrame()
     return d, picks.load_metadata()
@@ -2121,14 +2123,23 @@ with tab_ai:
                                   + (f", −{nxt['hits']} hits" if nxt.get("hits") else "")))
         if your_plan.get("xi_pts") is not None:
             boxes.append(stat_box(f"You predicted · GW{next_gw}", f"{your_plan['xi_pts']:.0f}", "our best XI from your squad"))
+        rv = data.get("rivals")
+        rv = rv[rv["gameweek"] <= upto] if rv is not None and len(rv) else pd.DataFrame()
+        for rid, g in (rv.groupby("rival_id") if len(rv) else []):
+            g = g.sort_values("gameweek")
+            boxes.append(stat_box(f"Leader (ID {rid}) · GW{upto}", f"{int(g['total_points'].iloc[-1])}",
+                                  f"rank {int(g['overall_rank'].iloc[-1]):,} · AI {ai_total - int(g['total_points'].iloc[-1]):+d}"))
         html('<div class="sr-stat">' + "".join(boxes) + '</div>')
 
         # running totals
         chart = ss[ss["gameweek"] <= upto][["gameweek", "total"]].rename(columns={"total": "AI"}).set_index("gameweek")
         if len(mine):
             chart = chart.join(mine.set_index("gameweek")["total_points"].rename("You"), how="outer")
+        for rid, g in (rv.groupby("rival_id") if len(rv) else []):
+            chart = chart.join(g.set_index("gameweek")["total_points"].rename(f"Leader {rid}"), how="outer")
         if len(chart):
-            st.line_chart(chart, x_label="Gameweek", y_label="Total points", height=300, color=[ACCENT, INK][:chart.shape[1]])
+            st.line_chart(chart, x_label="Gameweek", y_label="Total points", height=300,
+                          color=[ACCENT, INK, MUTED, "#1B7A3D"][:chart.shape[1]])
 
         # this week's team
         if nxt:
@@ -2156,8 +2167,8 @@ with tab_ai:
             "gameweek": ("GW", "{:.0f}"), "ai": ("AI pts", "{:.0f}"), "yours": ("Your pts", "{:.0f}"),
             "predicted": ("AI predicted", "{:.0f}"), "captain": ("Captain", None), "chip": ("Chip", None),
             "hits": ("Hits", "{:.0f}"), "transfers": ("Transfers", None)}, left=("captain", "chip", "transfers")))
-        html('<p class="sr-note"><strong>How fair is it?</strong> GW1 is a blind pick on price and fixtures (no match data yet), '
-             'so it can start badly. Weeks before the AI went live were replayed with only what was known before each deadline, '
+        html('<p class="sr-note"><strong>How fair is it?</strong> GW1 has no match data yet, so it\'s picked on last season\'s '
+             'points per GW (price for players new to the league) and fixtures, and can start badly. Weeks before the AI went live were replayed with only what was known before each deadline, '
              'except injury flags (not recorded back then), so the AI couldn\'t see who was injured; from now on it sees the real '
              'flags. Points come from the same match data as yours. Details: <code>LOGIC.md</code>.</p>')
 

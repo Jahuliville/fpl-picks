@@ -144,7 +144,8 @@ are 2+ more than your free ones. One chip per GW, within each half-season's chip
 ## 11. AI Squad (the app following its own advice)
 
 A simulated manager (`app/ai_squad.py`, run by the extract, stored in `data/ai_squad/`):
-- **GW1:** £100m, no match data yet, so the squad is picked on price (expected pts/GW ≈ 0.55 × price − 0.9) ×
+- **GW1:** £100m, no match data yet, so the squad is picked on last Premier League season's points per GW (known
+  before the season; blended with price for players with under 1,800 minutes last season or new to the league) ×
   FPL's fixture difficulty, by an exact optimiser (2/5/5/3, max 3 per club, budget; best XI + captain, bench 10%).
 - **From GW2:** using only what was known before each deadline (and the calibration known then), it makes the
   recommended transfers the free-transfer plan says to make (free, or a −4 hit when worth it), best realistic total
@@ -153,7 +154,7 @@ A simulated manager (`app/ai_squad.py`, run by the extract, stored in `data/ai_s
   on that GW's points only, then reverts); Bench Boost counts the bench; Triple Captain ×3.
 - **FPL rules:** 1 free transfer a week (max 5, kept on Wildcard/Free Hit weeks), selling price = purchase + half
   any rise, auto-subs (bench order, formation, keeper for keeper), vice-captain if the captain doesn't play.
-- **Limits:** GW1 is blind, and replayed weeks had no injury flags; live weeks see them. Played GWs are final, and the
+- **Limits:** replayed weeks had no injury flags; live weeks see them. The tab also tracks the overall leader (54837). Played GWs are final, and the
   next GW updates until its deadline. Replayed weeks are rebuilt when `MODEL_VERSION` changes, until the first live week.
 
 ## What the sense check found and fixed (MODEL_VERSION 8)

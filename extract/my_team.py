@@ -14,6 +14,9 @@ import pandas as pd
 
 log = logging.getLogger("my_team")
 
+# Public FPL team IDs to benchmark against (AI Squad tab): 54837 = overall #1 after GW14 of 2026/27.
+RIVAL_IDS = [54837]
+
 
 def run(get_json, out_dir: Path) -> dict:
     """get_json(path) -> parsed JSON from the FPL API. Returns row counts (empty if no team ID is set)."""
@@ -44,3 +47,25 @@ def run(get_json, out_dir: Path) -> dict:
         df.to_parquet(folder / f"{name}.parquet", index=False)
         out[f"my_{name}"] = len(df)
     return out
+
+
+def run_rivals(get_json, out_dir: Path, ids: list[int] | None = None) -> dict:
+    """Season history (points per GW, total, rank, hits) and chips of benchmark managers: public data only."""
+    ids = RIVAL_IDS if ids is None else ids
+    hist, chips = [], []
+    for rid in ids:
+        try:
+            js = get_json(f"entry/{rid}/history/")
+        except Exception as exc:
+            log.warning("rival %s failed: %s", rid, exc)
+            continue
+        hist += [{**r, "rival_id": rid} for r in js.get("current", [])]
+        chips += [{**c, "rival_id": rid} for c in js.get("chips", [])]
+    if not hist:
+        return {}
+    folder = out_dir / "rivals"
+    folder.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(hist).rename(columns={"event": "gameweek"}).to_parquet(folder / "history.parquet", index=False)
+    pd.DataFrame(chips).rename(columns={"event": "gameweek"}).to_parquet(folder / "chips.parquet", index=False)
+    return {"rival_history": len(hist)}
+

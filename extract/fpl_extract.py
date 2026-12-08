@@ -11,6 +11,8 @@ Outputs (data/):
     history/players/YYYY-MM-DD.parquet  daily player snapshot (price, status, news, transfers): extract/history.py
     my_team/*.parquet         my FPL team per GW (picks, points, bank, transfers, chips): extract/my_team.py, needs FPL_TEAM_ID
     predictions/              predicted points per player and fixture, and my plan, per GW (live + back-test): app/debrief.py
+    player_history_past       past PL seasons per player (FPL history_past): GW1 prior for the AI Squad
+    rivals/history            public season history of benchmark managers (my_team.RIVAL_IDS)
     ai_squad/gw_XX.json       AI Squad: the app's own advice followed from GW1 with £100m (app/ai_squad.py)
     csv/...csv.gz             gzipped CSV copy of every parquet file above (readable without pyarrow)
 
@@ -121,19 +123,23 @@ def build_fixtures(fixtures: list) -> pd.DataFrame:
     return df
 
 
-def fetch_player_history(session: requests.Session, player_ids: list[int]) -> pd.DataFrame:
+def fetch_player_history(session: requests.Session, player_ids: list[int]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(this season match by match, past Premier League seasons per player) from element-summary."""
     rows: list[dict] = []
+    past: list[dict] = []
     failed: list[int] = []
 
-    def fetch(pid: int) -> list[dict]:
-        return get_json(session, f"element-summary/{pid}/")["history"]
+    def fetch(pid: int) -> dict:
+        return get_json(session, f"element-summary/{pid}/")
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         futures = {pool.submit(fetch, pid): pid for pid in player_ids}
         for i, fut in enumerate(as_completed(futures), 1):
             pid = futures[fut]
             try:
-                rows.extend(fut.result())
+                js = fut.result()
+                rows.extend(js["history"])
+                past.extend({**r, "player_id": pid} for r in js.get("history_past", []))
             except Exception as exc:  # keep going; report at the end
                 failed.append(pid)
                 log.warning("player %s failed: %s", pid, exc)
@@ -154,7 +160,18 @@ def fetch_player_history(session: requests.Session, player_ids: list[int]) -> pd
     )
     df["price"] = df["now_cost"] / 10
     df["kickoff_time"] = pd.to_datetime(df["kickoff_time"], utc=True)
-    return df.sort_values(["player_id", "kickoff_time"]).reset_index(drop=True)
+    return df.sort_values(["player_id", "kickoff_time"]).reset_index(drop=True), clean_past(past)
+
+
+def clean_past(past: list[dict]) -> pd.DataFrame:
+    """Past Premier League seasons per current player (FPL's history_past): known before GW1, so a fair prior."""
+    p = pd.DataFrame(past)
+    if p.empty:
+        return pd.DataFrame(columns=["player_id", "season_name", "total_points", "minutes", "starts"])
+    for c in p.columns:
+        if c not in ("season_name", "player_id"):
+            p[c] = pd.to_numeric(p[c], errors="coerce")
+    return p.sort_values(["player_id", "season_name"]).reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------- main
@@ -265,8 +282,8 @@ def main() -> None:
         "teams": build_teams(bootstrap),
         "gameweeks": build_gameweeks(bootstrap),
         "fixtures": build_fixtures(fixtures_raw),
-        "player_gw_history": fetch_player_history(session, players["player_id"].tolist()),
     }
+    tables["player_gw_history"], tables["player_history_past"] = fetch_player_history(session, players["player_id"].tolist())
     counts = {name: write(df, name) for name, df in tables.items()}
 
     # Cup & European fixtures (ESPN). Optional: a failure here never stops the FPL extract.
@@ -281,6 +298,7 @@ def main() -> None:
     try:
         import my_team
         counts.update(my_team.run(lambda path: get_json(session, path), OUT_DIR))
+        counts.update(my_team.run_rivals(lambda path: get_json(session, path), OUT_DIR))
     except Exception:
         log.exception("my team fetch failed (FPL data still written)")
     try:

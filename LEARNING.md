@@ -321,3 +321,33 @@ mostly one transfer a week. GW15: captain Haaland, predicted 57, Evanilson and G
 
 **Watch:** the AI's live weeks (with injury flags) vs its replayed ones; whether the GW2 Wildcard-on-one-game
 habit is sensible (it follows the chip planner's rebuild rule, which might want a minimum number of GWs played).
+
+## 2026-12-08 · AI Squad vs the overall leader (54837) (AI_VERSION 2)
+
+**Leader (GW1–14):** 1,028 pts, #1 overall. No hits all season. Chips: Bench Boost GW1, Free Hit GW3, Wildcard GW4
+(after 3 GWs of data), Triple Captain GW7. Few transfers after that (1–3 a week, rolling to make doubles).
+Team value £104.9m. Captain this week: Szoboszlai. GW14 squad shares only Haaland, Groß and Tavernier with the AI's.
+
+| | GW1–4 | GW5–14 | Total |
+|---|---|---|---|
+| Leader | 348 | 680 | 1,028 |
+| AI | 185 (−163) | 569 (−111) | 754 |
+| You | 308 (−40) | 503 (−177) | 811 |
+
+**Tested:**
+- **Holding the Wildcard back** until GW3–5 (like the leader's GW4): worse, 674 vs 754. With a poor GW1 squad, the
+  quick GW2 rebuild was right. Not adopted.
+- **Captaincy:** the AI captained defenders 5 times, and its captains lost 65 pts vs the best in its XI (hindsight).
+  Evidence check, top-10 predicted per position GW5–14: defenders scored 4.35 vs 4.75 predicted; among the top 5
+  each week, defenders scored *more* than predicted (5.6 vs 5.1) and forwards less (5.0 vs 5.6). No case for
+  ruling defenders out. Kept: captain = highest expected points.
+
+**Adopted:**
+- **The real gap is GW1 (blind price pick, 17 pts).** The extract now keeps FPL's `history_past` (past PL seasons per
+  player; it was already downloaded and dropped). GW1 uses last season's points/38 (it counts appearances),
+  trusted fully from 1,800 minutes and blended with price below. Takes effect when the next run fetches the data
+  and the AI replays (`AI_VERSION` 2).
+- **Benchmark:** the leader's public history is fetched each run (`RIVAL_IDS`) and charted against the AI and you.
+
+**Next:** after the data lands, compare the replayed GW1–4. Then test last season's points as the early-season prior
+in the main model (TODO P2). A price-rise signal for team value is a later idea.

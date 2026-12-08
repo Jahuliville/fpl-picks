@@ -1,6 +1,7 @@
 """AI Squad: what the app would score if you followed its own advice from GW1 with £100m.
 
-GW1: no match data yet, so the squad is picked on price (FPL prices encode expected quality) and FPL's fixture
+GW1: no match data yet, so the squad is picked on last Premier League season's points per GW (FPL's history_past,
+known before the season), blended with price for players with few minutes last season, and FPL's fixture
 difficulty. From GW2 the "manager" does exactly what the app recommends, using only what was known before each
 deadline (debrief.as_of) and the calibration known at the time:
   * transfers: the recommended transfers the free-transfer plan says to make (free or worth a -4 hit), best realistic
@@ -29,7 +30,9 @@ import picks
 BUDGET = 100.0
 BENCH_WEIGHT = 0.1       # squad optimiser: bench points count this much (they rarely play)
 MAX_TRANSFERS_GW = 4     # safety cap on transfers in one GW (the plan rarely asks for more than 2)
-GW1_PPG = (0.55, -0.9)   # GW1 only: expected pts/GW ≈ 0.55 x price - 0.9 (£4.0 → 1.3, £8 → 3.5, £12 → 5.7, £15 → 7.4)
+GW1_PPG = (0.55, -0.9)   # GW1 fallback: expected pts/GW ≈ 0.55 x price - 0.9 (£4.0 → 1.3, £8 → 3.5, £12 → 5.7, £15 → 7.4)
+PAST_FULL_MINS = 1800    # GW1: last season's pts/GW is trusted fully from this many minutes, blended with price below it
+AI_VERSION = 2           # bump when the AI's own logic changes (replays the back-tested weeks, like MODEL_VERSION)
 
 
 # --------------------------------------------------------------------------- squad optimiser
@@ -83,13 +86,25 @@ def selling_price(buy: float, now: float) -> float:
 # --------------------------------------------------------------------------- one gameweek
 
 def _gw1_table(d: dict) -> pd.DataFrame:
-    """GW1: no matches yet. Expected pts/GW from price, x FPL's fixture difficulty over the horizon."""
+    """GW1: no matches yet. Expected pts/GW from last Premier League season (FPL's history_past: points over 38 GWs,
+    so it already counts how often he played), blended with a price-based figure for players with few or no minutes
+    last season (new to the league, injured, rotated), x FPL's fixture difficulty over the horizon."""
     t = d["players"][["player_id", "web_name", "team_id", "position", "price"]].copy()
+    price_xp = (GW1_PPG[0] * t["price"] + GW1_PPG[1]).clip(lower=0.5)
+    past = d.get("player_history_past")
+    if past is not None and len(past) and {"season_name", "total_points", "minutes"} <= set(past.columns):
+        last = past[past["season_name"] == past["season_name"].max()].set_index("player_id")
+        mins = t["player_id"].map(pd.to_numeric(last["minutes"], errors="coerce")).fillna(0)
+        hist_xp = t["player_id"].map(pd.to_numeric(last["total_points"], errors="coerce")).fillna(0) / 38
+        w = (mins / PAST_FULL_MINS).clip(0, 1)
+        base = w * hist_xp + (1 - w) * price_xp
+    else:
+        base = price_xp
     long = picks.team_fixtures_long(d["fixtures"], d["teams"])
     fx = picks.upcoming(long, 1, debrief.HORIZON)
     t = t.merge(fx[["team_id", "n_fix", "avg_fdr"]], on="team_id", how="left").fillna({"n_fix": 0, "avg_fdr": 3.0})
     mult = (picks.FDR_MULT[0] - picks.FDR_MULT[1] * (t["avg_fdr"] - 1)) * t["n_fix"] / debrief.HORIZON
-    t["xp"] = ((GW1_PPG[0] * t["price"] + GW1_PPG[1]).clip(lower=0.5) * mult).round(2)
+    t["xp"] = (base * mult).round(2)
     return t
 
 
@@ -129,7 +144,8 @@ def _lineup(table: pd.DataFrame, squad_ids: list[int], long: pd.DataFrame, gw: i
 def play_gw(d: dict, gw: int, state: dict, calibration: dict | None) -> dict:
     """Decisions for GW gw from the data as it stood before its deadline. state = {"squad": {id: buy price},
     "bank", "ft", "chips": {(chip, half): status}} after the previous GW (empty before GW1). Returns the GW record."""
-    rec = {"gameweek": gw, "model_version": debrief.MODEL_VERSION, "transfers": [], "hits": 0, "chip": None}
+    rec = {"gameweek": gw, "model_version": debrief.MODEL_VERSION, "ai_version": AI_VERSION, "transfers": [], "hits": 0,
+           "chip": None}
     if gw == 1 or not state.get("squad"):
         return _gw1(d, rec)
     squad, bank = {int(k): float(v) for k, v in state["squad"].items()}, float(state["bank"])
@@ -233,7 +249,7 @@ def _gw1(d: dict, rec: dict) -> dict:
     pts = t1[t1["player_id"].isin(ids)].assign(pts=lambda x: x["xp"])
     xi, bench = picks.best_xi(pts)
     cap = xi.sort_values("pts", ascending=False)
-    rec.update({"note": "GW1: picked on price and fixtures (no match data yet)", "ft_before": None,
+    rec.update({"note": "GW1: picked on last season's points (price for players new to the league) and fixtures", "ft_before": None,
                 "xi": [int(i) for i in xi["player_id"]], "bench": [int(i) for i in bench["player_id"]],
                 "captain": int(cap.iloc[0]["player_id"]), "vice": int(cap.iloc[1]["player_id"]),
                 "predicted": round(float(xi["pts"].sum() + cap.iloc[0]["pts"]), 1),
@@ -302,7 +318,8 @@ def run(data: dict, folder: Path, preds_folder: Path | None = None, reader=pd.re
     _, next_gw = picks.gw_context(data["gameweeks"])
     done = load(folder)
     live = [g for g, r in done.items() if r.get("source") == "live" and g < next_gw]
-    stale = [g for g, r in done.items() if r.get("model_version") != debrief.MODEL_VERSION and r.get("source") == "backtest"]
+    stale = [g for g, r in done.items() if r.get("source") == "backtest"
+             and (r.get("model_version") != debrief.MODEL_VERSION or r.get("ai_version") != AI_VERSION)]
     if stale and not live:   # model changed and no live GW played yet: replay the season
         for f in folder.glob("gw*.json"):
             f.unlink()

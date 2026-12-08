@@ -210,11 +210,13 @@ Nothing is stored that can be rebuilt; only what FPL overwrites is snapshotted.
 ## AI Squad (AI Squad tab; `app/ai_squad.py`)
 
 A simulated manager that does what the app recommends, from GW1 with £100m, under FPL's rules. Built by the extract after the predictions (it uses their point-in-time calibration) and stored as `data/ai_squad/gw_XX.json` (squad with purchase prices, bank, free transfers, transfers, hits, chip, XI, bench order, captain, vice, predicted points). Points are scored from `player_gw_history` with auto-subs and vice-captain cover.
-- **GW1**: no match data, so the squad is picked on price and FPL fixture difficulty by an exact integer programme (`optimise_squad`, scipy `milp`; `GW1_PPG`).
+- **GW1**: no match data, so the squad is picked on **last Premier League season's points per GW** (`player_history_past`, FPL's `history_past`, known before the season; trusted fully from `PAST_FULL_MINS` 1,800 minutes, blended with a price figure below that, so players new to the league use price, `GW1_PPG`) × FPL fixture difficulty, by an exact integer programme (`optimise_squad`, scipy `milp`).
 - **GW2 on**: point-in-time data (`debrief.as_of`), the transfers the free-transfer plan says to make (best realistic total first, recommendations re-run after each), Best XI and captain, and chips in the week the chip planner names. Wildcard / Free Hit use the optimiser; Free Hit reverts the next week.
 - Rules: 1 FT/GW (max 5, kept on Wildcard/Free Hit), −4 hits, selling price = purchase + half any rise (rounded down), max 3 per club, `MAX_TRANSFERS_GW` 4 cap.
 - Played GWs are final; the next GW is rewritten each run until its deadline. Replayed (back-tested) GWs are rebuilt from GW1 when `MODEL_VERSION` changes, but only until the first live GW exists.
-- Limits: replayed weeks had no injury flags (as in the back-test), and GW1 is a blind pick.
+- Limits: replayed weeks had no injury flags (as in the back-test).
+- `AI_VERSION` (in `ai_squad.py`): bump when the AI's own logic changes; replayed weeks are rebuilt like a `MODEL_VERSION` change.
+- **Benchmark**: `extract/my_team.py` → `RIVAL_IDS` (public FPL IDs; 54837 = overall #1 after GW14) are fetched each run to `data/rivals/history.parquet` and `chips.parquet`; the tab shows each one's total and rank and adds them to the chart.
 
 ## Debrief (Debrief tab; `app/debrief.py`)
 

@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **AI vs the leader (54837)**: GW1 pick from last season's points (`player_history_past` now kept by the extract); leader tracked each run (`RIVAL_IDS`) and shown on the AI Squad tab. Tested and rejected: holding the Wildcard back (674 vs 754), attacker-only captaincy (no evidence). `AI_VERSION` 2. *(2026-12-08)*
+
 - [x] **AI Squad tab**: the app's advice followed from GW1 with £100m (transfers via the free-transfer plan, best XI, captain, chips, FPL rules, auto-subs). Early-season fixture reference shrunk (`REF_K`). `MODEL_VERSION` 11. *(2026-12-08)*
 
 - [x] **OR cards**: close-call alternatives shown as a second IN card with their own Try-this-swap button; free-transfer plan and Debrief include them. *(2026-12-08)*
@@ -73,6 +75,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## To check (after deploy)
 
+- [ ] After the next run: `player_history_past` (~2,000 rows) and `rivals/history` appear; the AI replays GW1 on last season's points: compare its GW1 (was 17) and total (was 754) with the leader's 61 / 1,028. Then try last season's points as the early-season prior in the main model too (P2), back-tested on GW2–6.
 - [ ] AI Squad after the next run: `data/ai_squad/gw01–gw15.json` appear (log: "AI squad wrote GWs …"); the tab shows ~754 through GW14 vs your 811 (from the local replay); GW15 team and prediction look sensible.
 
 - [ ] **Add the `FPL_TEAM_ID` secret**, run the workflow: `data/my_team/` and `data/predictions/` appear; Debrief → Your week fills in.
@@ -96,6 +99,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 - [ ] Re-check with live weeks (LEARNING.md): `UPGRADE_SHRINK` (1.0 since v8), `FT_VALUE` (a week's best upgrade earned median +4 over its horizon in v8, so 1.5 may be low), `FIXTURE_DAMP`, return cut, start correction, transfer thresholds.
 - [ ] After the v10 deploy: King → Rudoni **or** Szoboszlai shows both cards; try each swap and revert. Check three cards fit your screen (they stack on narrow ones). Track Rudoni vs Szoboszlai in Debrief over GW15–19 as a live test of relative vs absolute fixtures.
+- [ ] Team value: the leader gained £4.9m by GW14 (the AI £0.6m). A price-change signal (net transfers) could time buys before rises.
 - [ ] Optional cap on signings' ban risk (e.g. "avoid signings with >60% ban chance") if the expected-cost approach feels too relaxed.
 - [ ] Rotation risk (cup/European congestion) as a small projection cut rather than only a tag.
 - [ ] Season end: decide whether to reset `data/` git history (see README → Housekeeping).
