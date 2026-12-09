@@ -821,6 +821,81 @@ def fixture_context(p) -> str:
             f"(3.0 = usual), and {p.web_name}'s numbers were earned against those opponents")
 
 
+# --------------------------------------------------------------------------- price-change watch
+# FPL changes prices overnight from net transfers (its exact rule isn't public). From this season's match history:
+# a GW window's net transfers in (or out), absolute and as a share of his owners, predict a change by the next
+# deadline well for rises (out-of-sample AUC 0.96; of players at 30%+, 66% rose) and moderately for falls (AUC 0.78;
+# 48% of those at 30%+ fell). No net transfers in = no rise chance (and out for falls). Refitted every run from the
+# history (numpy logistic regression). Information only: team value, not points.
+PRICE_FLAG = 0.30     # show a rise / fall flag from this chance
+
+
+def _logit_fit(X: np.ndarray, y: np.ndarray, ridge: float = 1e-3, iters: int = 50) -> np.ndarray:
+    """Logistic regression by Newton steps (small ridge for stability). X includes the intercept column."""
+    w = np.zeros(X.shape[1])
+    for _ in range(iters):
+        p = 1 / (1 + np.exp(-np.clip(X @ w, -30, 30)))
+        grad = X.T @ (p - y) + ridge * w
+        H = (X * (p * (1 - p))[:, None]).T @ X + ridge * np.eye(X.shape[1])
+        step = np.linalg.solve(H, grad)
+        w -= step
+        if np.abs(step).max() < 1e-8:
+            break
+    return w
+
+
+def _price_features(net, owners, direction: int) -> np.ndarray:
+    """[1, log(1 + net in), log(1 + net in as % of owners)] for direction +1 (rise); net out for -1 (fall)."""
+    moved = np.clip(np.asarray(net, float) * direction, 0, None)
+    share = moved / np.clip(np.asarray(owners, float), 1000, None) * 100
+    return np.column_stack([np.ones(len(moved)), np.log1p(moved), np.log1p(share)])
+
+
+def price_model(history: pd.DataFrame) -> dict | None:
+    """Fit P(rise) and P(fall) by the next deadline from a GW window's net transfers and the owners before it."""
+    need = {"player_id", "gameweek", "price", "transfers_balance", "selected"}
+    if history is None or not need <= set(history.columns):
+        return None
+    h = history.sort_values(["player_id", "kickoff_time"] if "kickoff_time" in history.columns else ["player_id", "gameweek"])
+    g = h.groupby(["player_id", "gameweek"]).agg(price=("price", "first"), net=("transfers_balance", "sum"),
+                                                 owners=("selected", "last")).reset_index()
+    g["next_price"] = g.groupby("player_id")["price"].shift(-1)
+    g["prev_owners"] = g.groupby("player_id")["owners"].shift(1)
+    g = g.dropna(subset=["next_price", "prev_owners"])
+    g = g[g["gameweek"] >= 2]
+    chg = (g["next_price"] - g["price"]).round(1)
+    if len(g) < 500 or (chg > 0).sum() < 20 or (chg < 0).sum() < 20:
+        return None
+    up, down = g["net"] > 0, g["net"] < 0   # each side is fitted on the players moving that way
+    return {"rise": _logit_fit(_price_features(g.loc[up, "net"], g.loc[up, "prev_owners"], 1), (chg[up] > 0).to_numpy(float)),
+            "fall": _logit_fit(_price_features(g.loc[down, "net"], g.loc[down, "prev_owners"], -1), (chg[down] < 0).to_numpy(float)),
+            "n": int(len(g))}
+
+
+def price_outlook(players: pd.DataFrame, history: pd.DataFrame, model: dict | None) -> pd.DataFrame:
+    """Per player: net transfers this window so far, and the chance of a rise / fall by the next deadline."""
+    cols = ["player_id", "net_transfers", "p_rise", "p_fall"]
+    if model is None or not {"transfers_in_event", "transfers_out_event"} <= set(players.columns):
+        return pd.DataFrame(columns=cols)
+    net = (pd.to_numeric(players["transfers_in_event"], errors="coerce").fillna(0)
+           - pd.to_numeric(players["transfers_out_event"], errors="coerce").fillna(0))
+    owners = players["player_id"].map(history.sort_values("gameweek").groupby("player_id")["selected"].last()).fillna(0)
+    sig = lambda w, d: 1 / (1 + np.exp(-np.clip(_price_features(net, owners, d) @ w, -30, 30)))
+    return pd.DataFrame({"player_id": players["player_id"].to_numpy(), "net_transfers": net.astype(int).to_numpy(),
+                         "p_rise": np.where(net > 0, sig(model["rise"], 1), 0.0).round(3),
+                         "p_fall": np.where(net < 0, sig(model["fall"], -1), 0.0).round(3)})
+
+
+def price_note(p) -> str:
+    """'price likely to rise (54%): ...' / 'price may fall (35%): ...' / ''."""
+    r, f = getattr(p, "p_rise", np.nan), getattr(p, "p_fall", np.nan)
+    if pd.notna(r) and r >= PRICE_FLAG and r >= (f if pd.notna(f) else 0):
+        return f"price likely to rise by the deadline ({r:.0%}): buying sooner keeps the £0.1m"
+    if pd.notna(f) and f >= PRICE_FLAG:
+        return f"price may fall by the deadline ({f:.0%})"
+    return ""
+
+
 # Ownership (FPL selected_by_percent, all managers; top-10k ownership of popular players is usually higher).
 # Information only, not part of any decision: a pick most managers own protects rank, one few own can gain it.
 OWN_DIFF = 10.0       # below this % owned: a differential
@@ -977,6 +1052,8 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str,
                 why_buy.append(fixture_context(cand))
             if own_note(cand):
                 why_buy.append(own_note(cand))
+            if price_note(cand):
+                why_buy.append(price_note(cand))
             if cand.ban_cost and cand.ban_prob >= BAN_NOTE_MIN:
                 why_buy.append("but " + ban_note(cand, cand.ban_cost, costs[cand.player_id][1]))
             options.append((cand_xp - out_xp, -cand.price, cand, why_buy))
@@ -1473,6 +1550,10 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
     df["ban_needed"] = [b["needed"] for b in bo]
     df["ban_cutoff"] = [b["cutoff"] for b in bo]
     df["ban_len"] = [b["ban"] for b in bo]
+    # price-change watch (information only)
+    po = price_outlook(players, data["player_gw_history"], price_model(data["player_gw_history"]))
+    if len(po):
+        df = df.merge(po, on="player_id", how="left")
 
     return df.sort_values("score", ascending=False).reset_index(drop=True)
 

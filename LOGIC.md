@@ -144,6 +144,14 @@ and template picks (30%+), and the captain options show ownership with a rank no
 heavily owned player. Decisions still use expected points only: captaincy by expected points matched your own
 captains over GW3–14 (68 vs 72, level within noise), and ownership history starts now (daily snapshots) for testing.
 
+## 9c. Price-change watch (information only)
+
+From this season's match history, a model learns how net transfers in (or out), absolute and as a share of a
+player's owners, lead to a price change by the next deadline; it's refitted every run. Cards show a rise/fall tag
+from 30%, My Squad lists your players at risk, and transfer reasons note a likely rise ("buying sooner keeps the
+£0.1m"). Out of sample it caught rises well (66% of flags rose) and falls moderately (48%). It never changes a
+transfer decision: it's about team value, not points.
+
 ## 10. Debrief and learning
 
 - Every run stores next GW's predictions (raw), fixture forecasts and the plan for your squad; they freeze

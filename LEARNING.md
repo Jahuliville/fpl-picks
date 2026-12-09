@@ -435,3 +435,23 @@ Added as information only:
 - Differential/template notes in *Why buy*. Rudoni 3.9% vs Szoboszlai 17.7% for the King → OR card; Haaland 77%,
   De Cuyper 52%.
 - Snapshots now record `selected_by_percent`, so an ownership-aware rule can be tested later (TODO 2b).
+
+## 2026-12-09 · Price-change watch
+
+Goal: team value (the leader is +£4.9m). Data: each player's match history has price, net transfers and owners per
+GW (7,911 player-GWs), plus daily snapshots from 7 Dec.
+
+**Findings (fit GW2–9, test GW10–13; change by the next deadline):**
+- Absolute net transfers predict rises better than net / owners: over 200k net in → 57% rose; 50–200k → 35%;
+  over 200k net out → 53% fell.
+- A first model on net + owners ranked well (rise AUC 0.98) but learned "popular players rise". Raya at +702 net
+  got 33%, Haaland at +43k (8.7M owners) 64%. Rejected.
+- **Adopted:** direction-only features, log(net in) and log(net in as % of owners), each side fitted on players
+  moving that way. Rise AUC 0.96, 66% of 30%+ flags rose; fall AUC 0.78, 48% of flags fell. Checks: Raya 1%,
+  Haaland 18%, Barnes +219k 54%.
+
+**Live (9 Dec, mid-window):**
+- Rises: Barnes 54%, Wirtz 51%, Calvert-Lewin 50%.
+- Falls: Barcola 43%, N.Jackson 25%, Rogers 23%.
+
+Information only; decisions unchanged. Track the hit rate against the snapshots (TODO).

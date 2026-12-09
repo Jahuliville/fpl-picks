@@ -115,6 +115,10 @@ CSS = f"""
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
 .sr-rot {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #F2B705; color: {INK} !important;
            font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
+.sr-price-up, .sr-price-down {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px;
+           font-size: 9px; font-weight: 800; letter-spacing: .05em; vertical-align: 2px; cursor: help; }}
+.sr-price-up {{ background: #1B7A3D; color: #F4F1EA !important; }}
+.sr-price-down {{ background: #A3172B; color: #F4F1EA !important; }}
 .sr-cup {{ font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .sr-tag {{ align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 2px 8px; border-radius: 3px; }}
 .sr-fxgrid {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin-top: 4px; }}
@@ -380,8 +384,23 @@ def setpiece_html(p) -> str:
 
 def tags_html(p, cup: bool = False) -> str:
     """Warning tags on their own line so they never get cut off by long names."""
-    t = (cup_tag(p.team_id) if cup else "") + setpiece_html(p) + derby_html(p) + rotation_html(p) + early_sub_html(p) + ban_html(p)
+    t = ((cup_tag(p.team_id) if cup else "") + setpiece_html(p) + derby_html(p) + rotation_html(p) + early_sub_html(p)
+         + ban_html(p) + price_html(p))
     return f'<div class="sr-tags">{t}</div>' if t else ""
+
+
+def price_html(p) -> str:
+    """▲ PRICE RISE 54% / ▼ PRICE FALL 43%: chance of a price change by the next deadline (price-change watch)."""
+    r, f = getattr(p, "p_rise", None), getattr(p, "p_fall", None)
+    net = getattr(p, "net_transfers", None)
+    net_txt = "" if net is None or pd.isna(net) else f" Net transfers this window so far: {int(net):+,}."
+    tip = ("Chance of a price change before the next deadline, from net transfers this window (absolute and as a share "
+           "of his owners), fitted on this season's price changes. It firms up as the window goes on." + net_txt)
+    if r is not None and pd.notna(r) and r >= picks.PRICE_FLAG:
+        return f'<span class="sr-price-up" title="{escape(tip, quote=True)}">▲ PRICE RISE {r:.0%}</span>'
+    if f is not None and pd.notna(f) and f >= picks.PRICE_FLAG:
+        return f'<span class="sr-price-down" title="{escape(tip, quote=True)}">▼ PRICE FALL {f:.0%}</span>'
+    return ""
 
 
 def rotation_html(p) -> str:
@@ -1773,8 +1792,20 @@ with tab_squad:
         'so its figure can be a little lower. It doesn\'t matter if it\'s over £100m: only the bank limits transfers.</p>'
     )
 
-    # chip week: the Chips tab recommends a chip for this GW -> show its team, ready to load (Free Hit / Wildcard)
+    # price watch: your players likely to rise / fall before the deadline (team value)
     r_ids, r_bank = real_squad()
+    if "p_rise" in table.columns and r_ids:
+        mine_pw = table[table["player_id"].isin(r_ids)]
+        ups = mine_pw[mine_pw["p_rise"] >= picks.PRICE_FLAG].sort_values("p_rise", ascending=False)
+        downs = mine_pw[mine_pw["p_fall"] >= picks.PRICE_FLAG].sort_values("p_fall", ascending=False)
+        if len(ups) or len(downs):
+            html('<p class="sr-why"><strong>Price watch</strong> (chance of a change before the GW'
+                 f'{next_gw} deadline): '
+                 + " · ".join([f'{escape(r.web_name)} <span style="color:#1B7A3D !important">▲ {r.p_rise:.0%}</span>' for r in ups.itertuples()]
+                              + [f'{escape(r.web_name)} <span style="color:#A3172B !important">▼ {r.p_fall:.0%}</span>' for r in downs.itertuples()])
+                 + '. If you\'re selling a ▼ player anyway, sooner saves £0.1m; a ▲ player you keep gains value.</p>')
+
+    # chip week: the Chips tab recommends a chip for this GW -> show its team, ready to load (Free Hit / Wildcard)
     if len(r_ids) == 15:
         try:
             _, recs_m, _ = chip_recs(r_ids, r_bank)

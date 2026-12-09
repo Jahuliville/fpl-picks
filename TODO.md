@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Price-change watch**: rise/fall chance by the next deadline (net transfers, absolute and per owner; refitted each run), tags on cards, My Squad line, Why-buy note. *(2026-12-09)*
+
 - [x] **Squad auto-refresh**: the app kept the URL-saved squad (e.g. Rice, sold in GW14) until *Import* was pressed; it now re-imports from FPL once a new GW has started (`sqgw` stamp). *(2026-12-09)*
 
 - [x] **Chip teams visible**: each chip recommendation shows its team (Chips tab); My Squad shows the chip-week team with *Load the … team* (trial: no FTs, no hits, revertable). *(2026-12-09)*
@@ -85,6 +87,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 - [x] 1. Second-half chip strategy around blanks/doubles.
 - [x] 2. Captaincy record vs alternatives (app 68 vs your 72, level; attacker-only 60: rule kept); ownership shown on cards, captain options and Why buy; ownership now recorded daily. *(2026-12-09)*
+- [ ] Price watch: check live hit rate against the daily snapshots after 2–3 weeks (flags at 30%+: how many moved?).
 - [ ] 2b. Once a few weeks of ownership history exist: test an ownership-aware captain/transfer rule (rank gain = points × (1 − ownership)).
 - [ ] 3. Next season: judge the early-season logic live from GW1; AI target = top-10k pace.
 - [ ] Re-plan chips when FPL confirms blanks/doubles (Carabao Cup final, FA Cup QF/SF); forecasts now: blank GW30/33, double GW32/35.
