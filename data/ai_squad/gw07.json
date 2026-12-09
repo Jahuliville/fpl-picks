@@ -1,7 +1,7 @@
 {
  "gameweek": 7,
  "model_version": 12,
- "ai_version": 3,
+ "ai_version": 4,
  "transfers": [
   {
    "out": 367,
@@ -27,7 +27,7 @@
  "hits": 0,
  "chip": "3xc",
  "ft_before": 3,
- "chip_why": "Haaland expected 5.4 pts; no double gameweek in this half yet, so the best fixtures week",
+ "chip_why": "Haaland expected 5.4 pts; no double gameweek expected, so the best fixtures week",
  "xi": [
   109,
   229,
