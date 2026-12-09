@@ -17,6 +17,7 @@ import pandas as pd
 SNAPSHOT_COLS = [
     "player_id", "price", "status", "news", "chance_of_playing_next_round", "form", "ep_next",
     "total_points", "transfers_in_event", "transfers_out_event", "cost_change_event",
+    "selected_by_percent",   # ownership, so ownership-aware decisions can be back-tested later
 ]
 
 

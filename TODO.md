@@ -84,7 +84,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 ## Top-10k plan (agreed 2026-12-09)
 
 - [x] 1. Second-half chip strategy around blanks/doubles.
-- [ ] 2. Captaincy record vs alternatives; ownership-aware picks (differentials) using FPL's selected %.
+- [x] 2. Captaincy record vs alternatives (app 68 vs your 72, level; attacker-only 60: rule kept); ownership shown on cards, captain options and Why buy; ownership now recorded daily. *(2026-12-09)*
+- [ ] 2b. Once a few weeks of ownership history exist: test an ownership-aware captain/transfer rule (rank gain = points × (1 − ownership)).
 - [ ] 3. Next season: judge the early-season logic live from GW1; AI target = top-10k pace.
 - [ ] Re-plan chips when FPL confirms blanks/doubles (Carabao Cup final, FA Cup QF/SF); forecasts now: blank GW30/33, double GW32/35.
 

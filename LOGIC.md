@@ -137,6 +137,13 @@ are 2+ more than your free ones. One chip per GW, within each half-season's chip
 its team: Free Hit = best squad for that GW alone; Wildcard = best squad for the 5 GWs from it; Bench Boost and
 Triple Captain = your line-up that week. On the week itself, My Squad offers to load the Free Hit or Wildcard team.
 
+## 9b. Ownership (information only)
+
+Every player card shows the % of FPL managers who own him; transfer reasons call out differentials (under 10%)
+and template picks (30%+), and the captain options show ownership with a rank note when you'd captain away from a
+heavily owned player. Decisions still use expected points only: captaincy by expected points matched your own
+captains over GW3–14 (68 vs 72, level within noise), and ownership history starts now (daily snapshots) for testing.
+
 ## 10. Debrief and learning
 
 - Every run stores next GW's predictions (raw), fixture forecasts and the plan for your squad; they freeze

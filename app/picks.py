@@ -821,6 +821,30 @@ def fixture_context(p) -> str:
             f"(3.0 = usual), and {p.web_name}'s numbers were earned against those opponents")
 
 
+# Ownership (FPL selected_by_percent, all managers; top-10k ownership of popular players is usually higher).
+# Information only, not part of any decision: a pick most managers own protects rank, one few own can gain it.
+OWN_DIFF = 10.0       # below this % owned: a differential
+OWN_TEMPLATE = 30.0   # from this % owned: a template pick
+
+
+def own_pct(p) -> float | None:
+    """% of FPL managers who own him, or None if unknown."""
+    v = pd.to_numeric(getattr(p, "selected_by_percent", np.nan), errors="coerce")
+    return None if pd.isna(v) else float(v)
+
+
+def own_note(p) -> str:
+    """'differential: owned by 4.2%' / 'template: owned by 45%' / ''."""
+    o = own_pct(p)
+    if o is None:
+        return ""
+    if o < OWN_DIFF:
+        return f"differential: owned by {o:.1f}% of managers, so his points gain you rank on most of them"
+    if o >= OWN_TEMPLATE:
+        return f"template pick: owned by {o:.0f}% of managers, so he protects your rank more than he gains it"
+    return ""
+
+
 def sell_reasons(p, n: int, horizon: int, bench: bool = False) -> list[str]:
     """Why a squad player is worth moving on. Empty list = keep.
 
@@ -951,6 +975,8 @@ def _evaluate(out, c, n: int, horizon: int, out_missing: bool, cover: tuple[str,
                 why_buy.append("but worse on " + " / ".join(worse))
             if fixture_context(cand):
                 why_buy.append(fixture_context(cand))
+            if own_note(cand):
+                why_buy.append(own_note(cand))
             if cand.ban_cost and cand.ban_prob >= BAN_NOTE_MIN:
                 why_buy.append("but " + ban_note(cand, cand.ban_cost, costs[cand.player_id][1]))
             options.append((cand_xp - out_xp, -cand.price, cand, why_buy))
@@ -1360,6 +1386,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
                 "chance_of_playing_next_round", "news", "news_added", "form", "total_points",
                 "minutes", "expected_goals", "expected_assists", "yellow_cards", "red_cards",
                 "penalties_order", "corners_and_indirect_freekicks_order", "direct_freekicks_order",
+                "selected_by_percent",
                 *RECENT_STATS.keys(),
             ] if c in players.columns
         ]]

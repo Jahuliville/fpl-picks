@@ -414,3 +414,24 @@ Each chip recommendation now shows its team: Free Hit = the best squad for that 
 week itself, as a revertable trial. The Free Hit value and the Free Hit team come from the same function
 (`chip_squad`), so the team shown is the one the value was worked out on. GW16 (your squad): Free Hit 58.4 pts vs your
 usual XI's 53.8, keeping Haaland, Wirtz, Groß and Evanilson.
+
+## 2026-12-09 · Top-10k plan, step 2: captaincy and ownership
+
+**Captaincy (your actual squads, GW3–14, captain points counted once):**
+
+| Rule | Points |
+|---|---|
+| Your captains | 72 |
+| App (highest expected) | 68 |
+| Attackers only | 60 |
+| Hindsight best | 126 |
+
+The app agreed with you 6 of 12 weeks. That's level within noise, so the rule is kept and attacker-only rejected.
+The hindsight gap (54) is mostly unpredictable hauls: defenders' 12–15 pointers and João Pedro's 12.
+
+**Ownership:** only current ownership exists; daily snapshots didn't record it, so nothing can be back-tested yet.
+Added as information only:
+- *x% own* on cards, an *Own* column in captain options and a rank note when captaining away from a template player.
+- Differential/template notes in *Why buy*. Rudoni 3.9% vs Szoboszlai 17.7% for the King → OR card; Haaland 77%,
+  De Cuyper 52%.
+- Snapshots now record `selected_by_percent`, so an ownership-aware rule can be tested later (TODO 2b).

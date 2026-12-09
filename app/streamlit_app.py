@@ -491,15 +491,27 @@ def lineup_html(lu: dict) -> str:
     bench = lu["bench"]
     out_b = [pl(r, i) for i, r in enumerate(bench[bench["position"] != "GKP"].itertuples(), 1)]
     out_b += [pl(r, "GK") for r in bench[bench["position"] == "GKP"].itertuples()]
+    own = pd.to_numeric(table.set_index("player_id")["selected_by_percent"], errors="coerce") \
+        if "selected_by_percent" in table.columns else pd.Series(dtype=float)
     opts = "".join(
         f'<tr><td><strong>{"C" if r.player_id == cap_id else "V" if r.player_id == vice_id else ""}</strong></td>'
         f'<td><strong>{escape(r.web_name)}</strong></td><td>{r.pts:.1f}</td>'
+        f'<td>{"–" if pd.isna(own.get(r.player_id)) else f"{own.get(r.player_id):.0f}%"}</td>'
         f'<td style="text-align:left">{escape(r.why)}</td></tr>' for r in lu["options"].itertuples())
     notes = []
     cc = lu.get("close_call")
     if cc:
         notes.append(f'Closest call: {escape(cc["starter"])} ({cc["starter_pts"]:.1f}) starts over {escape(cc["bench"])} '
                      f'({cc["bench_pts"]:.1f}), close enough to go on news or a gut feel.')
+    # rank note: captaining someone other than a heavily owned XI player is a rank gamble either way
+    xi_own = own.reindex(lu["xi"]["player_id"]).dropna()
+    if len(xi_own):
+        top_id = int(xi_own.idxmax())
+        if top_id != cap_id and xi_own.max() >= picks.OWN_TEMPLATE:
+            top_name = lu["xi"].set_index("player_id").at[top_id, "web_name"]
+            notes.append(f'Rank: {escape(top_name)} is owned by {xi_own.max():.0f}% of managers and many will captain him. '
+                         f'Captaining {escape(lu["captain"]["web_name"])} instead gains rank if he outscores {escape(top_name)}, '
+                         f'and loses it if not.')
     gap = lu["options"]["pts"].iloc[0] - lu["options"]["pts"].iloc[1] if len(lu["options"]) > 1 else 9
     if gap < picks.CLOSE_CALL:
         notes.append(f'Captain is close: {escape(lu["options"].iloc[0]["web_name"])} and '
@@ -512,7 +524,7 @@ def lineup_html(lu: dict) -> str:
         f'<div class="sr-pitch">{rows}</div>'
         f'<div class="sr-meta" style="margin-top:6px">Bench, in order</div><div class="sr-benchrow">{"".join(out_b)}</div>'
         f'<div class="sr-meta" style="margin-top:14px">Captain options</div>'
-        f'<table class="sr-tbl"><thead><tr><th></th><th>Player</th><th>Exp pts</th><th style="text-align:left">Why</th></tr></thead>'
+        f'<table class="sr-tbl"><thead><tr><th></th><th>Player</th><th>Exp pts</th><th title="% of FPL managers who own him">Own</th><th style="text-align:left">Why</th></tr></thead>'
         f'<tbody>{opts}</tbody></table>'
         + "".join(f'<p class="sr-note"><strong>{n}</strong></p>' for n in notes)
         + '<p class="sr-note">Expected points for this GW = each player\'s underlying points per game (model, form with best and worst '
@@ -572,7 +584,11 @@ def squad_card(p, fixtures, vs=None, show_next: int | None = None, reserve: bool
     return (
         f'<div class="sr-card">'
         f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}{cards_html(p)}</span>'
-        f'<span class="sr-meta" style="white-space:nowrap">{escape(p.team)} · {p.position} · £{p.price:.1f}m</span></div>'
+        f'<span class="sr-meta" style="white-space:nowrap">{escape(p.team)} · {p.position} · £{p.price:.1f}m'
+        + (f' · <span title="Owned by this % of FPL managers (all managers; among top-10k managers popular players are '
+           f'owned more). Under {picks.OWN_DIFF:.0f}%: a differential; {picks.OWN_TEMPLATE:.0f}%+: a template pick.">'
+           f'{picks.own_pct(p):.1f}% own</span>' if picks.own_pct(p) is not None else "")
+        + f'</span></div>'
         f'{tags_html(p)}'
         f'<div class="sr-stats4">{row1}</div>'
         f'<div class="sr-stats4 sr-stats-sub">{row2}</div>'
