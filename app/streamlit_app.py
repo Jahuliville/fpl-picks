@@ -278,22 +278,6 @@ def last_points_html(pid: int) -> str:
     return f'<span class="sr-pts">{"".join(cells)}</span>'
 
 
-def player_row(p, fixtures) -> str:
-    """Compact row (Picks tab)."""
-    colour = ACCENT if p.score >= 80 else INK
-    fpl_form = getattr(p, "form", None)
-    fpl_form = "" if fpl_form is None or pd.isna(fpl_form) else f'<span title="FPL form: average points per match over the last 30 days">FPL form {float(fpl_form):.1f}</span> · '
-    return (
-        f'<div class="sr-row">'
-        f'<span class="sr-cond sr-score" style="color:{colour}">{p.score:.0f}</span>'
-        f'<div class="sr-body">'
-        f'<div class="sr-line"><span class="sr-name">{flag_html(p)}{escape(p.web_name)}{cards_html(p)}</span><span class="sr-meta">£{p.price:.1f}m</span></div>'
-        f'{tags_html(p, cup=True)}'
-        f'<div class="sr-line"><span class="sr-meta">{escape(p.team)} · {fpl_form}{form_html(p)} · {p.xgi_per_90:.2f} xGI/90</span>{dots(fixtures)}</div>'
-        f'</div></div>'
-    )
-
-
 ROTATION_MIN_STARTS = 0.8  # "regular starter": started 80%+ of the last N played GWs
 
 
@@ -535,7 +519,7 @@ def lineup_html(lu: dict) -> str:
     )
 
 
-def squad_card(p, fixtures, vs=None, show_next: int | None = None, reserve: bool = False) -> str:
+def squad_card(p, fixtures, vs=None, show_next: int | None = None, reserve: bool = False, cup: bool = False) -> str:
     """Stat-strip card: name line, form stats, season counting stats, last N and next fixtures.
 
     vs: another player row; when given, each stat shows the difference against it (recommendation cards).
@@ -590,7 +574,7 @@ def squad_card(p, fixtures, vs=None, show_next: int | None = None, reserve: bool
            f'owned more). Under {picks.OWN_DIFF:.0f}%: a differential; {picks.OWN_TEMPLATE:.0f}%+: a template pick.">'
            f'{picks.own_pct(p):.1f}% own</span>' if picks.own_pct(p) is not None else "")
         + f'</div>'
-        f'{tags_html(p)}'
+        f'{tags_html(p, cup=cup)}'
         f'<div class="sr-stats4">{row1}</div>'
         f'<div class="sr-stats4 sr-stats-sub">{row2}</div>'
         f'<div class="sr-line"><span class="sr-lab">LAST {n}</span>{last_points_html(p.player_id)}</div>'
@@ -1317,7 +1301,8 @@ with tab_picks:
     cols = st.columns(len(positions), gap="large")
     for col, pos in zip(cols, positions):
         top = f[f["position"] == pos].head(top_n)
-        rows = "".join(player_row(p, fx_by_team.get(p.team_id, [])) for p in top.itertuples())
+        # same card as My Squad and Player, plus cup-match / rotation tags
+        rows = "".join(squad_card(p, fx_cards.get(p.team_id, []), cup=True) for p in top.itertuples())
         with col:
             html(f'<div class="sr-cond sr-h2">{POSITION_TITLES[pos]}</div>{rows or "<p class=sr-meta>No players match.</p>"}')
 
