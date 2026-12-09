@@ -32,48 +32,12 @@ BENCH_WEIGHT = 0.1       # squad optimiser: bench points count this much (they r
 MAX_TRANSFERS_GW = 4     # safety cap on transfers in one GW (the plan rarely asks for more than 2)
 GW1_PPG = (0.55, -0.9)   # GW1 fallback: expected pts/GW ≈ 0.55 x price - 0.9 (£4.0 → 1.3, £8 → 3.5, £12 → 5.7, £15 → 7.4)
 PAST_FULL_MINS = 1800    # GW1: last season's pts/GW is trusted fully from this many minutes, blended with price below it
-AI_VERSION = 3           # bump when the AI's own logic changes (replays the back-tested weeks, like MODEL_VERSION)
+AI_VERSION = 4           # bump when the AI's own logic changes (replays the back-tested weeks, like MODEL_VERSION)
 
 
 # --------------------------------------------------------------------------- squad optimiser
 
-def optimise_squad(pool: pd.DataFrame, budget: float, value: str = "xp", bench_weight: float = BENCH_WEIGHT,
-                   cost: str = "cost") -> list[int]:
-    """Best 15 (2 GK, 5 DEF, 5 MID, 3 FWD, max 3 per club, total cost <= budget) maximising the best XI's points,
-    captain counted twice, plus bench_weight x the bench. Exact (integer programme). Returns player ids."""
-    from scipy.optimize import Bounds, LinearConstraint, milp
-    p = pool.reset_index(drop=True)
-    n = len(p)
-    v = p[value].astype(float).clip(lower=0).to_numpy()
-    # variables: x (in squad), s (starts), c (captain)
-    obj = -np.concatenate([bench_weight * v, (1 - bench_weight) * v, v])
-    rows, lo, hi = [], [], []
-
-    def add(coef_x=None, coef_s=None, coef_c=None, lb=-np.inf, ub=np.inf):
-        z = np.zeros(n)
-        rows.append(np.concatenate([z if coef_x is None else coef_x, z if coef_s is None else coef_s,
-                                    z if coef_c is None else coef_c]))
-        lo.append(lb); hi.append(ub)
-
-    pos = p["position"].astype(object).to_numpy()
-    for ps, k in picks.SQUAD_SLOTS.items():
-        m = (pos == ps).astype(float)
-        add(coef_x=m, lb=k, ub=k)
-        add(coef_s=m, lb=picks.FORMATION_MIN[ps], ub=picks.FORMATION_MAX[ps])
-    add(coef_s=np.ones(n), lb=picks.XI_SIZE, ub=picks.XI_SIZE)
-    add(coef_c=np.ones(n), lb=1, ub=1)
-    add(coef_x=p[cost].astype(float).to_numpy(), ub=budget + 1e-6)
-    for tid in p["team_id"].unique():
-        add(coef_x=(p["team_id"] == tid).astype(float).to_numpy(), ub=picks.MAX_PER_TEAM)
-    eye = np.eye(n)   # links: s <= x (starts only if in the squad), c <= s (captain must start)
-    A_link = np.vstack([np.hstack([-eye, eye, np.zeros((n, n))]), np.hstack([np.zeros((n, n)), -eye, eye])])
-    cons = [LinearConstraint(np.array(rows), lo, hi), LinearConstraint(A_link, -np.inf, 0)]
-    res = milp(obj, constraints=cons, integrality=np.ones(3 * n), bounds=Bounds(0, 1),
-               options={"time_limit": 60})
-    if res.x is None:
-        raise RuntimeError(f"squad optimiser found no solution ({res.message})")
-    x = res.x[:n] > 0.5
-    return [int(i) for i in p.loc[x, "player_id"]]
+optimise_squad = picks.optimise_squad   # shared with the Chips tab (Free Hit value)
 
 
 def selling_price(buy: float, now: float) -> float:
@@ -163,7 +127,8 @@ def play_gw(d: dict, gw: int, state: dict, calibration: dict | None) -> dict:
     needed = int((sugg["kind"] == "needed").sum()) if len(sugg) else 0
     avail = {(c[:-1], int(c[-1])): s for c, s in chips.items()}
     sq_table = table[table["player_id"].isin(squad)]
-    plan = picks.chip_plan(sq_table, long, {}, gw)
+    sell_value = sum(selling_price(b, float(table.loc[table["player_id"] == pid, "price"].iloc[0])) for pid, b in squad.items())
+    plan = picks.chip_plan(sq_table, long, {}, gw, pool=table, budget=bank + sell_value)
     chip_now = None
     if len(plan):
         for r in picks.best_chip_weeks(plan, avail, needed, ft):

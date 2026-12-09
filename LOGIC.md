@@ -127,9 +127,12 @@ share, as percentiles against regular starters; flagged players halved. It's a b
 
 ## 9. Chips
 
-Each GW's best XI total is projected for your squad. Free Hit is suggested only if 2+ of your players
-blank and the XI is 4+ points short; Bench Boost goes to the week your bench scores most; Triple Captain
-to your captain's best week; Wildcard the week before your Bench Boost week, or now if the transfers needed
+Each GW's best XI total is projected for your squad, with forecast blanks and doubles (cup clashes) weighted
+by their chance. Free Hit value is how much the best one-week team your budget can buy beats yours; it's suggested
+when 2+ of your players are expected to blank and it gains 4+ points, or, in a half's last 5 weeks, in the best
+remaining week, because an unused chip is lost (use it or lose it). Bench Boost goes to the week your bench scores
+most and Triple Captain to your captain's best week, which forecast doubles usually win (labelled provisional
+until FPL confirms them); Wildcard the week before your Bench Boost week, or now if the transfers needed
 are 2+ more than your free ones. One chip per GW, within each half-season's chip set.
 
 ## 10. Debrief and learning

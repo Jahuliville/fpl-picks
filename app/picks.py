@@ -1930,6 +1930,68 @@ def blank_double_outlook(fixtures: pd.DataFrame, gameweeks: pd.DataFrame, teams:
 
 # --------------------------------------------------------------------------- chip planner
 
+def optimise_squad(pool: pd.DataFrame, budget: float, value: str = "xp", bench_weight: float = 0.1,
+                   cost: str = "cost") -> list[int]:
+    """Best 15 (2 GK, 5 DEF, 5 MID, 3 FWD, max 3 per club, total cost <= budget) maximising the best XI's points,
+    captain counted twice, plus bench_weight x the bench. Exact (integer programme). Returns player ids."""
+    from scipy.optimize import Bounds, LinearConstraint, milp
+    p = pool.reset_index(drop=True)
+    n = len(p)
+    v = p[value].astype(float).clip(lower=0).to_numpy()
+    # variables: x (in squad), s (starts), c (captain)
+    obj = -np.concatenate([bench_weight * v, (1 - bench_weight) * v, v])
+    rows, lo, hi = [], [], []
+
+    def add(coef_x=None, coef_s=None, coef_c=None, lb=-np.inf, ub=np.inf):
+        z = np.zeros(n)
+        rows.append(np.concatenate([z if coef_x is None else coef_x, z if coef_s is None else coef_s,
+                                    z if coef_c is None else coef_c]))
+        lo.append(lb); hi.append(ub)
+
+    pos = p["position"].astype(object).to_numpy()
+    for ps, k in SQUAD_SLOTS.items():
+        m = (pos == ps).astype(float)
+        add(coef_x=m, lb=k, ub=k)
+        add(coef_s=m, lb=FORMATION_MIN[ps], ub=FORMATION_MAX[ps])
+    add(coef_s=np.ones(n), lb=XI_SIZE, ub=XI_SIZE)
+    add(coef_c=np.ones(n), lb=1, ub=1)
+    add(coef_x=p[cost].astype(float).to_numpy(), ub=budget + 1e-6)
+    for tid in p["team_id"].unique():
+        add(coef_x=(p["team_id"] == tid).astype(float).to_numpy(), ub=MAX_PER_TEAM)
+    eye = np.eye(n)   # links: s <= x (starts only if in the squad), c <= s (captain must start)
+    A_link = np.vstack([np.hstack([-eye, eye, np.zeros((n, n))]), np.hstack([np.zeros((n, n)), -eye, eye])])
+    cons = [LinearConstraint(np.array(rows), lo, hi), LinearConstraint(A_link, -np.inf, 0)]
+    res = milp(obj, constraints=cons, integrality=np.ones(3 * n), bounds=Bounds(0, 1),
+               options={"time_limit": 60})
+    if res.x is None:
+        raise RuntimeError(f"squad optimiser found no solution ({res.message})")
+    x = res.x[:n] > 0.5
+    return [int(i) for i in p.loc[x, "player_id"]]
+
+
+def free_hit_gain(pool: pd.DataFrame, squad_ids: list[int], factors: pd.DataFrame, gw: int, budget: float) -> float:
+    """Free Hit value for one GW: the best squad the budget can buy for that GW alone (XI + captain) minus your own
+    XI + captain that GW. Uses the shared optimiser; 0 if it can't run."""
+    try:
+        pts = squad_gw_points(pool, factors[factors["gameweek"] == gw])
+    except Exception:
+        return 0.0
+    if pts.empty:
+        return 0.0
+    ok = pool.set_index("player_id")["available"] if "available" in pool.columns else None
+    cand = pts.merge(pool[["player_id", "price"]], on="player_id", how="left")
+    if ok is not None:
+        cand = cand[cand["player_id"].map(ok).fillna(False).astype(bool) | cand["player_id"].isin(squad_ids)]
+    cand = cand.assign(cost=cand["price"])
+    try:
+        ids = optimise_squad(cand, budget, value="pts", bench_weight=0.0)
+    except Exception:
+        return 0.0
+    def xi_cap(g):
+        xi, _ = best_xi(g)
+        return float(xi["pts"].sum() + xi["pts"].max()) if len(xi) else 0.0
+    return round(max(0.0, xi_cap(cand[cand["player_id"].isin(ids)]) - xi_cap(cand[cand["player_id"].isin(squad_ids)])), 1)
+
 HALF_SPLIT = 19  # first chip set must be used by this GW; second set from HALF_SPLIT + 1
 CHIPS = {"wildcard": "Wildcard", "freehit": "Free Hit", "bboost": "Bench Boost", "3xc": "Triple Captain"}
 FORMATION_MIN = {"GKP": 1, "DEF": 3, "MID": 2, "FWD": 1}
@@ -2122,10 +2184,13 @@ def gw_lineup(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict | None, gw:
     return out
 
 
-def chip_plan(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict, from_gw: int, last_gw: int = 38) -> pd.DataFrame:
-    """Per GW: your XI and bench expected points, best captain, blanks/doubles in the squad, and the
-    value of each chip (Bench Boost = bench points; Triple Captain = captain points; Free Hit = points
-    your XI is short of a normal week because of blanks)."""
+def chip_plan(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict, from_gw: int, last_gw: int = 38,
+              pool: pd.DataFrame | None = None, budget: float | None = None) -> pd.DataFrame:
+    """Per GW: your XI and bench expected points, best captain, blanks/doubles in the squad (confirmed, and expected
+    including forecasts weighted by their chance), and the value of each chip (Bench Boost = bench points; Triple
+    Captain = captain points; Free Hit = the larger of your XI's shortfall vs a normal week and, given `pool` and
+    `budget`, how much a one-week team beats yours, for weeks where a Free Hit is in play: forecast or confirmed
+    blanks/doubles, and the last FH_EXPIRY_GWS weeks of a half)."""
     gws = list(range(from_gw, last_gw + 1))
     factors = team_gw_factor(long, outlook, gws)
     pts = squad_gw_points(squad, factors)
@@ -2141,6 +2206,8 @@ def chip_plan(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict, from_gw: i
             "xi_pts": round(xi["pts"].sum(), 1), "bench_pts": round(bench["pts"].sum(), 1),
             "captain": cap["web_name"], "captain_pts": round(cap["pts"], 1),
             "blanking": int((g["factor"] < 0.5).sum()), "doubling": int((g["factor"] > 1.5).sum()),
+            "blank_exp": round(float((1 - g["factor"]).clip(0, 1).sum()), 1),
+            "double_exp": round(float((g["factor"] - 1).clip(0, 1).sum()), 1),
             "bench_names": ", ".join(bench["web_name"]),
         })
     plan = pd.DataFrame(rows)
@@ -2150,12 +2217,40 @@ def chip_plan(squad: pd.DataFrame, long: pd.DataFrame, outlook: dict, from_gw: i
     plan["bb_value"] = plan["bench_pts"]
     plan["tc_value"] = plan["captain_pts"]
     plan["fh_value"] = (normal - plan["xi_pts"]).clip(lower=0).round(1)
+    if pool is not None and budget is not None:
+        ids = list(squad["player_id"])
+        half_end = {1: HALF_SPLIT, 2: 38}
+        for i, r in plan.iterrows():
+            in_play = (r["blank_exp"] >= 1 or r["double_exp"] >= 1
+                       or half_end[int(r["half"])] - int(r["gameweek"]) < FH_EXPIRY_GWS)
+            if in_play:
+                plan.at[i, "fh_value"] = max(float(r["fh_value"]),
+                                             free_hit_gain(pool, ids, factors, int(r["gameweek"]), budget))
     return plan
 
 
-FH_MIN_BLANKING = 2   # Free Hit only when at least this many of your players blank ...
+FH_EXPIRY_GWS = 5     # an unused chip's last weeks in its half: use it or lose it (Free Hit: best one-week gain)
+FH_MIN_BLANKING = 2   # Free Hit only when at least this many of your players blank (expected, forecasts included) ...
 FH_MIN_SHORTFALL = 4  # ... and your XI is at least this many points short of a normal week
 CHIP_ORDER = ["freehit", "bboost", "3xc"]  # placed in this order; one chip per GW
+
+
+def chip_expiring(hp: pd.DataFrame, half: int) -> bool:
+    """True when the plan reaches the half's last FH_EXPIRY_GWS weeks from its start (the chip must go soon)."""
+    if hp is None or hp.empty:
+        return False
+    end = HALF_SPLIT if half == 1 else 38
+    return end - int(hp["gameweek"].min()) < FH_EXPIRY_GWS
+
+
+def _dgw_note(r) -> str:
+    """Why this week: confirmed doubles, forecast ones (by expected count), or just the best fixtures."""
+    if r.get("doubling", 0):
+        return f"; {int(r['doubling'])} of your players double"
+    if r.get("double_exp", 0) >= 0.5:
+        return (f"; forecast double gameweek ({r['double_exp']:.1f} of your players expected to double): "
+                "provisional until FPL confirms it")
+    return "; no double gameweek expected, so the best fixtures week"
 
 
 def best_chip_weeks(plan: pd.DataFrame, available: dict, needed_transfers: int = 0, free_transfers: int = 1) -> list[dict]:
@@ -2188,24 +2283,33 @@ def best_chip_weeks(plan: pd.DataFrame, available: dict, needed_transfers: int =
                 continue
             col = value_col[chip]
             cand = hp[~hp["gameweek"].isin(taken)]
+            expiring = chip_expiring(hp, half)
             if chip == "freehit":
-                cand = cand[(cand["blanking"] >= FH_MIN_BLANKING) & (cand["fh_value"] >= FH_MIN_SHORTFALL)]
-                if cand.empty:
+                blank_n = cand["blank_exp"] if "blank_exp" in cand.columns else cand["blanking"]
+                hit = cand[(blank_n >= FH_MIN_BLANKING) & (cand["fh_value"] >= FH_MIN_SHORTFALL)]
+                if hit.empty and expiring:
+                    hit = cand[cand["fh_value"] > 0]   # use it or lose it: the best one-week gain left in the half
+                if hit.empty:
                     recs.append({"chip": chip, "half": half, "gw": None, "value": 0, "runner_up": None,
-                                 "why": "No blank gameweek hits your XI hard enough in this half yet. Hold it."})
+                                 "why": ("Expires this half, but no week gains anything yet. Use it in the last week "
+                                         "of the half at the latest." if expiring else
+                                         "No blank gameweek hits your XI hard enough in this half yet. Hold it.")})
                     continue
+                cand = hit
             top = cand.sort_values(col, ascending=False)
             if top.empty:
                 continue
             best, second = top.iloc[0], (top.iloc[1] if len(top) > 1 else None)
             taken.add(int(best["gameweek"]))
             why = {
-                "bboost": f"bench expected {best['bench_pts']:.1f} pts ({best['bench_names']})"
-                          + (f"; {int(best['doubling'])} of your players double" if best["doubling"] else "; no double gameweek in this half yet, so the best fixtures week"),
-                "3xc": f"{best['captain']} expected {best['captain_pts']:.1f} pts"
-                       + ("; double gameweek" if best["doubling"] else "; no double gameweek in this half yet, so the best fixtures week"),
-                "freehit": f"{int(best['blanking'])} of your players blank; XI short by {best['fh_value']:.1f} pts vs a normal week",
+                "bboost": f"bench expected {best['bench_pts']:.1f} pts ({best['bench_names']})" + _dgw_note(best),
+                "3xc": f"{best['captain']} expected {best['captain_pts']:.1f} pts" + _dgw_note(best),
+                "freehit": (f"a one-week team gains {best['fh_value']:.1f} pts on yours"
+                            + (f"; {best['blank_exp']:.1f} of your players expected to blank" if best.get("blank_exp", 0) >= 0.5 else "")
+                            + (f"; {best['double_exp']:.1f} expected to double" if best.get("double_exp", 0) >= 0.5 else "")),
             }[chip]
+            if expiring and chip_half(int(best["gameweek"])) == half:
+                why += f". Expires after GW{HALF_SPLIT if half == 1 else 38}: use it or lose it"
             recs.append({"chip": chip, "half": half, "gw": int(best["gameweek"]), "value": float(best[col]),
                          "runner_up": None if second is None else f"GW{int(second['gameweek'])} ({second[col]:.1f})",
                          "why": why})

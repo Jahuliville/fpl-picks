@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Top-10k plan, step 1: chip strategy**: real Free Hit value (one-week optimal team), use-it-or-lose-it before a half ends (your first-half Free Hit: GW16, +4.6), forecast doubles counted and labelled provisional. `AI_VERSION` 4. *(2026-12-09)*
+
 - [x] **AI vs leader, round 2** (v12): last-season prior in the main model, form/minutes/tough-run sells need 3 GWs of evidence, no hits before GW6. AI replay 767 → 770 with the leader's shape (no hits, WC GW4, TC GW7). `AI_VERSION` 3. *(2026-12-08)*
 
 - [x] **AI vs the leader (54837)**: GW1 pick from last season's points (`player_history_past` now kept by the extract); leader tracked each run (`RIVAL_IDS`) and shown on the AI Squad tab. Tested and rejected: holding the Wildcard back (674 vs 754), attacker-only captaincy (no evidence). `AI_VERSION` 2. *(2026-12-08)*
@@ -74,6 +76,13 @@ Maintained alongside the code. Newest decisions at the top of each section.
 - [x] Password gate for public deployment. *(2026-12-03)*
 - [x] Streamlit app v1: Picks, Player, Fixtures tabs. *(2026-12-03)*
 - [x] Daily GitHub Actions extract → Parquet in `data/`. *(2026-12-03)*
+
+## Top-10k plan (agreed 2026-12-09)
+
+- [x] 1. Second-half chip strategy around blanks/doubles.
+- [ ] 2. Captaincy record vs alternatives; ownership-aware picks (differentials) using FPL's selected %.
+- [ ] 3. Next season: judge the early-season logic live from GW1; AI target = top-10k pace.
+- [ ] Re-plan chips when FPL confirms blanks/doubles (Carabao Cup final, FA Cup QF/SF); forecasts now: blank GW30/33, double GW32/35.
 
 ## To check (after deploy)
 

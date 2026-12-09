@@ -1166,6 +1166,14 @@ def _suggestions(version, squad_key, bank, n_, horizon_, min_minutes_, calibrate
                                       long=_long, next_gw=next_gw_, outlook=_bd, fixtures=_fixtures)
 
 
+@st.cache_data(max_entries=16, show_spinner="Planning chips (Free Hit teams for the key weeks)…")
+def _chip_plan(version, squad_key, bank, calibrated, _table, _long, _bd, next_gw_):
+    """Chip plan for the squad, with Free Hit values from a one-week optimal team, cached per data version and squad."""
+    sq = _table[_table["player_id"].isin(squad_key)]
+    budget = float(sq["price"].sum()) + bank   # current prices: selling prices may be a little lower
+    return picks.chip_plan(sq, _long, _bd, next_gw_, pool=_table, budget=budget)
+
+
 def cached_suggestions(squad_key, bank, n_, horizon_, min_minutes_):
     return _suggestions(cache_version(), squad_key, bank, n_, horizon_, min_minutes_, picks.CALIBRATION is not None,
                         table, long, bd, data["fixtures"], next_gw)
@@ -1841,7 +1849,8 @@ with tab_chips:
         st.query_params["chips"] = ",".join(sorted(st.session_state["chips_used"]))
         avail = picks.chips_available(played, st.session_state["chips_used"])
 
-        plan = picks.chip_plan(squad_c, long, bd, next_gw)
+        plan = _chip_plan(cache_version(), tuple(sorted(int(i) for i in squad_c["player_id"])),
+                          float(st.session_state.get("bank", 0.0)), picks.CALIBRATION is not None, table, long, bd, next_gw)
         sugg_c, _ = cached_suggestions(tuple(sorted(real_ids)), float(st.session_state.get("bank", 0.0)), n, horizon, min_minutes)
         needed = int((sugg_c["kind"] == "needed").sum()) if len(sugg_c) else 0
         recs = picks.best_chip_weeks(plan, avail, needed, int(st.session_state.get("ft", 1)))
@@ -1872,23 +1881,30 @@ with tab_chips:
         # GW table
         if not plan.empty:
             best = {(r["chip"], r["gw"]) for r in recs if r["gw"]}
+            def dbl(confirmed, expected):
+                """Confirmed count, else the expected count from forecasts (≈), else a dash."""
+                return f"{confirmed}" if confirmed else (f"≈{expected:.1f}" if expected >= 0.1 else "–")
+
             def cell(v, chip, gw):
                 on = (chip, gw) in best
                 return f'<td style="{"background:#F2B705;font-weight:800" if on else ""}">{v:.1f}</td>'
             body = "".join(
                 f'<tr><td><strong>GW{r.gameweek}</strong></td><td>{r.xi_pts:.1f}</td>{cell(r.bb_value, "bboost", r.gameweek)}'
                 f'<td>{escape(r.captain)}</td>{cell(r.tc_value, "3xc", r.gameweek)}{cell(r.fh_value, "freehit", r.gameweek)}'
-                f'<td>{r.blanking or "–"}</td><td>{r.doubling or "–"}</td></tr>'
+                f'<td>{dbl(r.blanking, r.blank_exp)}</td><td>{dbl(r.doubling, r.double_exp)}</td></tr>'
                 for r in plan.itertuples()
             )
             html(
                 '<div class="sr-cond sr-h2" style="margin-top:22px">Gameweek by gameweek (your squad)</div>'
                 '<div class="sr-grid-wrap"><table class="sr-tbl sr-cand"><thead><tr><th>GW</th><th>XI pts</th><th>Bench (BB)</th>'
-                '<th>Captain</th><th>Capt pts (TC)</th><th>XI shortfall (FH)</th><th>Blanking</th><th>Doubling</th></tr></thead>'
+                '<th>Captain</th><th>Capt pts (TC)</th><th>Free Hit gain</th><th>Blanking</th><th>Doubling</th></tr></thead>'
                 f'<tbody>{body}</tbody></table></div>'
                 '<p class="sr-note">Expected points for your current 15: each player\'s underlying pts/GW × that GW\'s fixtures '
                 '(difficulty, confirmed blanks/doubles, predicted ones weighted by their chance). Bench Boost = bench points; '
-                'Triple Captain = captain points; Free Hit = how far your XI falls short of a normal week because of blanks. '
+                'Triple Captain = captain points; Free Hit gain = how much the best one-week team your budget can buy beats yours '
+                '(worked out for forecast or confirmed blank/double weeks and a half\'s last 5 weeks; otherwise your XI\'s '
+                'shortfall vs a normal week). ≈ = expected number of your players from forecasts (cup clashes). '
+                'An unused chip goes to its best remaining week before its half ends (use it or lose it). '
                 'Wildcard: before your best Bench Boost week, or now if you need far more transfers than you have free. '
                 'Highlighted = recommended. Recalculates as your squad, fixtures and cup results change.</p>'
             )

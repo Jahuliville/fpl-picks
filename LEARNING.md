@@ -380,3 +380,29 @@ and no prior. Leader 1,028, you 823.
 - The remaining gap (~14 pts/GW from GW5) is player selection: projections explain ~1/8 of the week-to-week
   variance in points (correlation 0.34). The leader is #1 of millions, a hindsight outlier; a sound target for the
   AI is to beat you consistently and finish in the top few percent, not to match #1.
+
+## 2026-12-09 · Top-10k plan, step 1: chips (AI_VERSION 4)
+
+Goal agreed: top-10k finish. Step 1 was the remaining chips (you: first-half Free Hit; all four second-half chips).
+
+**Found:**
+- **Free Hit would have expired unused.** It was only suggested when 2+ players blank, and none do in GW15–19, so
+  it said "hold" until it was lost after GW19.
+- **Free Hit was valued only as a blank shortfall.** Now: the best one-week team the budget can buy (shared integer
+  programme, moved from ai_squad into picks) minus your XI, both with captain. Worked out for weeks with
+  forecast/confirmed blanks or doubles and a half's last 5 weeks (about 2s in the app, cached).
+- **Forecast doubles were invisible in the reasons.** They're weighted by chance (~23% for GW32), so never ">1.5
+  fixtures"; the text said "no double gameweek", though they were why the week was picked. Now expected counts
+  (`blank_exp`, `double_exp`), labelled provisional.
+
+**Your plan now (GW15):**
+- Free Hit 1: GW16 (+4.6 vs your XI; use it or lose it by GW19).
+- Free Hit 2: GW30 (forecast blank, +8.6).
+- Wildcard 2: GW31.
+- Bench Boost 2: GW32 (forecast double, bench 15.4).
+- Triple Captain 2: GW35 (forecast double, Haaland 6.3).
+
+All second-half weeks are provisional until FPL confirms the blanks and doubles.
+
+**Not tested on outcomes:** this season has no blanks or doubles yet, so there's no back-test. The logic follows
+the chip values directly (points over an ordinary week).
