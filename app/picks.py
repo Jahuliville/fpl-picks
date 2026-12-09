@@ -1969,28 +1969,56 @@ def optimise_squad(pool: pd.DataFrame, budget: float, value: str = "xp", bench_w
     return [int(i) for i in p.loc[x, "player_id"]]
 
 
+def chip_squad(pool: pd.DataFrame, squad_ids: list[int], factors: pd.DataFrame, gws: list[int], budget: float,
+               bench_weight: float = 0.0) -> tuple[list[int], pd.DataFrame]:
+    """Best 15 the budget can buy for the GWs in `gws` (average expected points per GW over them): a Free Hit team
+    (one GW, bench ignored) or a Wildcard team (the GWs from that week, bench counts a little). Players flagged
+    unavailable are left out unless already in your squad. Returns (player ids, candidate table with `pts`)."""
+    pts = squad_gw_points(pool, factors[factors["gameweek"].isin(gws)])
+    if pts.empty:
+        return [], pd.DataFrame()
+    per = pts.groupby("player_id")["pts"].sum().div(len(gws)).rename("pts").reset_index()
+    keep = ["player_id", "web_name", "team_id", "position", "price"] + (["available"] if "available" in pool.columns else [])
+    cand = per.merge(pool[keep], on="player_id", how="left").dropna(subset=["price"])
+    if "available" in cand.columns:
+        cand = cand[cand["available"].fillna(False).astype(bool) | cand["player_id"].isin(squad_ids)]
+    cand = cand.assign(cost=cand["price"])
+    ids = optimise_squad(cand, budget, value="pts", bench_weight=bench_weight)
+    return ids, cand
+
+
 def free_hit_gain(pool: pd.DataFrame, squad_ids: list[int], factors: pd.DataFrame, gw: int, budget: float) -> float:
     """Free Hit value for one GW: the best squad the budget can buy for that GW alone (XI + captain) minus your own
     XI + captain that GW. Uses the shared optimiser; 0 if it can't run."""
     try:
-        pts = squad_gw_points(pool, factors[factors["gameweek"] == gw])
+        ids, cand = chip_squad(pool, squad_ids, factors, [gw], budget)
     except Exception:
         return 0.0
-    if pts.empty:
+    if not ids:
         return 0.0
-    ok = pool.set_index("player_id")["available"] if "available" in pool.columns else None
-    cand = pts.merge(pool[["player_id", "price"]], on="player_id", how="left")
-    if ok is not None:
-        cand = cand[cand["player_id"].map(ok).fillna(False).astype(bool) | cand["player_id"].isin(squad_ids)]
-    cand = cand.assign(cost=cand["price"])
-    try:
-        ids = optimise_squad(cand, budget, value="pts", bench_weight=0.0)
-    except Exception:
-        return 0.0
+
     def xi_cap(g):
         xi, _ = best_xi(g)
         return float(xi["pts"].sum() + xi["pts"].max()) if len(xi) else 0.0
     return round(max(0.0, xi_cap(cand[cand["player_id"].isin(ids)]) - xi_cap(cand[cand["player_id"].isin(squad_ids)])), 1)
+
+
+def chip_team(pool: pd.DataFrame, squad_ids: list[int], long: pd.DataFrame, outlook: dict, chip: str, gw: int,
+              budget: float) -> list[int]:
+    """The team behind a Free Hit or Wildcard recommendation: Free Hit = best for that GW alone; Wildcard = best over
+    WILDCARD_GWS GWs from that week (bench at 10%). Empty for other chips (they use your squad)."""
+    if chip == "freehit":
+        gws, bw = [gw], 0.0
+    elif chip == "wildcard":
+        gws, bw = list(range(gw, min(38, gw + WILDCARD_GWS - 1) + 1)), 0.1
+    else:
+        return []
+    ids, _ = chip_squad(pool, squad_ids, team_gw_factor(long, outlook, gws), gws, budget, bw)
+    return ids
+
+
+WILDCARD_GWS = 5   # a Wildcard team is built for this many GWs from its week (same horizon as transfers)
+
 
 HALF_SPLIT = 19  # first chip set must be used by this GW; second set from HALF_SPLIT + 1
 CHIPS = {"wildcard": "Wildcard", "freehit": "Free Hit", "bboost": "Bench Boost", "3xc": "Triple Captain"}

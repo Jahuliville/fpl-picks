@@ -406,3 +406,11 @@ All second-half weeks are provisional until FPL confirms the blanks and doubles.
 
 **Not tested on outcomes:** this season has no blanks or doubles yet, so there's no back-test. The logic follows
 the chip values directly (points over an ordinary week).
+
+## 2026-12-09 · Chip teams visible
+
+Each chip recommendation now shows its team: Free Hit = the best squad for that GW alone; Wildcard = the best for
+5 GWs from that week; Bench Boost and Triple Captain = your line-up that week. My Squad offers *Load the … team* on the
+week itself, as a revertable trial. The Free Hit value and the Free Hit team come from the same function
+(`chip_squad`), so the team shown is the one the value was worked out on. GW16 (your squad): Free Hit 58.4 pts vs your
+usual XI's 53.8, keeping Haaland, Wirtz, Groß and Evanilson.

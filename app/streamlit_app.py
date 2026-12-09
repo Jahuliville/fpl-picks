@@ -1098,6 +1098,24 @@ def apply_swap(pos: str, out_id: int, in_id: int, cost: float, out_name: str = "
     st.session_state["trial"] = st.session_state["trial"] + [{"out": out_name, "in": in_name, "cost": cost}]
 
 
+def apply_team(ids: list[int], chip: str, cost: float, n_moves: int) -> None:
+    """Load a recommended Free Hit / Wildcard team into My Squad as a trial (revertable). Chip transfers don't use
+    free transfers or cost hits."""
+    if not st.session_state["trial"]:
+        st.session_state["snapshot"] = {**{f"sq_{p}": list(st.session_state[f"sq_{p}"]) for p in picks.SQUAD_SLOTS},
+                                        "bank": st.session_state.get("bank", 0.0)}
+    pos = table.set_index("player_id")["position"]
+    for p in picks.SQUAD_SLOTS:
+        st.session_state[f"sq_{p}"] = [i for i in ids if pos.get(i) == p]
+    st.session_state["bank"] = round(max(0.0, st.session_state["snapshot"]["bank"] - cost), 1)
+    st.session_state["trial"] = [{"out": f"{n_moves} players", "in": f"{picks.CHIPS[chip]} team", "cost": cost, "chip": chip}]
+
+
+def trial_chip() -> str | None:
+    """The chip behind the current trial (Free Hit / Wildcard team loaded), if any."""
+    return next((t.get("chip") for t in st.session_state["trial"] if t.get("chip")), None)
+
+
 def revert_trial() -> None:
     snap = st.session_state.get("snapshot")
     if snap:
@@ -1108,7 +1126,8 @@ def revert_trial() -> None:
 
 def keep_trial() -> None:
     """Make the tried swaps the real squad (e.g. after doing them in FPL); uses free transfers."""
-    st.session_state["ft"] = max(0, st.session_state["ft"] - len(st.session_state["trial"]))
+    if not trial_chip():   # Wildcard transfers don't use free transfers
+        st.session_state["ft"] = max(0, st.session_state["ft"] - len(st.session_state["trial"]))
     st.session_state["trial"], st.session_state["snapshot"] = [], None
 
 
@@ -1172,6 +1191,80 @@ def _chip_plan(version, squad_key, bank, calibrated, _table, _long, _bd, next_gw
     sq = _table[_table["player_id"].isin(squad_key)]
     budget = float(sq["price"].sum()) + bank   # current prices: selling prices may be a little lower
     return picks.chip_plan(sq, _long, _bd, next_gw_, pool=_table, budget=budget)
+
+
+@st.cache_data(max_entries=16, show_spinner="Building the chip team…")
+def _chip_team(version, chip, gw, squad_key, bank, calibrated, _table, _long, _bd):
+    """The Free Hit / Wildcard team for a recommended week, cached per data version and squad."""
+    sq = _table[_table["player_id"].isin(squad_key)]
+    return picks.chip_team(_table, list(squad_key), _long, _bd, chip, gw, float(sq["price"].sum()) + bank)
+
+
+def real_squad() -> tuple[list[int], float]:
+    """Your actual squad and bank (ignoring any trial swaps or loaded chip team)."""
+    snap = st.session_state.get("snapshot") if st.session_state["trial"] else None
+    ids = [pid for p_ in picks.SQUAD_SLOTS for pid in (snap[f"sq_{p_}"] if snap else st.session_state[f"sq_{p_}"])]
+    return ids, float(snap["bank"] if snap else st.session_state.get("bank", 0.0))
+
+
+def chip_recs(real_ids: list[int], bank_real: float):
+    """(plan, recommendations) for your squad and the chips you have left (from FPL plus your ticks)."""
+    played = []
+    if st.session_state.get("fpl_id"):
+        try:
+            played = get_fpl_team(st.session_state["fpl_id"], current_gw)["chips"]
+        except Exception:
+            played = []
+    if "chips_used" not in st.session_state:
+        st.session_state["chips_used"] = set(x for x in st.query_params.get("chips", "").split(",") if x)
+    avail = picks.chips_available(played, st.session_state["chips_used"])
+    key = tuple(sorted(int(i) for i in real_ids))
+    plan = _chip_plan(cache_version(), key, bank_real, picks.CALIBRATION is not None, table, long, bd, next_gw)
+    sugg_c, _ = cached_suggestions(key, bank_real, n, horizon, min_minutes)
+    needed = int((sugg_c["kind"] == "needed").sum()) if len(sugg_c) else 0
+    return plan, picks.best_chip_weeks(plan, avail, needed, int(st.session_state.get("ft", 1))), avail
+
+
+def chip_team_view(chip: str, gw: int, real_ids: list[int], bank_real: float) -> tuple[str, list[int], float, int]:
+    """HTML for a chip week's team (pitch, expected points vs your usual XI, transfers for Free Hit / Wildcard).
+    Returns (html, team ids, cost of the changes, number of players changed)."""
+    real = table[table["player_id"].isin(real_ids)]
+    key = tuple(sorted(int(i) for i in real_ids))
+    ids = (_chip_team(cache_version(), chip, gw, key, bank_real, picks.CALIBRATION is not None, table, long, bd)
+           if chip in ("freehit", "wildcard") else list(real_ids))
+    if not ids:
+        return '<p class="sr-note">Couldn\'t build a team for this week.</p>', [], 0.0, 0
+    team = table[table["player_id"].isin(ids)]
+    lu, mine = picks.gw_lineup(team, long, bd, gw), picks.gw_lineup(real, long, bd, gw)
+    if not lu or not mine:
+        return '<p class="sr-note">No fixtures to plan this week yet.</p>', ids, 0.0, 0
+
+    def total(l, cap_x=2, bench=False):
+        return float(l["xi"]["pts"].sum() + (cap_x - 1) * l["captain"]["pts"] + (l["bench"]["pts"].sum() if bench else 0))
+    ours = total(lu, 3 if chip == "3xc" else 2, chip == "bboost")
+    usual = total(mine)
+    head = (f'<p class="sr-why"><strong>GW{gw} expected {ours:.1f} pts</strong> with the {picks.CHIPS[chip]} '
+            f'vs {usual:.1f} for your usual XI and captain ({ours - usual:+.1f})'
+            + (f". Built for GW{gw}–{min(38, gw + picks.WILDCARD_GWS - 1)}; the pitch shows GW{gw}" if chip == "wildcard" else "")
+            + ".</p>")
+    cost, moves = 0.0, ""
+    n_moves = 0
+    if chip in ("freehit", "wildcard"):
+        outs, ins = real[~real["player_id"].isin(ids)], team[~team["player_id"].isin(real_ids)]
+        n_moves = len(ins)
+        cost = round(float(ins["price"].sum() - outs["price"].sum()), 1)
+        rows = []
+        for pos_ in picks.SQUAD_SLOTS:
+            o = outs[outs["position"] == pos_]["web_name"].tolist()
+            i = ins[ins["position"] == pos_]["web_name"].tolist()
+            if o or i:
+                rows.append(f"<strong>{pos_}</strong> out: {escape(', '.join(o) or '–')} · in: {escape(', '.join(i) or '–')}")
+        moves = ('<p class="sr-note">' + f"{n_moves} change{'s' if n_moves != 1 else ''} · "
+                 f"{'+' if cost >= 0 else '−'}£{abs(cost):.1f}m · bank after £{bank_real - cost:.1f}m "
+                 "(at current prices; your selling prices may be a little lower)<br>" + "<br>".join(rows) + "</p>")
+    note = {"bboost": '<p class="sr-note">Bench Boost: all 15 score, so the bench below counts.</p>',
+            "3xc": '<p class="sr-note">Triple Captain: the captain scores ×3.</p>'}.get(chip, "")
+    return head + moves + note + lineup_html(lu), ids, cost, n_moves
 
 
 def cached_suggestions(squad_key, bank, n_, horizon_, min_minutes_):
@@ -1624,7 +1717,8 @@ with tab_squad:
 
     trial = st.session_state["trial"]
     ft = int(st.session_state["ft"])
-    planned = len(trial)
+    t_chip = trial_chip()
+    planned = 0 if t_chip else len(trial)   # a Free Hit / Wildcard team uses no free transfers and costs no hits
     hit = picks.hit_cost(planned, ft)
 
     # URL keeps the real squad (not trial swaps), bank, free transfers and team ID
@@ -1658,6 +1752,26 @@ with tab_squad:
         'so its figure can be a little lower. It doesn\'t matter if it\'s over £100m: only the bank limits transfers.</p>'
     )
 
+    # chip week: the Chips tab recommends a chip for this GW -> show its team, ready to load (Free Hit / Wildcard)
+    r_ids, r_bank = real_squad()
+    if len(r_ids) == 15:
+        try:
+            _, recs_m, _ = chip_recs(r_ids, r_bank)
+        except Exception:
+            recs_m = []
+        for r in [x for x in recs_m if x.get("gw") == next_gw]:
+            body, ids_c, cost_c, n_c = chip_team_view(r["chip"], next_gw, r_ids, r_bank)
+            html(f'<div class="sr-rec" style="margin:10px 0 4px;border-color:#F2B705"><div class="sr-rec-head">'
+                 f'<span class="sr-tag" style="background:#F2B705;color:{INK} !important">CHIP WEEK</span>'
+                 f'<span class="sr-cond" style="font-size:22px">{escape(picks.CHIPS[r["chip"]])} recommended for GW{next_gw}</span></div>'
+                 f'<div class="sr-why" style="margin-top:6px">{escape(r["why"])}</div></div>')
+            with st.expander(f"Show the {picks.CHIPS[r['chip']]} team"):
+                html(body)
+            if r["chip"] in ("freehit", "wildcard") and ids_c and t_chip != r["chip"]:
+                st.button(f"Load the {picks.CHIPS[r['chip']]} team (try it here)", key=f"load_{r['chip']}_{next_gw}",
+                          on_click=apply_team, args=(ids_c, r["chip"], cost_c, n_c),
+                          help="Puts the team in My Squad as a trial; Revert brings your squad back.")
+
     if trial:
         swaps = " · ".join(f"{escape(t['out'])} → {escape(t['in'])}" for t in trial)
         left = max(0, ft - planned)
@@ -1666,17 +1780,22 @@ with tab_squad:
             f'<div class="sr-line" style="justify-content:flex-start;gap:12px;flex-wrap:wrap">'
             f'<span class="sr-tag" style="background:{ACCENT};color:#fff !important">TRYING</span>'
             f'<span class="sr-name">{swaps}</span></div>'
-            f'<p class="sr-note" style="margin:6px 0 0">{planned} transfer{"s" if planned != 1 else ""} planned · '
-            f'{min(planned, ft)} of {ft} free used · {left} left'
-            + (f' · <strong style="color:#A3172B !important">−{hit} pts hit</strong>' if hit else "")
-            + '. This is only in the app until you make the transfers in FPL.</p></div>'
+            + (f'<p class="sr-note" style="margin:6px 0 0">{picks.CHIPS[t_chip]} team: play the {picks.CHIPS[t_chip]} chip in FPL '
+               f'and make these transfers; no free transfers used, no hits'
+               + (". Your usual squad comes back the GW after, so revert here once the GW has started." if t_chip == "freehit" else ".")
+               + '</p></div>' if t_chip else
+               f'<p class="sr-note" style="margin:6px 0 0">{planned} transfer{"s" if planned != 1 else ""} planned · '
+               f'{min(planned, ft)} of {ft} free used · {left} left'
+               + (f' · <strong style="color:#A3172B !important">−{hit} pts hit</strong>' if hit else "")
+               + '. This is only in the app until you make the transfers in FPL.</p></div>')
         )
         b1, b2, _ = st.columns([1.3, 1.3, 4])
         with b1:
             st.button("↩ Revert to my squad", on_click=revert_trial, type="primary")
-        with b2:
-            st.button("✓ Keep as my squad", on_click=keep_trial,
-                      help="Use after making these transfers in FPL: updates your saved squad and free transfers.")
+        if t_chip != "freehit":   # a Free Hit squad is for one GW only
+            with b2:
+                st.button("✓ Keep as my squad", on_click=keep_trial,
+                          help="Use after making these transfers in FPL: updates your saved squad and free transfers.")
 
     by_id = table.set_index("player_id")
     fx_k_control("squad")
@@ -1847,13 +1966,8 @@ with tab_chips:
                                              key=f"chip_{c_key}{h}")
                         (st.session_state["chips_used"].add if ticked else st.session_state["chips_used"].discard)(f"{c_key}{h}")
         st.query_params["chips"] = ",".join(sorted(st.session_state["chips_used"]))
-        avail = picks.chips_available(played, st.session_state["chips_used"])
-
-        plan = _chip_plan(cache_version(), tuple(sorted(int(i) for i in squad_c["player_id"])),
-                          float(st.session_state.get("bank", 0.0)), picks.CALIBRATION is not None, table, long, bd, next_gw)
-        sugg_c, _ = cached_suggestions(tuple(sorted(real_ids)), float(st.session_state.get("bank", 0.0)), n, horizon, min_minutes)
-        needed = int((sugg_c["kind"] == "needed").sum()) if len(sugg_c) else 0
-        recs = picks.best_chip_weeks(plan, avail, needed, int(st.session_state.get("ft", 1)))
+        r_ids, r_bank = real_squad()
+        plan, recs, avail = chip_recs(r_ids, r_bank)
 
         # first-half expiry warning
         left_h1 = [picks.CHIPS[c] for (c, h), v in avail.items() if h == 1 and v == "available"]
@@ -1877,6 +1991,9 @@ with tab_chips:
                     f'<span class="sr-cond" style="font-size:24px;color:{ACCENT}">{when}</span><span class="sr-meta">{val}</span></div>'
                     f'<div class="sr-why" style="margin-top:6px">{escape(r["why"])}</div>{ru}</div>'
                 )
+                if r["gw"]:
+                    with st.expander(f"Show the team · GW{r['gw']}"):
+                        html(chip_team_view(r["chip"], int(r["gw"]), r_ids, r_bank)[0])
 
         # GW table
         if not plan.empty:

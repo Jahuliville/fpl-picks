@@ -133,7 +133,9 @@ when 2+ of your players are expected to blank and it gains 4+ points, or, in a h
 remaining week, because an unused chip is lost (use it or lose it). Bench Boost goes to the week your bench scores
 most and Triple Captain to your captain's best week, which forecast doubles usually win (labelled provisional
 until FPL confirms them); Wildcard the week before your Bench Boost week, or now if the transfers needed
-are 2+ more than your free ones. One chip per GW, within each half-season's chip set.
+are 2+ more than your free ones. One chip per GW, within each half-season's chip set. Each recommendation shows
+its team: Free Hit = best squad for that GW alone; Wildcard = best squad for the 5 GWs from it; Bench Boost and
+Triple Captain = your line-up that week. On the week itself, My Squad offers to load the Free Hit or Wildcard team.
 
 ## 10. Debrief and learning
 
