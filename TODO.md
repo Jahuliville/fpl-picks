@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Squad auto-refresh**: the app kept the URL-saved squad (e.g. Rice, sold in GW14) until *Import* was pressed; it now re-imports from FPL once a new GW has started (`sqgw` stamp). *(2026-12-09)*
+
 - [x] **Chip teams visible**: each chip recommendation shows its team (Chips tab); My Squad shows the chip-week team with *Load the … team* (trial: no FTs, no hits, revertable). *(2026-12-09)*
 
 - [x] **Top-10k plan, step 1: chip strategy**: real Free Hit value (one-week optimal team), use-it-or-lose-it before a half ends (your first-half Free Hit: GW16, +4.6), forecast doubles counted and labelled provisional. `AI_VERSION` 4. *(2026-12-09)*

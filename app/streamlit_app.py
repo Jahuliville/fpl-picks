@@ -1070,6 +1070,7 @@ if "fpl_id" not in st.session_state:
     q = st.query_params.get("fpl_id", "")
     st.session_state["fpl_id"] = int(q) if str(q).isdigit() else None
 
+
 # Free transfers: saved with the GW they apply to; rolled forward +1 per new GW (max 5), minus the
 # transfers actually made (from FPL history) when a team ID is known.
 if "ft" not in st.session_state:
@@ -1126,20 +1127,24 @@ def revert_trial() -> None:
 
 def keep_trial() -> None:
     """Make the tried swaps the real squad (e.g. after doing them in FPL); uses free transfers."""
+    st.session_state["squad_gw"] = current_gw
     if not trial_chip():   # Wildcard transfers don't use free transfers
         st.session_state["ft"] = max(0, st.session_state["ft"] - len(st.session_state["trial"]))
     st.session_state["trial"], st.session_state["snapshot"] = [], None
 
 
-def import_team() -> None:
-    raw = str(st.session_state.get("fpl_id_input") or "").strip()
+def import_team(raw: str | None = None, auto: bool = False) -> None:
+    """Load your 15 and bank from FPL (button, or automatically once a new GW has started: auto=True)."""
+    raw = str(raw if raw is not None else st.session_state.get("fpl_id_input") or "").strip()
     if not raw.isdigit():
         st.session_state["import_msg"] = ("error", "Enter your numeric FPL team ID (in the URL of your Points page: …/entry/1234567/event/…).")
         return
     try:
         team = get_fpl_team(int(raw), current_gw)
     except Exception as exc:  # network, bad ID, FPL down
-        st.session_state["import_msg"] = ("error", f"Couldn't fetch team {raw} from FPL ({type(exc).__name__}). Check the ID and try again.")
+        st.session_state["import_msg"] = ("error", f"Couldn't fetch team {raw} from FPL ({type(exc).__name__}). "
+                                          + ("Showing your saved squad; press Import my squad to try again." if auto
+                                             else "Check the ID and try again."))
         return
     ids = set(team["player_ids"])
     found = 0
@@ -1149,12 +1154,25 @@ def import_team() -> None:
     st.session_state["bank"] = team["bank"]
     st.session_state["fpl_id"] = int(raw)
     st.session_state["trial"], st.session_state["snapshot"] = [], None
+    st.session_state["squad_gw"] = current_gw
     st.session_state["import_msg"] = (
         "success",
-        f"Imported {team['team_name']} ({team['manager']}): {found}/15 players from GW{team['gw']}, "
+        ("Updated your squad from FPL (new gameweek since it was saved). " if auto else "")
+        + f"Imported {team['team_name']} ({team['manager']}): {found}/15 players from GW{team['gw']}, "
         f"£{team['bank']:.1f}m in the bank, team value £{team['value']:.1f}m."
         + ("" if found == 15 else " Some players weren't in today's data; add them by hand."),
     )
+
+
+
+# The saved squad (URL) is stamped with the GW it was saved in. Once a new GW has started, and the team ID is
+# known, the squad is refreshed from FPL automatically, so transfers made in FPL since then show up without
+# pressing Import (a squad you saved yourself in the current GW is left alone).
+if "squad_gw" not in st.session_state:
+    q = str(st.query_params.get("sqgw", ""))
+    st.session_state["squad_gw"] = int(q) if q.isdigit() else None
+    if st.session_state["fpl_id"] and (st.session_state["squad_gw"] is None or st.session_state["squad_gw"] < current_gw):
+        import_team(str(st.session_state["fpl_id"]), auto=True)
 
 
 def add_player(pos: str) -> None:
@@ -1727,6 +1745,7 @@ with tab_squad:
     real_ids = [pid for pos in picks.SQUAD_SLOTS for pid in real[pos]]
     if real_ids:
         st.query_params["squad"] = ",".join(map(str, real_ids))
+        st.query_params["sqgw"] = str(st.session_state.get("squad_gw") or current_gw)
     elif "squad" in st.query_params:
         del st.query_params["squad"]
     st.query_params["bank"] = f"{(snap['bank'] if snap else bank):.1f}"

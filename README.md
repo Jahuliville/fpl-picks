@@ -144,6 +144,8 @@ Replaces FPL's fixture difficulty rating (FDR) everywhere: grids, chips, project
 
 **Import from FPL**: enter your FPL team ID (the number in your Points page URL, `…/entry/<ID>/event/…`) and press *Import my squad*. The app fetches your 15 players and bank from FPL's public API (`entry/<ID>/`, `entry/<ID>/event/<GW>/picks/`, `entry/<ID>/history/`) for the current GW; if a Free Hit was played, the previous GW's squad is used. Transfers for a future deadline aren't public until it passes, so re-import after the deadline. Selling prices aren't public (they need a login), so budget checks use current prices.
 
+**Auto-refresh**: the saved squad in the URL is stamped with the GW it was saved in (`sqgw`). When the app opens in a later GW and your team ID is known, it re-imports your squad from FPL automatically (a message says so), so transfers made in FPL show up without pressing *Import*. A squad you saved yourself in the current GW (*Keep as my squad*) is left alone; old links without the stamp refresh once.
+
 **Free transfers**: enter yours once (e.g. 3). Saved in the URL with the GW it applies to; each new GW adds 1 (max 5). With a team ID, the transfers you made in FPL each GW are taken off first (Wildcard/Free Hit weeks don't use any). Stats row shows **Free transfers · Transfers planned · Points hit** (−4 per transfer beyond the free ones).
 
 **Trying swaps**: *Try this swap* on a recommendation applies it in the app only and shows a **TRYING** banner (swaps, free transfers used, any hit). **↩ Revert to my squad** restores the squad and bank from before the first try; **✓ Keep as my squad** makes them your saved squad and takes them off your free transfers (use after doing them in FPL). The URL always keeps your real squad, never a trial.
