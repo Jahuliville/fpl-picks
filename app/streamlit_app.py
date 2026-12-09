@@ -583,12 +583,13 @@ def squad_card(p, fixtures, vs=None, show_next: int | None = None, reserve: bool
 
     return (
         f'<div class="sr-card">'
-        f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}{cards_html(p)}</span>'
-        f'<span class="sr-meta" style="white-space:nowrap">{escape(p.team)} · {p.position} · £{p.price:.1f}m'
+        f'<div class="sr-line"><span class="sr-name" style="font-size:15px">{flag_html(p)}{escape(p.web_name)}{cards_html(p)}</span></div>'
+        # team, position, price and ownership on their own row, so the name never gets cut off
+        f'<div class="sr-meta" style="margin-top:1px">{escape(p.team)} · {p.position} · £{p.price:.1f}m'
         + (f' · <span title="Owned by this % of FPL managers (all managers; among top-10k managers popular players are '
            f'owned more). Under {picks.OWN_DIFF:.0f}%: a differential; {picks.OWN_TEMPLATE:.0f}%+: a template pick.">'
            f'{picks.own_pct(p):.1f}% own</span>' if picks.own_pct(p) is not None else "")
-        + f'</span></div>'
+        + f'</div>'
         f'{tags_html(p)}'
         f'<div class="sr-stats4">{row1}</div>'
         f'<div class="sr-stats4 sr-stats-sub">{row2}</div>'
