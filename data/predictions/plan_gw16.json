@@ -1,0 +1,97 @@
+{
+  "gameweek": 16,
+  "source": "live",
+  "model_version": 12,
+  "calibration": {
+    "slope": 0.47239340713806777,
+    "intercept": 2.1649581040679386,
+    "n": 1623,
+    "through_gw": 15,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.48851714259441675,
+        "intercept": 2.1360477491429024,
+        "n": 621
+      },
+      "FWD": {
+        "slope": 0.5569289542596796,
+        "intercept": 2.195124762803867,
+        "n": 139
+      },
+      "GKP": {
+        "slope": 0.3679869584588284,
+        "intercept": 2.4041219411778743,
+        "n": 216
+      },
+      "MID": {
+        "slope": 0.3801155414594999,
+        "intercept": 2.4422285476009558,
+        "n": 647
+      }
+    }
+  },
+  "squad": [
+    572,
+    112,
+    504,
+    449,
+    368,
+    366,
+    453,
+    124,
+    79,
+    411,
+    166,
+    1,
+    8,
+    40,
+    330
+  ],
+  "xi": [
+    572,
+    449,
+    330,
+    504,
+    366,
+    453,
+    368,
+    40,
+    124,
+    411,
+    79
+  ],
+  "bench": [
+    166,
+    112,
+    8,
+    1
+  ],
+  "captain": 411,
+  "vice": 366,
+  "xi_pts": 50.4,
+  "formation": "3-5-2",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 8,
+      "in": 334,
+      "gain": 2.39,
+      "real_gain": 2.39,
+      "replacing": false,
+      "out_name": "Calafiori",
+      "in_name": "Muharemovi\u0107",
+      "alt_in": 362
+    },
+    {
+      "kind": "needed",
+      "out": 166,
+      "in": 346,
+      "gain": 1.85,
+      "real_gain": 1.85,
+      "replacing": false,
+      "out_name": "N.Jackson",
+      "in_name": "Calvert-Lewin",
+      "alt_in": null
+    }
+  ]
+}

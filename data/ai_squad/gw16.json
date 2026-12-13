@@ -1,0 +1,82 @@
+{
+ "gameweek": 16,
+ "model_version": 12,
+ "ai_version": 4,
+ "transfers": [
+  {
+   "out": 166,
+   "in": 379,
+   "out_name": "N.Jackson",
+   "in_name": "Isak",
+   "sell": 7.0,
+   "buy": 9.4,
+   "real_total": 7.5,
+   "kind": "free"
+  },
+  {
+   "out": 127,
+   "in": 95,
+   "out_name": "Gomez",
+   "in_name": "O.Dango",
+   "sell": 5.0,
+   "buy": 6.3,
+   "real_total": 5.5,
+   "kind": "hit"
+  }
+ ],
+ "hits": 4,
+ "chip": null,
+ "ft_before": 1,
+ "xi": [
+  109,
+  60,
+  4,
+  279,
+  366,
+  453,
+  95,
+  124,
+  411,
+  346,
+  379
+ ],
+ "bench": [
+  68,
+  173,
+  277,
+  572
+ ],
+ "captain": 411,
+ "vice": 346,
+ "predicted": 48.0,
+ "squad": {
+  "173": 4.0,
+  "411": 15.5,
+  "279": 4.0,
+  "572": 4.6,
+  "68": 6.0,
+  "109": 4.5,
+  "277": 4.0,
+  "124": 5.9,
+  "4": 8.0,
+  "366": 7.3,
+  "60": 5.7,
+  "453": 6.1,
+  "346": 6.3,
+  "379": 9.4,
+  "95": 6.3
+ },
+ "bank": 1.8,
+ "chips": {
+  "wildcard1": "used GW4",
+  "wildcard2": "available",
+  "freehit1": "available",
+  "freehit2": "available",
+  "bboost1": "used GW5",
+  "bboost2": "available",
+  "3xc1": "used GW7",
+  "3xc2": "available"
+ },
+ "ft_after": 1,
+ "source": "live"
+}
