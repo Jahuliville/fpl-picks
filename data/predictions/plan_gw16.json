@@ -3,30 +3,30 @@
   "source": "live",
   "model_version": 12,
   "calibration": {
-    "slope": 0.47239340713806777,
-    "intercept": 2.1649581040679386,
-    "n": 1623,
+    "slope": 0.4781702539114978,
+    "intercept": 2.1206334831444402,
+    "n": 1687,
     "through_gw": 15,
     "by_pos": {
       "DEF": {
-        "slope": 0.48851714259441675,
-        "intercept": 2.1360477491429024,
-        "n": 621
+        "slope": 0.49647624767951315,
+        "intercept": 2.0424232646483347,
+        "n": 647
       },
       "FWD": {
-        "slope": 0.5569289542596796,
-        "intercept": 2.195124762803867,
-        "n": 139
+        "slope": 0.5280322058148321,
+        "intercept": 2.4031501557140897,
+        "n": 143
       },
       "GKP": {
-        "slope": 0.3679869584588284,
-        "intercept": 2.4041219411778743,
-        "n": 216
+        "slope": 0.3570698214556666,
+        "intercept": 2.370518248402618,
+        "n": 226
       },
       "MID": {
-        "slope": 0.3801155414594999,
-        "intercept": 2.4422285476009558,
-        "n": 647
+        "slope": 0.3756956833386013,
+        "intercept": 2.4721831768996867,
+        "n": 671
       }
     }
   },
@@ -48,49 +48,49 @@
     330
   ],
   "xi": [
-    572,
+    1,
+    504,
     449,
     330,
-    504,
+    124,
     366,
     453,
     368,
-    40,
-    124,
     411,
-    79
+    79,
+    166
   ],
   "bench": [
-    166,
+    40,
     112,
     8,
-    1
+    572
   ],
   "captain": 411,
-  "vice": 366,
-  "xi_pts": 50.4,
-  "formation": "3-5-2",
+  "vice": 79,
+  "xi_pts": 53.9,
+  "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 8,
       "in": 334,
-      "gain": 2.39,
-      "real_gain": 2.39,
+      "gain": 1.57,
+      "real_gain": 1.57,
       "replacing": false,
       "out_name": "Calafiori",
       "in_name": "Muharemovi\u0107",
-      "alt_in": 362
+      "alt_in": 539
     },
     {
       "kind": "needed",
-      "out": 166,
-      "in": 346,
-      "gain": 1.85,
-      "real_gain": 1.85,
+      "out": 1,
+      "in": 109,
+      "gain": 0.44,
+      "real_gain": 0.44,
       "replacing": false,
-      "out_name": "N.Jackson",
-      "in_name": "Calvert-Lewin",
+      "out_name": "Raya",
+      "in_name": "Verbruggen",
       "alt_in": null
     }
   ]

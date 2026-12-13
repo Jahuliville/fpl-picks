@@ -4,52 +4,65 @@
  "ai_version": 4,
  "transfers": [
   {
-   "out": 166,
-   "in": 379,
-   "out_name": "N.Jackson",
-   "in_name": "Isak",
-   "sell": 7.0,
-   "buy": 9.4,
-   "real_total": 7.5,
-   "kind": "free"
+   "out": 572,
+   "in": 29,
+   "out_name": "Tzolakis",
+   "in_name": "M.Bizot"
+  },
+  {
+   "out": 173,
+   "in": 534,
+   "out_name": "Thomas",
+   "in_name": "Hume"
+  },
+  {
+   "out": 279,
+   "in": 539,
+   "out_name": "Ajayi",
+   "in_name": "O'Nien"
+  },
+  {
+   "out": 277,
+   "in": 115,
+   "out_name": "Egan",
+   "in_name": "De Cuyper"
+  },
+  {
+   "out": 4,
+   "in": 566,
+   "out_name": "Gabriel",
+   "in_name": "Silva"
+  },
+  {
+   "out": 68,
+   "in": 98,
+   "out_name": "Tavernier",
+   "in_name": "Janelt"
   },
   {
    "out": 127,
-   "in": 95,
+   "in": 184,
    "out_name": "Gomez",
-   "in_name": "O.Dango",
-   "sell": 5.0,
-   "buy": 6.3,
-   "real_total": 5.5,
-   "kind": "hit"
+   "in_name": "Grimes"
+  },
+  {
+   "out": 453,
+   "in": 550,
+   "out_name": "Barnes",
+   "in_name": "Jocelin.T"
+  },
+  {
+   "out": 166,
+   "in": 79,
+   "out_name": "N.Jackson",
+   "in_name": "Evanilson"
   }
  ],
- "hits": 4,
- "chip": null,
+ "hits": 0,
+ "chip": "freehit",
  "ft_before": 1,
- "xi": [
-  109,
-  60,
-  4,
-  279,
-  366,
-  453,
-  95,
-  124,
-  411,
-  346,
-  379
- ],
- "bench": [
-  68,
-  173,
-  277,
-  572
- ],
- "captain": 411,
- "vice": 346,
- "predicted": 48.0,
- "squad": {
+ "chip_why": "a one-week team gains 2.7 pts on yours. Expires after GW19: use it or lose it",
+ "squad_kept": {
   "173": 4.0,
   "411": 15.5,
   "279": 4.0,
@@ -58,25 +71,65 @@
   "109": 4.5,
   "277": 4.0,
   "124": 5.9,
+  "127": 5.0,
+  "166": 6.9,
   "4": 8.0,
   "366": 7.3,
   "60": 5.7,
   "453": 6.1,
-  "346": 6.3,
-  "379": 9.4,
-  "95": 6.3
+  "346": 6.3
  },
- "bank": 1.8,
+ "bank_kept": 5.5,
+ "xi": [
+  109,
+  60,
+  115,
+  566,
+  539,
+  534,
+  124,
+  366,
+  411,
+  346,
+  79
+ ],
+ "bench": [
+  98,
+  184,
+  550,
+  29
+ ],
+ "captain": 411,
+ "vice": 346,
+ "predicted": 58.3,
+ "squad": {
+  "366": 7.3,
+  "534": 4.1,
+  "539": 3.9,
+  "115": 5.7,
+  "109": 4.5,
+  "124": 5.9,
+  "346": 6.3,
+  "411": 15.5,
+  "60": 5.7,
+  "566": 5.2,
+  "98": 5.0,
+  "79": 6.7,
+  "184": 4.7,
+  "29": 4.5,
+  "550": 4.9
+ },
+ "bank": 10.1,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
-  "freehit1": "available",
+  "freehit1": "used GW16",
   "freehit2": "available",
   "bboost1": "used GW5",
   "bboost2": "available",
   "3xc1": "used GW7",
   "3xc2": "available"
  },
- "ft_after": 1,
+ "ft_after": 2,
  "source": "live"
 }
