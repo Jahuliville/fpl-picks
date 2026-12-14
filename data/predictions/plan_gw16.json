@@ -1,31 +1,31 @@
 {
   "gameweek": 16,
   "source": "live",
-  "model_version": 12,
+  "model_version": 13,
   "calibration": {
-    "slope": 0.4781702539114978,
-    "intercept": 2.1206334831444402,
+    "slope": 0.4792116856162771,
+    "intercept": 2.1167164040950364,
     "n": 1687,
     "through_gw": 15,
     "by_pos": {
       "DEF": {
-        "slope": 0.49647624767951315,
-        "intercept": 2.0424232646483347,
+        "slope": 0.498503161873967,
+        "intercept": 2.0381037731034923,
         "n": 647
       },
       "FWD": {
-        "slope": 0.5280322058148321,
-        "intercept": 2.4031501557140897,
+        "slope": 0.5280322058148322,
+        "intercept": 2.40315015571409,
         "n": 143
       },
       "GKP": {
-        "slope": 0.3570698214556666,
-        "intercept": 2.370518248402618,
+        "slope": 0.3614495449359813,
+        "intercept": 2.3505570788709025,
         "n": 226
       },
       "MID": {
-        "slope": 0.3756956833386013,
-        "intercept": 2.4721831768996867,
+        "slope": 0.37483285879412626,
+        "intercept": 2.4739415333611663,
         "n": 671
       }
     }
@@ -75,8 +75,8 @@
       "kind": "needed",
       "out": 8,
       "in": 334,
-      "gain": 1.57,
-      "real_gain": 1.57,
+      "gain": 1.58,
+      "real_gain": 1.58,
       "replacing": false,
       "out_name": "Calafiori",
       "in_name": "Muharemovi\u0107",
@@ -86,8 +86,8 @@
       "kind": "needed",
       "out": 1,
       "in": 109,
-      "gain": 0.44,
-      "real_gain": 0.44,
+      "gain": 0.45,
+      "real_gain": 0.45,
       "replacing": false,
       "out_name": "Raya",
       "in_name": "Verbruggen",

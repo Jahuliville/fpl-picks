@@ -1,10 +1,10 @@
 {
   "gameweek": 6,
   "source": "backtest",
-  "model_version": 12,
+  "model_version": 13,
   "calibration": {
-    "slope": 0.3330886976984506,
-    "intercept": 2.8814269986454475,
+    "slope": 0.33308869769845095,
+    "intercept": 2.8814269986454466,
     "n": 339,
     "through_gw": 5,
     "by_pos": {
@@ -14,7 +14,7 @@
         "n": 131
       },
       "MID": {
-        "slope": 0.32977992876156265,
+        "slope": 0.3297799287615626,
         "intercept": 2.541977509818066,
         "n": 137
       }

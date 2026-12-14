@@ -1,21 +1,21 @@
 {
   "gameweek": 9,
   "source": "backtest",
-  "model_version": 12,
+  "model_version": 13,
   "calibration": {
-    "slope": 0.32150508560743307,
+    "slope": 0.32150508560743296,
     "intercept": 2.7935050151029874,
     "n": 733,
     "through_gw": 8,
     "by_pos": {
       "DEF": {
-        "slope": 0.26770441197944644,
-        "intercept": 3.140668222771805,
+        "slope": 0.26770441197944617,
+        "intercept": 3.140668222771806,
         "n": 278
       },
       "MID": {
-        "slope": 0.2055305895857968,
-        "intercept": 3.054604524851361,
+        "slope": 0.20553058958579734,
+        "intercept": 3.0546045248513587,
         "n": 293
       }
     }
