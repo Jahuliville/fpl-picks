@@ -77,6 +77,7 @@ def as_of(data: dict, gw: int) -> dict:
     # no injury record before daily snapshots: available, unless he didn't play that GW (back-test only)
     p["status"], p["chance_of_playing_next_round"], p["news"] = "a", np.nan, ""
     out["players"] = p
+    out["as_of_gw"] = gw   # no injury flags back then: absence-based adjustments stay off unless given absences
     return out
 
 
@@ -88,7 +89,7 @@ def availability_after(data: dict, gw: int) -> set:
 
 # --------------------------------------------------------------------------- predictions
 
-MODEL_VERSION = 12   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
+MODEL_VERSION = 13   # bump when the model or plan logic changes: back-tested files are rebuilt, live ones kept
 MIN_CAL_STARTS = 300  # starts needed before a calibration is trusted
 MIN_POS_STARTS = 100  # starts needed before a position gets its own calibration line
 
@@ -126,8 +127,7 @@ def predict(data: dict, gw: int, squad_ids: list[int] | None = None, bank: float
 
 def _predict(data, gw, squad_ids, bank, source, calibration):
     table = picks.pick_table(data, N, HORIZON)
-    fxg = picks.with_team_xg(data["fixtures"], data["player_gw_history"])
-    long = picks.team_fixtures_long(fxg, data["teams"])
+    long = picks.fixtures_long(data, gw)
     factors = picks.team_gw_factor(long, {}, [gw])
     pts = picks.squad_gw_points(table, factors)[["player_id", "pts"]].rename(columns={"pts": "pts_gw"})
     keep = ["player_id", "web_name", "team_id", "team", "position", "price", "available", "minutes_share",

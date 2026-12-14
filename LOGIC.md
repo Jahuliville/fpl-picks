@@ -30,6 +30,18 @@ news) builds a history. CSV copies are written alongside the Parquet files.
 - **Expected goals for** = average goals for a home (or away) side × my attack × their defence. Against
   works the same way.
 - **Derbies** pull both sides towards an even game (30% of the gap at full intensity, `DERBY_PULL`).
+- **Weakened opponents** (`team_absences`, `ABSENCE_*`): when a club is missing regulars (injured, suspended,
+  or doubtful next GW weighted by their chance of missing), its expected goals *against you* drop. A player's
+  importance is his share of the club's xG + xA in the same matches and weights the ratings use (penalty xG
+  left out for the first-choice taker), so nothing is counted twice: players already missing from those
+  matches are already in the rating. Only applied when the net change is at least 15% of the club's attack
+  (`ABSENCE_MIN`); 45% of it carries through (`ABSENCE_CARRY`), capped at −60% / +40%. Out players fade back
+  over 3 GWs unless FPL gives a return date. A regular back after 2+ missed games adds his output back (only
+  ever as a gain). Applied before the derby pull. Only the opponent-facing numbers change (your xG against,
+  clean sheet, win chance, difficulty); the weakened club's own attack/ratings and the reference values
+  (what's normal for a club) are untouched. No defensive version: missing defenders showed no effect.
+  Point-in-time back-tests have no injury flags, so it's off there. Chips show **↓** (weakened) or **↑**
+  (strengthened); hover lists who's missing or back.
 - From those: **clean-sheet chance** (e^−xG against), **win chance** (Poisson scorelines) and a
   **difficulty 1–5**. That difficulty is the fixture colour you see; it includes how good the club itself
   is, so it answers "how likely is this club to do well here?".

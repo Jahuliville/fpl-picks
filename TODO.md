@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Weakened opponents**: opponents missing 15%+ of their attack (injuries, bans, doubts) lower your xG against / raise clean-sheet chance; returns count as gains; ↓/↑ on fixture chips with who's missing. `MODEL_VERSION` 13. *(2026-12-14)*
+
 - [x] **Price-change watch**: rise/fall chance by the next deadline (net transfers, absolute and per owner; refitted each run), tags on cards, My Squad line, Why-buy note. *(2026-12-09)*
 
 - [x] **Squad auto-refresh**: the app kept the URL-saved squad (e.g. Rice, sold in GW14) until *Import* was pressed; it now re-imports from FPL once a new GW has started (`sqgw` stamp). *(2026-12-09)*
@@ -93,6 +95,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 - [ ] Re-plan chips when FPL confirms blanks/doubles (Carabao Cup final, FA Cup QF/SF); forecasts now: blank GW30/33, double GW32/35.
 
 ## To check (after deploy)
+
+- [ ] **Weakened opponents, review after GW18**: for fixtures marked ↓, compare the opponent's actual xG with the model's (adjusted vs unadjusted) and defenders'/keepers' points vs projection. Keep only if the adjusted numbers are closer; refit `ABSENCE_CARRY` / `ABSENCE_MIN` with the extra weeks (and test returns once any qualify).
 
 - [ ] Push and run before the GW15 deadline (Sat 12 Dec 13:30) so the AI replays under v12; after that its history is fixed.
 - [ ] Chip timing: Bench Boost and Triple Captain still go to "the best fixtures week" on noisy early projections; test a minimum GW or a margin over the median week.

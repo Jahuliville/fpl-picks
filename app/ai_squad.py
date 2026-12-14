@@ -118,7 +118,7 @@ def play_gw(d: dict, gw: int, state: dict, calibration: dict | None) -> dict:
 
     picks.set_calibration(calibration)
     table = picks.pick_table(d, debrief.N, debrief.HORIZON)
-    long = picks.team_fixtures_long(picks.with_team_xg(d["fixtures"], d["player_gw_history"]), d["teams"])
+    long = picks.fixtures_long(d, gw)
     ft = int(state.get("ft") or 1)
 
     # what the app would recommend this week, and its chip advice

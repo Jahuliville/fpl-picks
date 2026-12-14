@@ -201,7 +201,7 @@ _top_price = float(data["players"]["now_cost"].max()) / 10 if "now_cost" in data
 PRICE_CAP = max(20.0, math.ceil(_top_price * 2) / 2)
 last_played = picks.last_played_gw(data["player_gw_history"])  # may be the current GW before FPL marks it finished
 fixtures_xg = picks.with_team_xg(data["fixtures"], data["player_gw_history"])   # team xG feeds the ratings
-long = picks.team_fixtures_long(fixtures_xg, data["teams"])
+long = picks.fixtures_long(data, next_gw)   # incl. weakened / strengthened opponents
 strength, league_mu = picks.team_strength(fixtures_xg, data["teams"])
 derby_next = picks.next_derby(long, next_gw)
 strength_hist = picks.strength_history(fixtures_xg, data["teams"])
@@ -210,7 +210,9 @@ strength_tr = picks.strength_trend(strength_hist, TREND_GWS).set_index("team_id"
 results = picks.result_log(data["fixtures"], data["teams"], max(picks.RECENT_MATCHES, 5))
 fx_detail = ({(int(r.gameweek), r.opp_id, r.label): {"xg_for": r.xg_for, "xg_against": r.xg_against, "cs_prob": r.cs_prob,
                                                      "win_prob": r.win_prob, "fpl_fdr": r.fpl_fdr,
-                                                     "derby": getattr(r, "derby", "")}
+                                                     "derby": getattr(r, "derby", ""),
+                                                     "opp_att_mult": getattr(r, "opp_att_mult", 1.0),
+                                                     "opp_absence": getattr(r, "opp_absence", "")}
               for r in long.itertuples()} if "xg_for" in long.columns else {})
 league = picks.standings(data["fixtures"], data["teams"])
 rank_by_id = dict(zip(league["team_id"], league["pos"]))
@@ -263,8 +265,19 @@ def fx_tip(label, fdr, gw, opp_id) -> str:
     if d is None or pd.isna(d["xg_for"]):
         return f"GW{gw} {label} · {rank} in table · difficulty {fdr:.1f}"
     dn = f"{d['derby'].upper()} · " if d.get("derby") else ""
+    ab = absence_mark(d)[1]
     return (f"{dn}GW{gw} {label} · opp {rank} in table · expected goals {d['xg_for']:.1f}–{d['xg_against']:.1f} · "
-            f"clean sheet {d['cs_prob']:.0%} · win {d['win_prob']:.0%} · difficulty {fdr:.1f} (FPL {d['fpl_fdr']:.0f})")
+            f"clean sheet {d['cs_prob']:.0%} · win {d['win_prob']:.0%} · difficulty {fdr:.1f} (FPL {d['fpl_fdr']:.0f})"
+            + (f" · {ab}" if ab else ""))
+
+
+def absence_mark(d) -> tuple[str, str]:
+    """(chip marker, tooltip text) when the opponent's attack is adjusted for absences / returns."""
+    m = (d or {}).get("opp_att_mult", 1.0)
+    if m is None or pd.isna(m) or abs(m - 1) < 1e-9:
+        return "", ""
+    word = "WEAKENED" if m < 1 else "STRENGTHENED"
+    return ("↓" if m < 1 else "↑"), f"{word} opponent: {d.get('opp_absence', '')}"
 
 
 def dots(fixtures) -> str:
@@ -476,8 +489,9 @@ def fixture_chips(fixtures, k: int = 3, grid: bool = False, compact: bool = Fals
         bg, fg = FDR_COLOURS[int(round(fdr))]
         gwtxt = f"<small>GW{int(gw)}</small>" if grid else ""
         shown = label.replace(" (H)", "").replace(" (A)", "") if compact else label   # CAPS = home, lower = away
+        mark = absence_mark(fx_detail.get((gw, opp_id, label)))[0]   # ↓ opponent weakened by absences, ↑ boosted by returns
         out.append(f'<span class="sr-chip-fx" style="background:{bg};color:{fg}" '
-                   f'title="{escape(fx_tip(label, fdr, gw, opp_id), quote=True)}">{gwtxt}{escape(shown)}</span>')
+                   f'title="{escape(fx_tip(label, fdr, gw, opp_id), quote=True)}">{gwtxt}{escape(shown)}{mark}</span>')
     if not out:
         return '<span class="sr-meta">No fixtures</span>'
     return f'<div class="sr-fxgrid">{"".join(out)}</div>' if grid else f'<span class="sr-pts">{"".join(out)}</span>'

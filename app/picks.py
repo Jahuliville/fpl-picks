@@ -213,9 +213,11 @@ def _match_records(fixtures: pd.DataFrame) -> pd.DataFrame:
     blend = lambda goals, xg: (XG_WEIGHT * xg + (1 - XG_WEIGHT) * goals).fillna(goals)
     hm, am = blend(f["team_h_score"], hx), blend(f["team_a_score"], ax)
     home = pd.DataFrame({"team_id": f["team_h_id"], "opp_id": f["team_a_id"], "venue": "H", "gf": f["team_h_score"],
-                         "ga": f["team_a_score"], "gf_m": hm, "ga_m": am, "kickoff": f["kickoff_time"], "gameweek": f["gameweek"]})
+                         "ga": f["team_a_score"], "gf_m": hm, "ga_m": am, "kickoff": f["kickoff_time"], "gameweek": f["gameweek"],
+                         "fixture_id": f["fixture_id"] if "fixture_id" in f.columns else np.nan})
     away = pd.DataFrame({"team_id": f["team_a_id"], "opp_id": f["team_h_id"], "venue": "A", "gf": f["team_a_score"],
-                         "ga": f["team_h_score"], "gf_m": am, "ga_m": hm, "kickoff": f["kickoff_time"], "gameweek": f["gameweek"]})
+                         "ga": f["team_h_score"], "gf_m": am, "ga_m": hm, "kickoff": f["kickoff_time"], "gameweek": f["gameweek"],
+                         "fixture_id": f["fixture_id"] if "fixture_id" in f.columns else np.nan})
     r = pd.concat([home, away], ignore_index=True).sort_values("kickoff")
     r["recent_rank"] = r.groupby("team_id")["kickoff"].rank(ascending=False, method="first")
     r["w"] = np.where(r["recent_rank"] <= RECENT_MATCHES, RECENT_WEIGHT, 1.0)
@@ -399,9 +401,137 @@ def _poisson_pmf(lmbda: float, kmax: int = 10) -> np.ndarray:
     return np.exp(-lmbda) * lmbda ** k / np.array([factorial(int(i)) for i in k])
 
 
-def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict, derbies: dict | None = None) -> pd.DataFrame:
+# --------------------------------------------------------------------------- weakened / strengthened opponents
+# A club missing key attackers creates fewer chances; one getting a key attacker back creates more. Team ratings
+# already reflect absences during the matches they're built from, so each player's importance is his share of the
+# club's attacking output in those same matches, with the same recency weights: an absence the ratings have already
+# seen costs (almost) nothing more. Only the OPPONENTS' numbers change (their goals against, clean-sheet chance, win
+# chance, difficulty): the club's own remaining attackers keep their projections, because the replacement covers
+# part of the loss and their own rates are unchanged. Defence isn't adjusted (no measurable effect in the data).
+ABSENCE_ON = True
+ABSENCE_CARRY = 0.45      # share of the missing (or returning) attacking output that changes the club's expected goals
+ABSENCE_MIN = 0.15        # only when the net change is at least this share of the club's attack (smaller ones were noise)
+# Evidence (point-in-time GW7-14, regulars who didn't play as the absence): clubs missing 15%+ of their attack made
+# 14% less xG than the model expected; with ABSENCE_MIN 0.15 and carry 0.45 team-xG error fell (MSE 0.682 -> 0.670);
+# applying it to every small absence didn't help (0.681). Returns: none qualified (a short absence is still mostly
+# inside the ratings' matches), kept so a long-term returner is counted, and only ever as a gain.
+ABSENCE_FADE_GWS = 3      # an out player with no return date fades out over this many GWs after the next one
+ABSENCE_CLIP = (-0.6, 0.4)  # bounds on the net change in a club's attacking output
+RETURN_MISSED = 2         # a "return": missed the club's last this-many matches ...
+RETURN_MIN_PART = 0.6     # ... after playing at least this share of its matches before that
+
+
+def team_absences(data: dict, next_gw: int, absent_override: dict | None = None,
+                  not_returning: set | None = None) -> pd.DataFrame:
+    """Per club and upcoming GW: attacking-output multiplier for its opponents' sake (`att_mult`) and a note.
+    absent_override {player_id: chance he misses next_gw} replaces FPL flags, and not_returning lists players the
+    return rule must skip (evaluation only). Point-in-time data (debrief.as_of) has no injury flags, so without an
+    override nothing is adjusted there (a player still injured would otherwise look like a return)."""
+    cols = ["team_id", "gameweek", "att_mult", "absence_note"]
+    if data.get("as_of_gw") is not None and absent_override is None:
+        return pd.DataFrame(columns=cols)
+    h, players, fixtures = data.get("player_gw_history"), data.get("players"), data.get("fixtures")
+    if (not ABSENCE_ON or h is None or h.empty or players is None or fixtures is None
+            or not {"expected_goals", "expected_assists", "minutes"} <= set(h.columns)
+            or not {"team_h_score", "team_a_score", "kickoff_time"} <= set(fixtures.columns)):
+        return pd.DataFrame(columns=cols)
+    pl = players.set_index("player_id")
+    h = h.copy()
+    h["team_id"] = h["player_id"].map(pl["team_id"])
+    h = h.dropna(subset=["team_id"])
+    h["team_id"] = h["team_id"].astype(int)
+    out_ = pd.to_numeric(h["expected_goals"], errors="coerce").fillna(0) + pd.to_numeric(h["expected_assists"], errors="coerce").fillna(0)
+    # first-choice penalty taker: his penalties pass to the next taker, so they aren't part of what's lost
+    pen1 = pl["penalties_order"].eq(1) if "penalties_order" in pl.columns else pd.Series(False, index=pl.index)
+    pen = h["player_id"].map(pen1).fillna(False).astype(bool)
+    mins = pd.to_numeric(h["minutes"], errors="coerce").fillna(0)
+    out_ = (out_ - pen * PEN_RATE * PEN_XG * (mins.clip(0, 90) / 90)).clip(lower=0)
+    h["out"], h["played"] = out_, (mins > 0).astype(float)
+    # each club's finished matches with the ratings' recency weights
+    rec = _match_records(fixtures)
+    if rec.empty:
+        return pd.DataFrame(columns=cols)
+    rec = rec.dropna(subset=["fixture_id"]) if "fixture_id" in rec.columns else rec
+    w = rec.set_index(["team_id", "fixture_id"])["w"] if "fixture_id" in rec.columns else None
+    if w is None:
+        return pd.DataFrame(columns=cols)
+    h = h[h.set_index(["team_id", "fixture_id"]).index.isin(w.index)]
+    h["w"] = w.reindex(pd.MultiIndex.from_arrays([h["team_id"], h["fixture_id"]])).to_numpy()
+    team_w = rec.groupby("team_id")["w"].sum()
+    team_out = (h["out"] * h["w"]).groupby(h["team_id"]).sum() / team_w            # club output per match
+    g = h.groupby("player_id")
+    tid = g["team_id"].first()
+    contrib = (h["out"] * h["w"]).groupby(h["player_id"]).sum() / tid.map(team_w)    # his output per club match
+    w_played = (h["played"] * h["w"]).groupby(h["player_id"]).sum()
+    rate = (h["out"] * h["w"]).groupby(h["player_id"]).sum() / w_played.where(w_played > 0)   # per match he plays
+    # last RETURN_MISSED club matches: did he play any? and his participation before them
+    rec_rank = rec.set_index(["team_id", "fixture_id"])["recent_rank"]
+    h["rank"] = rec_rank.reindex(pd.MultiIndex.from_arrays([h["team_id"], h["fixture_id"]])).to_numpy()
+    recent_played = h[h["rank"] <= RETURN_MISSED].groupby("player_id")["played"].sum()
+    before = h[h["rank"] > RETURN_MISSED]
+    n_before = rec[rec["recent_rank"] > RETURN_MISSED].groupby("team_id").size()
+    part_before = before.groupby("player_id")["played"].sum() / tid.map(n_before)
+    status = pl["status"].astype(str) if "status" in pl.columns else pd.Series("a", index=pl.index)
+    chance = pd.to_numeric(pl.get("chance_of_playing_next_round"), errors="coerce") if "chance_of_playing_next_round" in pl.columns \
+        else pd.Series(np.nan, index=pl.index)
+    news = pl["news"] if "news" in pl.columns else pd.Series("", index=pl.index)
+    kick = fixtures.dropna(subset=["gameweek"]).groupby("gameweek")["kickoff_time"].min()
+    kick = pd.to_datetime(kick, utc=True, errors="coerce")
+    gws = [int(x) for x in sorted(fixtures["gameweek"].dropna().unique()) if int(x) >= next_gw]
+    rows = {}
+    for pid in contrib.index:
+        t_, c = int(tid[pid]), float(contrib[pid])
+        if c <= 0 or pid not in pl.index:
+            continue
+        if absent_override is not None:
+            miss_next = float(absent_override.get(pid, 0.0)); out_for = None
+        else:
+            st_, ch = status.get(pid, "a"), chance.get(pid)
+            miss_next = 0.0 if st_ == "a" and (pd.isna(ch) or ch >= 100) else 1 - (0.0 if pd.isna(ch) else ch / 100)
+            out_for = _return_date(str(news.get(pid, "") or ""), pd.Timestamp.now(tz="UTC")) if miss_next >= 1 else None
+        returning = (miss_next == 0 and pid not in (not_returning or ()) and recent_played.get(pid, 0) == 0
+                     and part_before.get(pid, 0) >= RETURN_MIN_PART and pd.notna(rate.get(pid)))
+        for gw in gws:
+            if miss_next > 0:
+                if gw == next_gw:
+                    a = miss_next
+                elif miss_next < 1:
+                    a = 0.0                      # a doubtful flag is about the next GW only
+                elif out_for is not None:
+                    a = 1.0 if pd.notna(kick.get(gw)) and kick[gw] < out_for else 0.0
+                else:
+                    a = max(0.0, 1 - (gw - next_gw) / ABSENCE_FADE_GWS)
+                delta = -c * a
+            elif returning:
+                delta = max(0.0, float(rate[pid]) * part_before[pid] * RETURN_FACTOR - c)
+            else:
+                continue
+            if abs(delta) < 1e-6:
+                continue
+            rows.setdefault((t_, gw), []).append((pl.at[pid, "web_name"] if "web_name" in pl.columns else str(pid), delta))
+    res = []
+    for (t_, gw), items in rows.items():
+        base = float(team_out.get(t_, np.nan))
+        if not base or np.isnan(base):
+            continue
+        m = float(np.clip(sum(d for _, d in items) / base, *ABSENCE_CLIP))
+        if abs(m) < ABSENCE_MIN:
+            continue
+        lost = [n for n, d in sorted(items, key=lambda x: x[1]) if d < 0][:4]
+        back = [n for n, d in sorted(items, key=lambda x: -x[1]) if d > 0][:3]
+        note = ("missing " + ", ".join(lost) if lost else "") + ("; " if lost and back else "") + ("back: " + ", ".join(back) if back else "")
+        res.append({"team_id": t_, "gameweek": gw, "att_mult": round(1 + ABSENCE_CARRY * m, 3),
+                    "absence_note": f"{note} (attack {ABSENCE_CARRY * m:+.0%})"})
+    return pd.DataFrame(res, columns=cols)
+
+
+def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict, derbies: dict | None = None,
+                  absence: pd.DataFrame | None = None) -> pd.DataFrame:
     """Add expected goals for/against, clean-sheet and win chance, and a model difficulty (1-5) per
-    team-fixture. `fdr` becomes the model difficulty; FPL's own rating is kept as `fpl_fdr`."""
+    team-fixture. `fdr` becomes the model difficulty; FPL's own rating is kept as `fpl_fdr`.
+    absence (team_absences): an upcoming opponent missing (or getting back) key attackers changes this side's goals
+    against, clean-sheet and win chance and difficulty; references stay on the unadjusted values, and this side's
+    own expected goals (its attackers' projections) are left alone."""
     rt = ratings.set_index("team_id")
     out = long.copy()
     xf, xa = [], []
@@ -416,6 +546,7 @@ def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict, derbies: 
             xf.append(mu["away"] * rt.at[me, "att_A"] * rt.at[opp, "def_H"])
             xa.append(mu["home"] * rt.at[opp, "att_H"] * rt.at[me, "def_A"])
     xf, xa = np.array(xf, dtype=float), np.array(xa, dtype=float)
+    xf_raw, xa_raw = xf.copy(), xa.copy()
     # derbies: pull both sides' expected goals towards the average of the two (total unchanged)
     derbies = derbies or {}
     d = [derbies.get(frozenset((a, b))) for a, b in zip(out["team_id"], out["opp_id"])]
@@ -463,10 +594,42 @@ def fixture_model(long: pd.DataFrame, ratings: pd.DataFrame, mu: dict, derbies: 
         ref_f, ref_c = out["xg_for"].mean(), out["cs_prob"].mean()
     out["att_f"] = (1 + FIXTURE_DAMP * (out["xg_for"] / ref_f - 1)).round(3)
     out["cs_f"] = (1 + FIXTURE_DAMP * (out["cs_prob"] / ref_c - 1)).round(3)
+    out["opp_att_mult"], out["opp_absence"] = 1.0, ""
+    if absence is not None and len(absence):
+        key = absence.set_index(["team_id", "gameweek"])
+        idx = pd.MultiIndex.from_arrays([out["opp_id"], out["gameweek"]])
+        mult = key["att_mult"].reindex(idx).to_numpy(dtype=float)
+        note = key["absence_note"].reindex(idx).to_numpy(dtype=object)
+        live = ~done.to_numpy() & ~np.isnan(mult)
+        if live.any():
+            # the opponent's attack before the derby pull, then the derby pull as above; this side's xg_for unchanged
+            xa_adj = xa_raw * np.where(live, mult, 1.0)
+            mid_adj = (xf_raw + xa_adj) / 2
+            xa2 = np.round(xa_adj + (mid_adj - xa_adj) * pull, 2)
+            out.loc[live, "xg_against"] = xa2[live]
+            out.loc[live, "opp_att_mult"] = mult[live]
+            out.loc[live, "opp_absence"] = note[live]
+            out.loc[live, "cs_prob"] = np.exp(-out.loc[live, "xg_against"]).round(3)
+            out.loc[live, "win_prob"] = [
+                round(float(np.tril(np.outer(_poisson_pmf(a), _poisson_pmf(b)), -1).sum()), 3)
+                for a, b in zip(out.loc[live, "xg_for"], out.loc[live, "xg_against"])]
+            gd2 = out["xg_for"] - out["xg_against"]
+            out.loc[live, "fdr"] = (3 - (gd2[live] / MDR_STEP)).clip(1, 5).round(1)
+            out.loc[live, "rel_fdr"] = (3 - ((gd2[live] - gd_ref[live]) / MDR_STEP)).clip(1, 5).round(1)
+            rc = ref_c[live] if hasattr(ref_c, "__getitem__") and not np.isscalar(ref_c) else ref_c
+            out.loc[live, "cs_f"] = (1 + FIXTURE_DAMP * (out.loc[live, "cs_prob"] / rc - 1)).round(3)
     return out
 
 
-def team_fixtures_long(fixtures: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
+def fixtures_long(data: dict, next_gw: int | None = None) -> pd.DataFrame:
+    """The fixture table every view uses: team xG, ratings, derbies and weakened/strengthened opponents."""
+    if next_gw is None:
+        _, next_gw = gw_context(data["gameweeks"])
+    hist = data.get("player_gw_history")
+    return team_fixtures_long(with_team_xg(data["fixtures"], hist), data["teams"], team_absences(data, next_gw))
+
+
+def team_fixtures_long(fixtures: pd.DataFrame, teams: pd.DataFrame, absence: pd.DataFrame | None = None) -> pd.DataFrame:
     """One row per team per fixture, from that team's point of view."""
     short = teams.set_index("team_id")["short_name"]
     f = fixtures.dropna(subset=["gameweek"])
@@ -489,7 +652,7 @@ def team_fixtures_long(fixtures: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFr
     # Our own difficulty from the team-strength model (form, home/away); FPL's kept as fpl_fdr
     if {"team_h_score", "team_a_score", "kickoff_time"} <= set(fixtures.columns):
         ratings, mu = team_strength(fixtures, teams)
-        long = fixture_model(long, ratings, mu, derby_pairs(teams))
+        long = fixture_model(long, ratings, mu, derby_pairs(teams), absence)
     else:
         dp = derby_pairs(teams)
         long["derby"] = [dp.get(frozenset((a, b)), (0, ""))[1] for a, b in zip(long["team_id"], long["opp_id"])]
@@ -1454,7 +1617,7 @@ def pick_table(data: dict[str, pd.DataFrame], n: int, horizon: int) -> pd.DataFr
         season_mins=("minutes", "sum"),
         season_pts=("total_points", "sum"),
     ).reset_index()
-    fx = upcoming(team_fixtures_long(with_team_xg(data["fixtures"], data.get("player_gw_history")), teams), next_gw, horizon)
+    fx = upcoming(fixtures_long(data, next_gw), next_gw, horizon)
 
     df = (
         players[[

@@ -455,3 +455,26 @@ GW (7,911 player-GWs), plus daily snapshots from 7 Dec.
 - Falls: Barcola 43%, N.Jackson 25%, Rogers 23%.
 
 Information only; decisions unchanged. Track the hit rate against the snapshots (TODO).
+
+## 2026-12-14 · Weakened opponents (MODEL_VERSION 13)
+
+**Question:** do we account for an opponent missing key players (injuries, bans)? Before: no. Ratings only
+see absences after the matches are played.
+
+**Design checks (no double counting):**
+- Importance = share of the club's xG + xA in the same weighted matches as the ratings.
+- Penalty xG left out for the first-choice taker, since someone else takes them.
+- Only opponent-facing numbers change. References and the club's own ratings stay put.
+
+**Evidence (point-in-time GW7–14; regulars, ≥4 starts in 6, who didn't play counted as absent):**
+- Clubs missing 15%+ of their attack made 14% less xG than forecast; with ≥30% missing, 29% less (n=4).
+- Small absences (2–15%) ran *above* forecast (noise), so the threshold is 15%.
+- Team-xG error 0.682 → 0.670 (MSE). The threshold was chosen on the same weeks, so this is optimistic.
+- Player points: no measurable change (MAE 2.005 vs 2.008 for players facing a weakened club; corr +0.001).
+- Returns: none qualified in GW7–14 (short absences stay inside the ratings' matches).
+
+**Decision:** shipped (James's call) as logically sound and harmless, mainly for the ↓ fixture marker. Review
+after a few more GWs (TODO).
+
+**GW15 live:** SUN (Le Fée, Brobbey, Xhaka, Meunier out; attack −17%), LIV (−10%), FUL (−8%). E.g. NFO v SUN
+clean sheet 31% → 38%.
