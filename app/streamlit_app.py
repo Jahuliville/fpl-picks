@@ -5,6 +5,7 @@ Run locally from the repo root:  streamlit run app/streamlit_app.py
 
 import hmac
 import math
+import re
 import importlib
 from html import escape
 
@@ -40,10 +41,20 @@ POSITION_TITLES = {"GKP": "Goalkeepers", "DEF": "Defenders", "MID": "Midfielders
 CSS = f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;500;600&display=swap');
-[data-testid="stMainBlockContainer"], .block-container {{ max-width: 1280px; padding-top: 2rem; }}
+[data-testid="stMainBlockContainer"], .block-container {{ max-width: 1280px; padding-top: 4.25rem; }}
 .sr, .sr * {{ font-family: Inter, system-ui, sans-serif; color: {INK}; }}
 .sr-cond {{ font-family: 'Barlow Condensed', sans-serif !important; font-weight: 800; text-transform: uppercase; }}
 .sr-head {{ border-bottom: 4px solid {INK}; padding-bottom: 14px; margin-bottom: 8px; }}
+.sr-help-line {{ margin: 2px 0 8px; }}
+.sr-help {{ position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: help; outline: none;
+           font-size: 11px; color: {MUTED} !important; }}
+.sr-help-q {{ display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%;
+             border: 1px solid {MUTED}; font-size: 10px; font-weight: 700; line-height: 1; }}
+.sr-help-body {{ display: none; position: absolute; top: 20px; left: 0; z-index: 50; width: min(420px, 80vw);
+                background: {INK}; color: #F4F1EA !important; padding: 10px 12px; border-radius: 4px; font-size: 12px;
+                line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.25); max-height: 60vh; overflow-y: auto; }}
+.sr-help-body * {{ color: #F4F1EA !important; }}
+.sr-help:hover .sr-help-body, .sr-help:focus .sr-help-body, .sr-help:focus-within .sr-help-body {{ display: block; }}
 .sr-kicker {{ font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 4px; }}
 .sr-h1 {{ font-size: 88px; line-height: .9; margin: 0; }}
 .sr-h1 span {{ color: {ACCENT}; }}
@@ -221,7 +232,27 @@ def ordinal(n: int) -> str:
 
 
 # ------------------------------------------------------------------ html helpers
+HELP_RE = re.compile(r'<p class="sr-note sr-x"[^>]*>(.*?)</p>', re.S)
+
+
+def updated_label(run_utc) -> str:
+    """'14 Dec 09:20 UTC' from the extract's run time (as stored if it can't be read)."""
+    try:
+        return pd.to_datetime(run_utc, utc=True).strftime("%-d %b %H:%M UTC")
+    except Exception:
+        return str(run_utc or "n/a")
+
+
+def help_html(body: str) -> str:
+    """A compact "? How this works" line: the explanation shows on hover (desktop) or tap (mobile)."""
+    return (f'<div class="sr-help-line"><span class="sr-help" tabindex="0"><span class="sr-help-q">?</span>'
+            f'<span class="sr-help-label">How this works</span><span class="sr-help-body">{body}</span></span></div>')
+
+
 def html(s: str) -> None:
+    """Render Scout Report HTML. Explanatory notes (class sr-x) collapse to a "?" unless Show explanations is on."""
+    if not st.session_state.get("show_explain", False):
+        s = HELP_RE.sub(lambda m: help_html(m.group(1)), s)
     st.markdown(f'<div class="sr">{s}</div>', unsafe_allow_html=True)
 
 
@@ -530,7 +561,7 @@ def lineup_html(lu: dict) -> str:
         f'<table class="sr-tbl"><thead><tr><th></th><th>Player</th><th>Exp pts</th><th title="% of FPL managers who own him">Own</th><th style="text-align:left">Why</th></tr></thead>'
         f'<tbody>{opts}</tbody></table>'
         + "".join(f'<p class="sr-note"><strong>{n}</strong></p>' for n in notes)
-        + '<p class="sr-note">Expected points for this GW = each player\'s underlying points per game (model, form with best and worst '
+        + '<p class="sr-note sr-x">Expected points for this GW = each player\'s underlying points per game (model, form with best and worst '
         'GW dropped, season average; × how often he starts and his chance of playing) × this fixture for his position from the '
         'team-strength model (defenders and keepers on clean-sheet chance, attackers on the team\'s expected goals; doubles count '
         'twice, blanks zero). The captain\'s figure is doubled. Hover a player for the reasons. Bench order = best first, '
@@ -733,7 +764,7 @@ def blank_double_html(bd: dict) -> str:
         + table_html + uns_html
         + f'<ul class="sr-why" style="margin:8px 0 0 18px">{"".join(ev_lines)}</ul>'
         + f'<ul class="sr-why" style="margin:6px 0 0 18px">{"".join(cup_lines)}</ul>'
-        + '<p class="sr-note"><strong>Confirmed</strong> = FPL\'s own fixture list (green ×2 = double, red 0 = blank). '
+        + '<p class="sr-note sr-x"><strong>Confirmed</strong> = FPL\'s own fixture list (green ×2 = double, red 0 = blank). '
           '<strong>Predicted</strong> = chance the team\'s PL fixture is postponed because of a cup date that weekend '
           '(remaining places ÷ teams left in its round, equal odds; hover for the reason). Predicted doubles use the published '
           'forecast slots until FPL confirms the reschedule. "Your squad" = players affected; "likely" = expected number.</p>'
@@ -819,7 +850,7 @@ def strength_html(stn: pd.DataFrame) -> str:
                     f"<td>{(r.form_ppg if pd.notna(r.form_ppg) else 0):.1f}</td>"
                     + tone(r.att_H) + tone(r.att_A) + tone(r.def_H, False) + tone(r.def_A, False) + trend(r.team_id) + "</tr>")
     return (f'<table class="sr-tbl"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
-            f'<p class="sr-note">From this season\'s matches: attack = goals scored and defence = goals conceded ({picks.XG_WEIGHT:.0%} expected goals, '
+            f'<p class="sr-note sr-x">From this season\'s matches: attack = goals scored and defence = goals conceded ({picks.XG_WEIGHT:.0%} expected goals, '
             f'{1 - picks.XG_WEIGHT:.0%} actual goals, since xG is a better guide to what comes next), vs the league average '
             f'for that venue (1.00 = average; green = strong, red = weak; for defence lower is better). The last '
             f'{picks.RECENT_MATCHES} matches count {picks.RECENT_WEIGHT:g}× as much, and small samples are pulled towards the '
@@ -875,7 +906,7 @@ def candidates_html(rows, out_p) -> str:
         f'(projected pts/GW, highest first, including strong players ruled out by budget, club limit, flags or starts)</summary>'
         f'<div class="sr-grid-wrap"><table class="sr-tbl sr-cand" style="margin-top:6px"><thead><tr>{head}</tr></thead>'
         f'<tbody>{"".join(body)}</tbody></table></div>'
-        f'<p class="sr-note">Proj = projected pts/GW over the fixture horizon, cut for yellow-card ban risk (BAN % = chance of a ban '
+        f'<p class="sr-note sr-x">Proj = projected pts/GW over the fixture horizon, cut for yellow-card ban risk (BAN % = chance of a ban '
         f'within the horizon; the cut allows for who covers from your bench) · Model = underlying expected pts/match '
         f'(xG, xA, clean sheets, bonus, def con) · Form* = last {n} played GWs excl. best and worst · Season = pts/match.</p></details>'
     )
@@ -913,8 +944,9 @@ def scenarios_html(sc, out_name: str) -> str:
             f'(XI points per GW, captain included)</summary><div class="sr-grid-wrap">'
             f'<table class="sr-tbl" style="margin-top:6px"><thead><tr><th style="text-align:left">Scenario</th>{head}'
             f'<th>Total</th><th>Chance</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
-            f'<p class="sr-note">{summary} Each week re-picks your best XI and captain, so a ban is covered by whoever is '
-            f'actually best that week. Red = the week(s) he would miss. Expected = each scenario weighted by its chance.</p></details>')
+            f'<p class="sr-note">{summary}</p><p class="sr-note sr-x">Each week re-picks your best XI and captain, so a ban is '
+            f'covered by whoever is actually best that week. Red = the week(s) he would miss. Expected = each scenario weighted '
+            f'by its chance.</p></details>')
 
 
 VERDICT_STYLE = {"free": ("#1B7A3D", "USE A FREE TRANSFER"), "hit": ("#B8860B", f"WORTH A −{picks.HIT_PTS} HIT"),
@@ -1000,7 +1032,7 @@ def rec_card(s, out_p, in_p, verdict=None, alt_p=None, alt_note: str = "") -> st
 
 # ------------------------------------------------------------------ header + filters
 html(
-    f'<div class="sr-head"><p class="sr-kicker">FPL Picks · Scout report · refreshed {escape(str(meta.get("run_utc", "n/a")))} UTC</p>'
+    f'<div class="sr-head"><p class="sr-kicker">FPL Picks · Updated {escape(updated_label(meta.get("run_utc")))}</p>'
     f'<div class="sr-cond sr-h1">Gameweek <span>{next_gw}</span></div></div>'
 )
 
@@ -1026,6 +1058,8 @@ with f2:
         min_minutes = st.slider("Min minutes share", 0.0, 1.0, 0.5, 0.05)
         top_n = st.slider("Players per position", 3, 10, 5)
         only_available = st.toggle("Available only", value=True)
+        st.toggle("Show explanations", value=False, key="show_explain",
+                  help="Show every how-this-works note in full, instead of behind a ? (hover or tap).")
         use_cal = st.toggle("Calibrated points", value=True, key="use_cal",
                             help="Correct projections with what past gameweeks showed they're worth (see Debrief and LEARNING.md). "
                                  "Off = raw model, which overstates differences between players.")
@@ -1329,7 +1363,7 @@ with tab_picks:
     html(
         f'<div class="sr-cond sr-h2" style="margin-top:32px">Easiest runs · GW{next_gw}–{next_gw + horizon - 1}</div>'
         + fdr_grid_html(labels.head(6), fdr.head(6))
-        + '<p class="sr-note">CAPS = home · lower = away · DERBY = local derby (hover for which) · colour = difficulty 1 (easy) to 5 (hard), from our team-strength model (hover for expected goals, clean-sheet and win chance)</p>'
+        + '<p class="sr-note sr-x">CAPS = home · lower = away · DERBY = local derby (hover for which) · colour = difficulty 1 (easy) to 5 (hard), from our team-strength model (hover for expected goals, clean-sheet and win chance)</p>'
     )
 
     with st.expander("Full table"):
@@ -1354,7 +1388,7 @@ with tab_picks:
             },
         )
     html(
-        '<p class="sr-note">Score 0–100, percentile within position: form 35% · xGI/90 25% · '
+        '<p class="sr-note sr-x">Score 0–100, percentile within position: form 35% · xGI/90 25% · '
         'fixtures 25% · minutes 15%. Doubtful players scored at half.</p>'
     )
 
@@ -1474,7 +1508,7 @@ def compare_html(players: list, k: int) -> str:
     body.append(f'<tr><td style="text-align:left;vertical-align:top">Next {k} fixtures</td>{fx_row}</tr>')
     return (f'<div class="sr-grid-wrap"><table class="sr-tbl sr-cmp"><thead><tr>{head}</tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table></div>'
-            f'<p class="sr-note">Green = best of the players compared (lowest for cards, ban risk and goals conceded). '
+            f'<p class="sr-note sr-x">Green = best of the players compared (lowest for cards, ban risk and goals conceded). '
             f'Fixtures: CAPS = home, lower case = away. Hover a row name for what it measures and any fixture for expected goals, '
             f'clean-sheet and win chance. '
             f'The fixture window follows <em>Fixtures on cards</em> (3 / 5 / 10).</p>')
@@ -1501,7 +1535,7 @@ with tab_player:
     if chosen:
         html(compare_html(chosen, cards_k()))
     else:
-        html('<p class="sr-note">Pick players above, use <strong>Add my …s</strong> for your own, or press <strong>Compare</strong> on any card below.</p>')
+        html('<p class="sr-note sr-x">Pick players above, use <strong>Add my …s</strong> for your own, or press <strong>Compare</strong> on any card below.</p>')
 
     html('<div class="sr-cond sr-h2" style="margin-top:28px">Player finder</div>')
     f1, f2, f3, f4 = st.columns([2, 3, 2, 2], vertical_alignment="bottom")
@@ -1668,7 +1702,7 @@ with tab_fixtures:
         html(
             f'<div class="sr-cond sr-h2">Fixture difficulty · GW{next_gw}–{next_gw + horizon - 1}</div>'
             + fdr_grid_html(labels, fdr)
-            + '<p class="sr-note">Sorted easiest run first. Small number = league position. '
+            + '<p class="sr-note sr-x">Sorted easiest run first. Small number = league position. '
               '(H) home in CAPS · (A) away in lower case · "+" = double gameweek · — = blank.</p>'
         )
     with c_grid:
@@ -1684,7 +1718,7 @@ with tab_fixtures:
                 '<div class="sr-cond sr-h2" style="margin-top:28px">Cup & European games</div>'
                 '<table class="sr-tbl sr-cand"><thead><tr><th>Kick-off (UK)</th><th>Comp</th><th>Match</th><th>FPL window</th></tr></thead>'
                 f'<tbody>{rows_}</tbody></table>'
-                '<p class="sr-note">Upcoming cup and European matches for PL clubs (ESPN). FAC = FA Cup, CC = Carabao Cup, '
+                '<p class="sr-note sr-x">Upcoming cup and European matches for PL clubs (ESPN). FAC = FA Cup, CC = Carabao Cup, '
                 'UCL/UEL/UECL = Champions/Europa/Conference League. "FPL window" = the GW whose deadline it falls after. '
                 'Shown as "+CC QF" etc. in the grid above and on player cards (hover for details). Regular starters '
                 f'(starting {ROTATION_MIN_STARTS:.0%}+ of recent GWs) whose club plays before the GW{next_gw + 1} deadline get a '
@@ -1703,7 +1737,7 @@ with tab_fixtures:
         html(
             f'<div class="sr-cond sr-h2">Premier League table</div>'
             + standings_html(league)
-            + f'<p class="sr-note">Calculated from every finished match (including ones already played in the current GW). Form = last 5, oldest first (hover for score and opponent).</p>'
+            + f'<p class="sr-note sr-x">Calculated from every finished match (including ones already played in the current GW). Form = last 5, oldest first (hover for score and opponent).</p>'
         )
         html('<div class="sr-cond sr-h2" style="margin-top:28px">Team form &amp; strength</div>' + strength_html(strength))
         if strength_hist["gameweek"].nunique() >= 2:
@@ -1722,7 +1756,7 @@ with tab_fixtures:
             sh = sh[sh["team"].isin(pick_t)].pivot(index="gameweek", columns="team", values=colm)
             if len(sh.columns):
                 st.line_chart(sh, x_label="Gameweek", y_label=f"{measure} (1.00 = average)", height=320)
-            html('<p class="sr-note">Ratings as they stood after each gameweek, rebuilt from that point\'s results with the same '
+            html('<p class="sr-note sr-x">Ratings as they stood after each gameweek, rebuilt from that point\'s results with the same '
                  'model (recent matches weighted more), so the whole season is covered. Defaults to your squad\'s clubs.</p>')
 
 # ------------------------------------------------------------------ my squad
@@ -1788,7 +1822,7 @@ with tab_squad:
         f'<div><div class="sr-meta">Points hit</div><div class="sr-cond sr-stat-v" style="color:{hit_colour}">{"−" + str(hit) if hit else "0"}</div></div>'
         f'<div><div class="sr-meta">Avg score</div><div class="sr-cond sr-stat-v">{squad["score"].mean() if len(squad) else 0:.0f}</div></div>'
         '</div>'
-        '<p class="sr-note">*At current prices. FPL values your squad at selling prices (you keep only half of any rise), '
+        '<p class="sr-note sr-x">*At current prices. FPL values your squad at selling prices (you keep only half of any rise), '
         'so its figure can be a little lower. It doesn\'t matter if it\'s over £100m: only the bank limits transfers.</p>'
     )
 
@@ -1894,7 +1928,7 @@ with tab_squad:
         sugg, flagged = cached_suggestions(tuple(sorted(squad_ids)), float(bank), n, horizon, min_minutes)
         html(
             f'<div class="sr-cond sr-h2" style="margin-top:32px">Recommended transfers · GW{next_gw}</div>'
-            f'<p class="sr-note">Only players with a reason to sell are considered: injured or doubtful, few minutes, '
+            f'<p class="sr-note sr-x">Only players with a reason to sell are considered: injured or doubtful, few minutes, '
             f'poor form (under {picks.SELL["form_ppg"]:.1f} pts/GW or bottom {picks.SELL["form_pct"]:.0%} of regular starters) or a tough run of fixtures for their club (vs their usual opposition, since a club\'s own strength is already in its players\' numbers). '
             f'Each replacement is compared like for like with the player going out. Projected points blend an underlying model '
             f'(xG, xA, clean sheets, bonus, def con), recent form with the best and worst GW dropped (so one haul can\'t inflate it) '
@@ -1917,7 +1951,7 @@ with tab_squad:
                     f'<p class="sr-note" style="margin:6px 0"><strong>Roll your transfer this week:</strong> nothing beats what a banked free transfer is worth (~{picks.FT_VALUE:g} pts).</p>')
                  + (f'<p class="sr-note" style="margin:4px 0 0">Not worth a transfer this week: '
                     + ", ".join(escape(f"{r.out_name} → {ins(r)} ({r.real_total:+.1f})") for r in roll) + '.</p>' if roll else "")
-                 + f'<p class="sr-note" style="margin:4px 0 0">Realistic gain = projected gain (after yellow-card ban risk)'
+                 + f'<p class="sr-note sr-x" style="margin:4px 0 0">Realistic gain = projected gain (after yellow-card ban risk)'
                  + (f' for replacing a player who\'s out or not starting; {picks.UPGRADE_SHRINK:.0%} of it for upgrading one who\'s playing. '
                     if picks.UPGRADE_SHRINK < 1 else
                     ': in the back-test, calibrated gains have held up for replacements and upgrades alike (with "Calibrated points" on). ')
@@ -1949,7 +1983,7 @@ with tab_squad:
                 st.button(f"Try this swap {cost_txt}", key=f"swap_{r.out_id}_{r.in_id}", on_click=apply_swap,
                           args=(r.position, r.out_id, r.in_id, r.cost_change, r.out_name, r.in_name))
 
-        html('<p class="sr-note">One section per position. <strong>Needed</strong> = a player with a reason to sell; '
+        html('<p class="sr-note sr-x">One section per position. <strong>Needed</strong> = a player with a reason to sell; '
              '<strong>Optional</strong> = no one needs moving, but this upgrades your weakest projected player there. '
              'Each is a standalone single transfer ("bank after" assumes only that one). '
              '"Try this swap" changes My Squad here only, not in FPL.</p>')
@@ -1970,7 +2004,7 @@ with tab_squad:
         if not flagged.empty:
             html(
                 '<div class="sr-cond" style="font-size:22px;margin-top:24px">Watch list</div>'
-                '<p class="sr-note">Reasons to sell, but no clearly better replacement within your bank yet (or the best one is already recommended above).</p>'
+                '<p class="sr-note sr-x">Reasons to sell, but no clearly better replacement within your bank yet (or the best one is already recommended above).</p>'
                 + "".join(
                     f'<div class="sr-row"><div class="sr-body"><span class="sr-name">{escape(f.out_name)} '
                     f'<span class="sr-meta">({escape(f.out_team)}, {f.position})</span></span>'
@@ -2000,7 +2034,7 @@ with tab_chips:
         if "chips_used" not in st.session_state:
             st.session_state["chips_used"] = set(x for x in st.query_params.get("chips", "").split(",") if x)
         avail0 = picks.chips_available(played)
-        html('<p class="sr-note">Two sets of chips: the first must be used by the GW'
+        html('<p class="sr-note sr-x">Two sets of chips: the first must be used by the GW'
              f'{picks.HALF_SPLIT} deadline, the second from GW{picks.HALF_SPLIT + 1}. '
              + ("Chips you've played are read from FPL; tick any others you've used." if st.session_state.get("fpl_id")
                 else "Tick the chips you've already used (or import your team ID in My Squad to read them from FPL).") + '</p>')
@@ -2068,7 +2102,7 @@ with tab_chips:
                 '<div class="sr-grid-wrap"><table class="sr-tbl sr-cand"><thead><tr><th>GW</th><th>XI pts</th><th>Bench (BB)</th>'
                 '<th>Captain</th><th>Capt pts (TC)</th><th>Free Hit gain</th><th>Blanking</th><th>Doubling</th></tr></thead>'
                 f'<tbody>{body}</tbody></table></div>'
-                '<p class="sr-note">Expected points for your current 15: each player\'s underlying pts/GW × that GW\'s fixtures '
+                '<p class="sr-note sr-x">Expected points for your current 15: each player\'s underlying pts/GW × that GW\'s fixtures '
                 '(difficulty, confirmed blanks/doubles, predicted ones weighted by their chance). Bench Boost = bench points; '
                 'Triple Captain = captain points; Free Hit gain = how much the best one-week team your budget can buy beats yours '
                 '(worked out for forecast or confirmed blank/double weeks and a half\'s last 5 weeks; otherwise your XI\'s '
@@ -2129,7 +2163,7 @@ with tab_debrief:
             plans = data["predictions"]["plans"]
             src = data["predictions"]["players"].query("gameweek == @gw_d")["source"].iloc[0]
             html(f'<div class="sr-cond sr-h2">Debrief · GW{gw_d}</div>'
-                 f'<p class="sr-note">Predictions {"made live before the deadline" if src == "live" else "rebuilt by back-test from the data available before the deadline (no injury flags were recorded then, so only players who played are scored)"}.</p>')
+                 f'<p class="sr-note sr-x">Predictions {"made live before the deadline" if src == "live" else "rebuilt by back-test from the data available before the deadline (no injury flags were recorded then, so only players who played are scored)"}.</p>')
 
             # ---- your week
             my = data["my"]
@@ -2149,7 +2183,7 @@ with tab_debrief:
                 boxes.append(stat_box("Best possible", f"{wk['best_pts']:.0f}", f"captain {wk['best_captain']} {wk['best_captain_pts']:.0f}×2"))
                 boxes.append(stat_box("Bench points", f"{wk['bench_pts']:.0f}"))
                 html('<div class="sr-stat">' + "".join(boxes) + '</div>'
-                     '<p class="sr-note">All from your actual 15 that week. <strong>Our XI &amp; captain</strong> = what this app would have '
+                     '<p class="sr-note sr-x">All from your actual 15 that week. <strong>Our XI &amp; captain</strong> = what this app would have '
                      'started and captained on predicted points; <strong>best possible</strong> = the best valid XI and captain in hindsight. '
                      'Transfer hits not included except where shown.</p>')
 
@@ -2173,7 +2207,7 @@ with tab_debrief:
                 html('<p class="sr-note">No transfer suggestions stored for this gameweek (needs your team loaded).</p>')
             if len(yours):
                 html('<div class="sr-meta" style="margin-top:10px">What you did</div>' + tbl(yours, {k: v for k, v in cols_t.items() if k != "predicted_gain"}, left=("kind", "player_out", "player_in")))
-            html('<p class="sr-note">Actual points of the player in vs out, that gameweek and over every gameweek since (up to the '
+            html('<p class="sr-note sr-x">Actual points of the player in vs out, that gameweek and over every gameweek since (up to the '
                  '5-week horizon). One or two weeks is mostly luck; judge on the longer run.</p>')
 
             # ---- how close
@@ -2215,7 +2249,7 @@ with tab_debrief:
                         "team": ("Team", None), "opp": ("Opp", None), "venue": ("", None), "xg_for": ("Pred xG", "{:.2f}"),
                         "team_xg": ("Actual xG", "{:.2f}"), "goals": ("Goals", "{:.0f}"), "cs_prob": ("Pred CS", "{:.0%}"),
                         "cs": ("CS", "{:.0f}"), "win_prob": ("Pred win", "{:.0%}"), "win": ("Won", "{:.0f}")}, left=("team", "opp")))
-            html('<p class="sr-note">Player points are scored as <em>predicted points if he starts</em> vs what he got, for players who '
+            html('<p class="sr-note sr-x">Player points are scored as <em>predicted points if he starts</em> vs what he got, for players who '
                  'played 60+ minutes, so the chance of not playing (built into our projections) doesn\'t skew it. Absences are listed '
                  'separately (live weeks only). One gameweek is mostly noise: the season view below is what to judge the model on.</p>')
 
@@ -2255,7 +2289,7 @@ with tab_debrief:
                      + (tbl(bt2.assign(band=bt2["band"].astype(str)), {"band": ("Predicted gain/GW", None), "n": ("Suggestions", "{:.0f}"),
                             "pred": ("Avg predicted", "{:+.2f}"), "act": ("Avg actual", "{:+.2f}"), "won": ("Won", "{:.0%}")}, left=("band",))
                         if len(bt2) else "")
-                     + '<p class="sr-note">If low predicted-gain bands keep losing, the transfer threshold should rise; if they keep '
+                     + '<p class="sr-note sr-x">If low predicted-gain bands keep losing, the transfer threshold should rise; if they keep '
                        'winning, it can stay. Decided in LEARNING.md once there are enough suggestions.</p>')
             fnd = debrief.findings(by[by["gameweek"] <= gw_d], dd["by_pos"][dd["by_pos"]["gameweek"] <= gw_d],
                                    dd["teams"][dd["teams"]["gameweek"] <= gw_d] if len(dd["teams"]) else dd["teams"])
@@ -2268,7 +2302,7 @@ with tab_debrief:
                      + tbl(tu.assign(now=tu["current"].map({True: "current", False: ""})), {
                          "setting": ("Setting", None), "value": ("Value", None), "now": ("", None), "mae": ("Avg miss", "{:.3f}"),
                          "corr": ("Ranking", "{:.3f}"), "slope": ("Calibration", "{:.2f}"), "bias": ("Bias", "{:+.2f}")}, left=("setting", "value", "now"))
-                     + '<p class="sr-note">Lower average miss and higher ranking = better. Changes are proposed and agreed in '
+                     + '<p class="sr-note sr-x">Lower average miss and higher ranking = better. Changes are proposed and agreed in '
                        '<code>LEARNING.md</code>, never applied automatically, and only on several weeks of evidence.</p>')
 
 
@@ -2277,7 +2311,7 @@ CHIP_NAMES = {"wildcard": "Wildcard", "freehit": "Free Hit", "bboost": "Bench Bo
 
 with tab_ai:
     html('<div class="sr-cond sr-h2">AI Squad</div>'
-         '<p class="sr-note">What this app would have scored if you\'d followed its own advice all season: £100m at GW1, then '
+         '<p class="sr-note sr-x">What this app would have scored if you\'d followed its own advice all season: £100m at GW1, then '
          'every week the recommended transfers its free-transfer plan says to make, its best XI and captain, and chips when the '
          'Chips tab says so. Same FPL rules as you: 1 free transfer a week (rolls to 5), −4 hits, selling prices, '
          'max 3 per club, auto-subs, vice-captain cover. Just for fun.</p>')
@@ -2340,7 +2374,7 @@ with tab_ai:
             lu_ai = picks.gw_lineup(table[table["player_id"].isin(sq_ids)], long, bd, next_gw)
             if lu_ai:
                 html(lineup_html(lu_ai))
-            html('<p class="sr-note">Updated every extract run until the deadline, then frozen like yours.</p>')
+            html('<p class="sr-note sr-x">Updated every extract run until the deadline, then frozen like yours.</p>')
 
         # season so far
         html('<div class="sr-cond sr-h2" style="margin-top:24px">Season so far</div>')
@@ -2352,7 +2386,7 @@ with tab_ai:
             "gameweek": ("GW", "{:.0f}"), "ai": ("AI pts", "{:.0f}"), "yours": ("Your pts", "{:.0f}"),
             "predicted": ("AI predicted", "{:.0f}"), "captain": ("Captain", None), "chip": ("Chip", None),
             "hits": ("Hits", "{:.0f}"), "transfers": ("Transfers", None)}, left=("captain", "chip", "transfers")))
-        html('<p class="sr-note"><strong>How fair is it?</strong> GW1 has no match data yet, so it\'s picked on last season\'s '
+        html('<p class="sr-note sr-x"><strong>How fair is it?</strong> GW1 has no match data yet, so it\'s picked on last season\'s '
              'points per GW (price for players new to the league) and fixtures, and can start badly. Weeks before the AI went live were replayed with only what was known before each deadline, '
              'except injury flags (not recorded back then), so the AI couldn\'t see who was injured; from now on it sees the real '
              'flags. Points come from the same match data as yours. Details: <code>LOGIC.md</code>.</p>')
