@@ -115,6 +115,10 @@ CSS = f"""
 .sr-cuptag {{ display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid {INK}; border-radius: 3px; opacity: 1; vertical-align: 1px; }}
 .sr-tags {{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: -2px; }}
 .sr-tags .sr-rot, .sr-tags .sr-ban, .sr-tags .sr-cuptag, .sr-tags .sr-derby, .sr-tags .sr-esub, .sr-tags .sr-pen {{ margin-left: 0; }}
+.sr-wmark {{ display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; color: #fff !important; background: #1F5F8B; margin: 2px auto 0; width: fit-content; padding: 0 3px; border-radius: 2px; }}
+.sr-wmark.up {{ background: #A3172B; }}
+.sr-chip-fx .sr-wmark {{ display: inline-block; margin: 0 0 0 3px; vertical-align: 1px; }}
+.sr-fxgrid .sr-chip-fx .sr-wmark {{ display: block; margin: 1px auto 0; }}
 .sr-dmark {{ display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; color: #fff !important; background: #5B2A86; margin: 2px auto 0; width: fit-content; padding: 0 3px; border-radius: 2px; }}
 .sr-derby {{ display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #5B2A86; color: #fff !important; font-size: 10px; font-weight: 700; letter-spacing: .04em; cursor: help; }}
 .sr-cards {{ display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-size: 11px; font-weight: 700; cursor: help; }}
@@ -277,7 +281,8 @@ def absence_mark(d) -> tuple[str, str]:
     if m is None or pd.isna(m) or abs(m - 1) < 1e-9:
         return "", ""
     word = "WEAKENED" if m < 1 else "STRENGTHENED"
-    return ("↓" if m < 1 else "↑"), f"{word} opponent: {d.get('opp_absence', '')}"
+    flag = (f'<span class="sr-wmark">↓ WEAK</span>' if m < 1 else f'<span class="sr-wmark up">↑ BOOST</span>')
+    return flag, f"{word} opponent: {d.get('opp_absence', '')}"
 
 
 def dots(fixtures) -> str:
@@ -786,16 +791,19 @@ def blank_double_html(bd: dict) -> str:
 
 
 def _cell_tips():
-    tips, derbies = {}, set()
+    tips, derbies, weak = {}, set(), {}
     for r in long[~long["finished"]].itertuples():
         tips.setdefault((r.team_id, r.gameweek), []).append(fx_tip(r.label, r.fdr, r.gameweek, r.opp_id))
+        flag = absence_mark(fx_detail.get((int(r.gameweek), r.opp_id, r.label)))[0]
+        if flag:
+            weak[(r.team_id, r.gameweek)] = flag
         if getattr(r, "derby", ""):
             derbies.add((r.team_id, r.gameweek))
-    return tips, derbies
+    return tips, derbies, weak
 
 
 def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
-    cell_tips, derby_cells = _cell_tips()
+    cell_tips, derby_cells, weak_cells = _cell_tips()
     cols = len(labels.columns)
     parts = ['<span></span>'] + [f'<span class="sr-gw">GW{gw}</span>' for gw in labels.columns]
     for team in labels.index:
@@ -817,7 +825,7 @@ def fdr_grid_html(labels: pd.DataFrame, fdr: pd.DataFrame) -> str:
                 tip = " | ".join(cell_tips.get((tid, gw), []))
                 dmark = '<span class="sr-dmark">DERBY</span>' if (tid, gw) in derby_cells else ""
                 parts.append(f'<span class="sr-cell" style="background:{bg};color:{fg}" title="{escape(tip, quote=True)}">'
-                             f'{escape(labels.loc[team, gw])}{dmark}{cup_html}</span>')
+                             f'{escape(labels.loc[team, gw])}{dmark}{weak_cells.get((tid, gw), "")}{cup_html}</span>')
     return (
         f'<div class="sr-grid-wrap"><div class="sr-grid" style="grid-template-columns:96px repeat({cols}, minmax(0,1fr))">'
         f'{"".join(parts)}</div></div>'
@@ -1377,7 +1385,7 @@ with tab_picks:
     html(
         f'<div class="sr-cond sr-h2" style="margin-top:32px">Easiest runs · GW{next_gw}–{next_gw + horizon - 1}</div>'
         + fdr_grid_html(labels.head(6), fdr.head(6))
-        + '<p class="sr-note sr-x">CAPS = home · lower = away · DERBY = local derby (hover for which) · colour = difficulty 1 (easy) to 5 (hard), from our team-strength model (hover for expected goals, clean-sheet and win chance)</p>'
+        + '<p class="sr-note sr-x">CAPS = home · lower = away · DERBY = local derby (hover for which) · ↓ WEAK / ↑ BOOST = opponent missing key attackers / getting them back (hover for who) · colour = difficulty 1 (easy) to 5 (hard), from our team-strength model (hover for expected goals, clean-sheet and win chance)</p>'
     )
 
     with st.expander("Full table"):
