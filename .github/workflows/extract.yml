@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20   # enough history to rebase onto commits pushed while this run was going
 
       - uses: actions/setup-python@v5
         with:
@@ -42,4 +44,12 @@ jobs:
             exit 0
           fi
           git commit -m "data: FPL extract $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push
+          # Someone (you, or a manual run) may have pushed while this ran: rebase onto it and retry.
+          # This commit only touches data/, so your code changes merge cleanly; if a data file was
+          # changed on both sides, this run's (fresher) copy wins (-X theirs = the commit being replayed).
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push && exit 0
+            git rebase --abort 2>/dev/null || true
+            echo "Push attempt $i failed, retrying in 15s"; sleep 15
+          done
+          exit 1

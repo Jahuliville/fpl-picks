@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Extract push race fixed**: a run that overlaps your push now rebases onto it and retries instead of failing (2026-12-15 13:55 run was rejected). *(2026-12-15)*
+
 - [x] **Debrief bias after calibration**: bias tile, by-position table, season chart and Patterns now judge calibrated numbers (raw alongside); fixtures compared with the 70% xG + 30% goals mix the model predicts. Display only. *(2026-12-15)*
 
 - [x] **Weakened opponents**: opponents missing 15%+ of their attack (injuries, bans, doubts) lower your xG against / raise clean-sheet chance; returns count as gains; ↓/↑ on fixture chips with who's missing. `MODEL_VERSION` 13. *(2026-12-14)*
@@ -126,6 +128,7 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Next ideas
 
+- [ ] **Scheduled runs unreliable** (1–2 a day instead of 4): consider an external trigger (e.g. a free cron service calling `workflow_dispatch`) or an hourly schedule that skips when nothing changed.
 - [ ] Re-check with live weeks (LEARNING.md): `UPGRADE_SHRINK` (1.0 since v8), `FT_VALUE` (a week's best upgrade earned median +4 over its horizon in v8, so 1.5 may be low), `FIXTURE_DAMP`, return cut, start correction, transfer thresholds.
 - [ ] After the v10 deploy: King → Rudoni **or** Szoboszlai shows both cards; try each swap and revert. Check three cards fit your screen (they stack on narrow ones). Track Rudoni vs Szoboszlai in Debrief over GW15–19 as a live test of relative vs absolute fixtures.
 - [ ] Team value: the leader gained £4.9m by GW14 (the AI £0.6m). A price-change signal (net transfers) could time buys before rises.

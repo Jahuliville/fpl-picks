@@ -14,7 +14,7 @@ FPL public API ──► GitHub Actions (scheduled) ──► extract/fpl_extrac
 ```
 
 - **Source:** public FPL API (`https://fantasy.premierleague.com/api/`), no auth required.
-- **Extract:** Python script, full refresh each run (overwrite). Scheduled every 6 hours (00:17, 06:17, 12:17, 18:17 UTC; GitHub often starts late) (GitHub can delay scheduled runs by a few hours) and runnable on demand from the Actions tab. Current-season history is rebuilt from the API every time, so no snapshotting is needed.
+- **Extract:** Python script, full refresh each run (overwrite). Scheduled every 6 hours (00:17, 06:17, 12:17, 18:17 UTC; GitHub can start them hours late or skip them) and runnable on demand from the Actions tab. Runs never overlap (`concurrency`), and if anything was pushed while a run was going, it rebases its data commit onto that and retries (up to 3×); a data file changed on both sides keeps the run's fresher copy. Your code pushes are untouched, since the run only commits `data/`. Current-season history is rebuilt from the API every time, so no snapshotting is needed.
 - **Storage:** Parquet files in `data/`, committed to the (private) repo.
 - **App:** Streamlit, reads `data/` directly.
 
