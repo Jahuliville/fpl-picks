@@ -478,3 +478,28 @@ after a few more GWs (TODO).
 
 **GW15 live:** SUN (Le Fée, Brobbey, Xhaka, Meunier out; attack −17%), LIV (−10%), FUL (−8%). E.g. NFO v SUN
 clean sheet 31% → 38%.
+
+## 2026-12-15 · "Under-predicted 5 GWs running": raw, already corrected
+
+**Question:** the GW15 debrief said points were under-predicted in each of the last 5 GWs (+0.35/player) and
+team xG by 0.20 per side. Is the model missing a drift?
+
+**Finding: no.**
+- The debrief scored the *raw* model. Raw bias has been +0.2 to +0.6 every week since GW3, with no drift.
+- The calibration intercept (~2.1) absorbs it. Put through the calibration the app had before each deadline,
+  bias GW12–15 was −0.14, −0.08, −0.02, +0.06.
+- Team xG: the model predicts 70% xG + 30% goals, and goals have run below xG this season (1.37 v 1.51 per
+  side). Against that mix the gap is smaller (0.15 over GW11–15). Goals GW11–15 were 1.46 v 1.42 predicted;
+  clean sheets 26.0% v 26.6%.
+
+**Watching (no change):**
+- FWD calibrated bias since its own line (GW12): −0.07, −0.34, +0.14, +1.55 (N.Jackson 20). About 40 matches.
+- Clean-sheet probabilities are over-confident at both ends (<15% predicted: 32% kept; 35–50%: 21%; 260
+  team-matches). A separate CS calibration would double-count: the DEF/GKP calibration lines (slopes 0.51 /
+  0.41) already shrink CS-driven points.
+- Actual xG above forecast every week since GW10; RECENT_WEIGHT 1–3 back-tests the same, so no change.
+
+**Changed (display only):** bias after calibration (tile, by position, chart, Patterns); fixtures table
+compares with the 70/30 mix. Calibration fit verified identical (GW16: 2.072 + 0.491 × predicted, n 1,698).
+No MODEL_VERSION bump.
+

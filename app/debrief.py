@@ -267,6 +267,30 @@ def player_accuracy(pred: pd.DataFrame, history: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
+def add_calibrated(acc: pd.DataFrame) -> pd.DataFrame:
+    """Display only: adds pts_cal / error_cal = each GW's predictions through the calibration the app had before
+    that deadline (fitted on GW3 .. GW-1 by learned_calibration, same rules as picks.set_calibration: enough
+    starts, usable slope, a position's own line where it has one). NaN where there was no calibration yet.
+    pts_gw / error (raw) are untouched: calibration and tuning keep learning from those."""
+    if acc.empty:
+        return acc
+    out = acc.copy()
+    out["pts_cal"] = np.nan
+    ok = lambda c: c is not None and pd.notna(c.get("slope")) and picks.MIN_CAL_SLOPE <= c["slope"] <= 1.5
+    for gw in sorted(out["gameweek"].unique()):
+        cal = learned_calibration(acc, int(gw))
+        if cal["n"] < MIN_CAL_STARTS or not ok(cal):
+            continue
+        rows = out["gameweek"] == gw
+        for pos in out.loc[rows, "position"].unique():
+            c = cal["by_pos"].get(str(pos))
+            c = c if ok(c) else cal
+            m = rows & (out["position"] == pos)
+            out.loc[m, "pts_cal"] = c["intercept"] + c["slope"] * out.loc[m, "pts_gw"]
+    out["error_cal"] = out["actual"] - out["pts_cal"]
+    return out
+
+
 def absences(pred: pd.DataFrame, history: pd.DataFrame, min_pts: float = 3.0) -> pd.DataFrame:
     """Live predictions only (back-tested weeks had no injury flags): players we expected to play (3+
     predicted points) who didn't play at all."""
@@ -283,8 +307,10 @@ def summarise(acc: pd.DataFrame, by: list[str]) -> pd.DataFrame:
     """MAE, bias (actual - predicted; + = we under-predicted), correlation and count per group."""
     def f(g):
         corr = np.corrcoef(g["pts_gw"], g["actual"])[0, 1] if len(g) > 2 and g["pts_gw"].std() > 0 else np.nan
+        cal = g["error_cal"] if "error_cal" in g.columns else pd.Series(dtype=float)
         return pd.Series({"players": len(g), "mae": g["error"].abs().mean(), "bias": g["error"].mean(),
-                          "corr": corr, "pred_avg": g["pts_gw"].mean(), "act_avg": g["actual"].mean()})
+                          "corr": corr, "pred_avg": g["pts_gw"].mean(), "act_avg": g["actual"].mean(),
+                          "bias_cal": cal.mean() if cal.notna().any() else np.nan})
     return acc.groupby(by).apply(f, include_groups=False).reset_index()
 
 
@@ -303,6 +329,8 @@ def team_accuracy(teams_pred: pd.DataFrame, fixtures: pd.DataFrame, history: pd.
     act = pd.DataFrame(rows)
     m = teams_pred.merge(act, on=["gameweek", "team_id", "opp_id"], how="inner")
     m["cs"] = (m["conceded"] == 0).astype(int)
+    # what the ratings (and so xg_for) are built on: XG_WEIGHT x team xG + the rest actual goals
+    m["team_mix"] = (picks.XG_WEIGHT * m["team_xg"] + (1 - picks.XG_WEIGHT) * m["goals"]).fillna(m["goals"])
     m["win"] = (m["goals"] > m["conceded"]).astype(int)
     m["cs_brier"] = (m["cs_prob"] - m["cs"]) ** 2
     m["win_brier"] = (m["win_prob"] - m["win"]) ** 2
@@ -425,17 +453,22 @@ def findings(season: pd.DataFrame, pos: pd.DataFrame, team: pd.DataFrame, recent
     if season.empty:
         return out
     last = season.sort_values("gameweek").tail(recent)
+    # judge the numbers the app actually uses: calibrated, where every one of these GWs had a calibration
+    col = "bias_cal" if "bias_cal" in last.columns and last["bias_cal"].notna().all() else "bias"
+    what = "after calibration" if col == "bias_cal" else "raw model"
     if len(last) >= 3:
-        b = last["bias"]
+        b = last[col]
         if (b > 0).all() or (b < 0).all():
-            out.append(f"Points are {'under' if b.mean() > 0 else 'over'}-predicted in each of the last {len(last)} GWs "
+            out.append(f"Points are {'under' if b.mean() > 0 else 'over'}-predicted ({what}) in each of the last {len(last)} GWs "
                        f"(by {abs(b.mean()):.2f} pts per player on average).")
     if not pos.empty:
         p = pos[pos["gameweek"].isin(last["gameweek"])]
+        pcol = col if col in p.columns and p[col].notna().all() else "bias"
         for position, g in p.groupby("position"):
-            if len(g) >= 3 and ((g["bias"] > 0.4).all() or (g["bias"] < -0.4).all()):
-                out.append(f"{position}s are consistently {'under' if g['bias'].mean() > 0 else 'over'}-predicted "
-                           f"(by {abs(g['bias'].mean()):.2f} pts over the last {len(g)} GWs).")
+            if len(g) >= 3 and ((g[pcol] > 0.4).all() or (g[pcol] < -0.4).all()):
+                out.append(f"{position}s are consistently {'under' if g[pcol].mean() > 0 else 'over'}-predicted "
+                           f"({'after calibration' if pcol == 'bias_cal' else 'raw model'}; "
+                           f"by {abs(g[pcol].mean()):.2f} pts over the last {len(g)} GWs).")
     if not team.empty and "cs_prob" in team.columns:
         t = team[team["gameweek"].isin(last["gameweek"])]
         if len(t) >= 30:
@@ -443,11 +476,13 @@ def findings(season: pd.DataFrame, pos: pd.DataFrame, team: pd.DataFrame, recent
             if abs(pred - act) >= 0.07:
                 out.append(f"Clean sheets: predicted {pred:.0%} on average vs {act:.0%} actual over the last {len(last)} GWs "
                            f"({'too optimistic' if pred > act else 'too cautious'}).")
-            xg = t.dropna(subset=["team_xg"])
+            # like for like: the model predicts the xG/goals mix its ratings are built on, not xG alone
+            xg = t.dropna(subset=["team_mix"]) if "team_mix" in t.columns else t.iloc[0:0]
             if len(xg) >= 30:
-                bias = (xg["team_xg"] - xg["xg_for"]).mean()
+                bias = (xg["team_mix"] - xg["xg_for"]).mean()
                 if abs(bias) >= 0.15:
-                    out.append(f"Team xG is {'under' if bias > 0 else 'over'}-predicted by {abs(bias):.2f} per side per match.")
+                    out.append(f"Team scoring ({picks.XG_WEIGHT:.0%} xG + {1 - picks.XG_WEIGHT:.0%} goals, what the model "
+                               f"predicts) is {'under' if bias > 0 else 'over'}-predicted by {abs(bias):.2f} per side per match.")
     return out
 
 

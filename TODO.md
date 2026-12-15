@@ -4,6 +4,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 
 ## Done
 
+- [x] **Debrief bias after calibration**: bias tile, by-position table, season chart and Patterns now judge calibrated numbers (raw alongside); fixtures compared with the 70% xG + 30% goals mix the model predicts. Display only. *(2026-12-15)*
+
 - [x] **Weakened opponents**: opponents missing 15%+ of their attack (injuries, bans, doubts) lower your xG against / raise clean-sheet chance; returns count as gains; ↓/↑ on fixture chips with who's missing. `MODEL_VERSION` 13. *(2026-12-14)*
 
 - [x] **Price-change watch**: rise/fall chance by the next deadline (net transfers, absolute and per owner; refitted each run), tags on cards, My Squad line, Why-buy note. *(2026-12-09)*
@@ -95,6 +97,8 @@ Maintained alongside the code. Newest decisions at the top of each section.
 - [ ] Re-plan chips when FPL confirms blanks/doubles (Carabao Cup final, FA Cup QF/SF); forecasts now: blank GW30/33, double GW32/35.
 
 ## To check (after deploy)
+
+- [ ] **FWD calibration & clean-sheet confidence** (from 2026-12-15 review): after GW18, check FWD calibrated bias (own line since GW12) and CS probability bands. Any fix must not double-count the DEF/GKP calibration lines.
 
 - [ ] **Weakened opponents, review after GW18**: for fixtures marked ↓, compare the opponent's actual xG with the model's (adjusted vs unadjusted) and defenders'/keepers' points vs projection. Keep only if the adjusted numbers are closer; refit `ABSENCE_CARRY` / `ABSENCE_MIN` with the extra weeks (and test returns once any qualify).
 

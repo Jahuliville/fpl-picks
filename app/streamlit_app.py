@@ -2145,7 +2145,7 @@ def debrief_data(version: str):
     if pr["players"].empty:
         return None
     hist = data["player_gw_history"]
-    acc = debrief.player_accuracy(pr["players"], hist)
+    acc = debrief.add_calibrated(debrief.player_accuracy(pr["players"], hist))   # + calibrated columns (display only)
     teams_acc = debrief.team_accuracy(pr["teams"], data["fixtures"], hist) if not pr["teams"].empty else pd.DataFrame()
     return {"acc": acc, "teams": teams_acc,
             "by_gw": debrief.summarise(acc, ["gameweek"]) if len(acc) else pd.DataFrame(),
@@ -2240,13 +2240,15 @@ with tab_debrief:
             html('<div class="sr-stat">'
                  + stat_box("Players scored", f"{int(g_row['players'])}", "played 60+ mins")
                  + stat_box("Average miss", f"{g_row['mae']:.2f}", "pts per player")
-                 + stat_box("Bias", f"{g_row['bias']:+.2f}", "+ = we were too low")
+                 + (stat_box("Bias", f"{g_row['bias_cal']:+.2f}", f"after calibration · raw {g_row['bias']:+.2f} · + = too low")
+                    if pd.notna(g_row.get("bias_cal", float("nan"))) else stat_box("Bias", f"{g_row['bias']:+.2f}", "+ = we were too low"))
                  + stat_box("Ranking", f"{g_row['corr']:.2f}", "correlation, 1 = perfect")
                  + '</div>')
             pos = dd["by_pos"].query("gameweek == @gw_d")
             html('<div class="sr-meta" style="margin-top:8px">By position</div>' + tbl(pos, {
                 "position": ("Position", None), "players": ("Players", "{:.0f}"), "pred_avg": ("Predicted", "{:.2f}"),
-                "act_avg": ("Actual", "{:.2f}"), "mae": ("Avg miss", "{:.2f}"), "bias": ("Bias", "{:+.2f}"), "corr": ("Ranking", "{:.2f}")}, left=("position",)))
+                "act_avg": ("Actual", "{:.2f}"), "mae": ("Avg miss", "{:.2f}"), "bias": ("Bias (raw)", "{:+.2f}"), "bias_cal": ("Bias (calibrated)", "{:+.2f}"),
+                "corr": ("Ranking", "{:.2f}")}, left=("position",)))
             reg = a_gw[a_gw["minutes_share"] >= 0.8]
             c1, c2 = st.columns(2, gap="large")
             miss_cols = {"web_name": ("Player", None), "team": ("Team", None), "pts_gw": ("Predicted", "{:.1f}"),
@@ -2269,18 +2271,23 @@ with tab_debrief:
                 html('<div class="sr-meta" style="margin-top:10px">Fixtures: predicted vs actual</div>' + tbl(
                     ta_gw.sort_values("xg_for", ascending=False), {
                         "team": ("Team", None), "opp": ("Opp", None), "venue": ("", None), "xg_for": ("Pred xG", "{:.2f}"),
-                        "team_xg": ("Actual xG", "{:.2f}"), "goals": ("Goals", "{:.0f}"), "cs_prob": ("Pred CS", "{:.0%}"),
+                        "team_xg": ("Actual xG", "{:.2f}"), "team_mix": ("Actual mix", "{:.2f}"), "goals": ("Goals", "{:.0f}"), "cs_prob": ("Pred CS", "{:.0%}"),
                         "cs": ("CS", "{:.0f}"), "win_prob": ("Pred win", "{:.0%}"), "win": ("Won", "{:.0f}")}, left=("team", "opp")))
             html('<p class="sr-note sr-x">Player points are scored as <em>predicted points if he starts</em> vs what he got, for players who '
                  'played 60+ minutes, so the chance of not playing (built into our projections) doesn\'t skew it. Absences are listed '
-                 'separately (live weeks only). One gameweek is mostly noise: the season view below is what to judge the model on.</p>')
+                 'separately (live weeks only). One gameweek is mostly noise: the season view below is what to judge the model on. '
+                 '<strong>Bias after calibration</strong> is what matters: the app decides on calibrated numbers (the line fitted on '
+                 'earlier GWs only, as it stood before that deadline); the raw model runs low every week by design and calibration '
+                 'corrects it. Average miss, ranking, the miss lists and the position averages are raw. <strong>Actual mix</strong> = '
+                 f'{picks.XG_WEIGHT:.0%} actual xG + {1 - picks.XG_WEIGHT:.0%} goals, the same basis as Pred xG (the team ratings use that mix).</p>')
 
             # ---- season & learning
             html('<div class="sr-cond sr-h2" style="margin-top:28px">Season &amp; learning</div>')
             by = dd["by_gw"].sort_values("gameweek")
             by = by[by["gameweek"].isin(done)]
             if len(by) >= 2:
-                ch = by.set_index("gameweek")[["mae", "bias", "corr"]].rename(columns={"mae": "Average miss", "bias": "Bias", "corr": "Ranking"})
+                ch = by.set_index("gameweek")[["mae", "bias", "bias_cal", "corr"]].rename(
+                    columns={"mae": "Average miss", "bias": "Bias (raw)", "bias_cal": "Bias (calibrated)", "corr": "Ranking"})
                 st.line_chart(ch, height=240, x_label="Gameweek")
             cal = debrief.learned_calibration(acc, gw_d + 1)
             if pd.notna(cal["slope"]):

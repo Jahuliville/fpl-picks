@@ -172,6 +172,9 @@ transfer decision: it's about team value, not points.
   daily snapshots).
 - Scoring compares predicted points *if he starts* with actual points for players who played 60+, which is
   like for like. Absences are scored separately.
+- Bias is judged **after calibration** (each GW through the calibration fitted on earlier GWs only), as the
+  app decides on calibrated numbers; raw bias is shown too. Team forecasts are compared with the same
+  70% xG + 30% goals mix the ratings predict, not xG alone.
 - Each new GW: calibration refits, alternative settings are back-tested (`TUNING_GRID`), and suggestions
   are tracked (realistic vs actual). Nothing changes automatically: decisions go in `LEARNING.md`, and
   `MODEL_VERSION` rebuilds back-tested files when the logic changes.
