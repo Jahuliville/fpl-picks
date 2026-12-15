@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-14T14:01:43+00:00",
+  "run_utc": "2026-12-15T13:00:18+00:00",
   "current_gameweek": 15,
   "row_counts": {
     "players": 683,
@@ -26,32 +26,18 @@
     "my_transfers": 23,
     "my_chips": 3,
     "rival_history": 15,
-    "predictions_backtest_gws": [
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8,
-      9,
-      10,
-      11,
-      12,
-      13,
-      14
-    ],
+    "predictions_backtest_gws": [],
     "predictions_live_gw": 16,
-    "tuned_through_gw": null,
+    "tuned_through_gw": 15,
     "ai_squad_gws": [
       16
     ],
     "player_snapshot": 683,
     "months_rolled": 0,
     "daily_files_removed": 0,
-    "csv_written": 53,
+    "csv_written": 54,
     "csv_skipped": 0,
     "csv_removed": 0
   },
-  "duration_s": 79.3
+  "duration_s": 271.5
 }

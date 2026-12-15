@@ -3,15 +3,15 @@
   "source": "live",
   "model_version": 13,
   "calibration": {
-    "slope": 0.4792116856162771,
-    "intercept": 2.1167164040950364,
-    "n": 1687,
+    "slope": 0.4909624122589782,
+    "intercept": 2.0719388348369963,
+    "n": 1698,
     "through_gw": 15,
     "by_pos": {
       "DEF": {
-        "slope": 0.498503161873967,
-        "intercept": 2.0381037731034923,
-        "n": 647
+        "slope": 0.5099049699982949,
+        "intercept": 2.001463560277274,
+        "n": 651
       },
       "FWD": {
         "slope": 0.5280322058148322,
@@ -19,36 +19,36 @@
         "n": 143
       },
       "GKP": {
-        "slope": 0.3614495449359813,
-        "intercept": 2.3505570788709025,
-        "n": 226
+        "slope": 0.40895676534748293,
+        "intercept": 2.18981933928089,
+        "n": 228
       },
       "MID": {
-        "slope": 0.37483285879412626,
-        "intercept": 2.4739415333611663,
-        "n": 671
+        "slope": 0.3828061198268466,
+        "intercept": 2.4349886238545717,
+        "n": 676
       }
     }
   },
   "squad": [
     572,
-    112,
+    8,
     504,
     449,
-    368,
     366,
+    368,
     453,
     124,
     79,
-    411,
     166,
+    411,
     1,
-    8,
+    112,
     40,
     330
   ],
   "xi": [
-    1,
+    572,
     504,
     449,
     330,
@@ -62,36 +62,36 @@
   ],
   "bench": [
     40,
-    112,
     8,
-    572
+    112,
+    1
   ],
   "captain": 411,
   "vice": 79,
-  "xi_pts": 53.9,
+  "xi_pts": 54.6,
   "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
-      "out": 8,
-      "in": 334,
-      "gain": 1.58,
-      "real_gain": 1.58,
-      "replacing": false,
-      "out_name": "Calafiori",
-      "in_name": "Muharemovi\u0107",
-      "alt_in": 539
+      "out": 112,
+      "in": 279,
+      "gain": 2.17,
+      "real_gain": 2.17,
+      "replacing": true,
+      "out_name": "Van Hecke",
+      "in_name": "Ajayi",
+      "alt_in": 586
     },
     {
       "kind": "needed",
-      "out": 1,
-      "in": 109,
-      "gain": 0.45,
-      "real_gain": 0.45,
+      "out": 8,
+      "in": 334,
+      "gain": 1.66,
+      "real_gain": 1.66,
       "replacing": false,
-      "out_name": "Raya",
-      "in_name": "Verbruggen",
-      "alt_in": null
+      "out_name": "Calafiori",
+      "in_name": "Muharemovi\u0107",
+      "alt_in": 586
     }
   ]
 }

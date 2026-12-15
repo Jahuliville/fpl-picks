@@ -4,22 +4,22 @@
  "ai_version": 4,
  "transfers": [
   {
-   "out": 572,
-   "in": 250,
-   "out_name": "Tzolakis",
-   "in_name": "Leno"
+   "out": 109,
+   "in": 496,
+   "out_name": "Verbruggen",
+   "in_name": "Kinsky"
   },
   {
    "out": 173,
-   "in": 539,
+   "in": 115,
    "out_name": "Thomas",
-   "in_name": "O'Nien"
+   "in_name": "De Cuyper"
   },
   {
    "out": 279,
-   "in": 115,
+   "in": 598,
    "out_name": "Ajayi",
-   "in_name": "De Cuyper"
+   "in_name": "Elvedi"
   },
   {
    "out": 277,
@@ -35,21 +35,21 @@
   },
   {
    "out": 68,
-   "in": 100,
+   "in": 243,
    "out_name": "Tavernier",
-   "in_name": "Carvalho"
+   "in_name": "Alcaraz"
   },
   {
    "out": 127,
-   "in": 47,
+   "in": 213,
    "out_name": "Gomez",
-   "in_name": "Kamara"
+   "in_name": "Lerma"
   },
   {
    "out": 453,
-   "in": 218,
+   "in": 46,
    "out_name": "Barnes",
-   "in_name": "Doucour\u00e9"
+   "in_name": "Barkley"
   },
   {
    "out": 166,
@@ -61,7 +61,7 @@
  "hits": 0,
  "chip": "freehit",
  "ft_before": 1,
- "chip_why": "a one-week team gains 2.7 pts on yours. Expires after GW19: use it or lose it",
+ "chip_why": "a one-week team gains 2.0 pts on yours. Expires after GW19: use it or lose it",
  "squad_kept": {
   "173": 4.0,
   "411": 15.5,
@@ -81,12 +81,12 @@
  },
  "bank_kept": 5.5,
  "xi": [
-  109,
-  115,
+  572,
   60,
+  115,
   566,
-  539,
   334,
+  598,
   124,
   366,
   411,
@@ -94,32 +94,32 @@
   79
  ],
  "bench": [
-  47,
-  100,
-  218,
-  250
+  213,
+  46,
+  243,
+  496
  ],
  "captain": 411,
  "vice": 346,
- "predicted": 58.3,
+ "predicted": 58.5,
  "squad": {
   "366": 7.3,
-  "539": 3.9,
   "115": 5.7,
   "124": 5.9,
-  "109": 4.5,
+  "598": 4.5,
   "346": 6.3,
-  "334": 5.3,
-  "411": 15.5,
   "60": 5.7,
+  "334": 5.4,
   "566": 5.2,
-  "100": 5.0,
+  "411": 15.5,
+  "572": 4.6,
+  "496": 4.5,
   "79": 6.7,
-  "47": 5.0,
-  "250": 4.5,
-  "218": 4.7
+  "243": 4.7,
+  "213": 4.8,
+  "46": 4.8
  },
- "bank": 8.8,
+ "bank": 8.6,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
