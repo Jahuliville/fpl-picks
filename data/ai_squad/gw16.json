@@ -5,9 +5,9 @@
  "transfers": [
   {
    "out": 109,
-   "in": 564,
+   "in": 250,
    "out_name": "Verbruggen",
-   "in_name": "Scherpen"
+   "in_name": "Leno"
   },
   {
    "out": 173,
@@ -35,21 +35,21 @@
   },
   {
    "out": 68,
-   "in": 456,
+   "in": 98,
    "out_name": "Tavernier",
-   "in_name": "J.Ramsey"
+   "in_name": "Janelt"
   },
   {
    "out": 127,
-   "in": 47,
+   "in": 265,
    "out_name": "Gomez",
-   "in_name": "Kamara"
+   "in_name": "Berge"
   },
   {
    "out": 453,
-   "in": 184,
+   "in": 434,
    "out_name": "Barnes",
-   "in_name": "Grimes"
+   "in_name": "J.Fletcher"
   },
   {
    "out": 166,
@@ -94,10 +94,10 @@
   79
  ],
  "bench": [
-  456,
-  47,
-  184,
-  564
+  98,
+  265,
+  434,
+  250
  ],
  "captain": 411,
  "vice": 346,
@@ -113,13 +113,13 @@
   "566": 5.2,
   "411": 15.5,
   "572": 4.6,
+  "98": 5.0,
   "79": 6.7,
-  "456": 4.8,
-  "47": 5.0,
-  "184": 4.7,
-  "564": 4.3
+  "265": 4.8,
+  "250": 4.5,
+  "434": 4.8
  },
- "bank": 8.6,
+ "bank": 8.3,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
