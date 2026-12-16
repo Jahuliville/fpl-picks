@@ -5,9 +5,9 @@
  "transfers": [
   {
    "out": 109,
-   "in": 496,
+   "in": 564,
    "out_name": "Verbruggen",
-   "in_name": "Kinsky"
+   "in_name": "Scherpen"
   },
   {
    "out": 173,
@@ -35,21 +35,21 @@
   },
   {
    "out": 68,
-   "in": 243,
+   "in": 456,
    "out_name": "Tavernier",
-   "in_name": "Alcaraz"
+   "in_name": "J.Ramsey"
   },
   {
    "out": 127,
-   "in": 213,
+   "in": 47,
    "out_name": "Gomez",
-   "in_name": "Lerma"
+   "in_name": "Kamara"
   },
   {
    "out": 453,
-   "in": 46,
+   "in": 184,
    "out_name": "Barnes",
-   "in_name": "Barkley"
+   "in_name": "Grimes"
   },
   {
    "out": 166,
@@ -94,10 +94,10 @@
   79
  ],
  "bench": [
-  213,
-  46,
-  243,
-  496
+  456,
+  47,
+  184,
+  564
  ],
  "captain": 411,
  "vice": 346,
@@ -113,11 +113,11 @@
   "566": 5.2,
   "411": 15.5,
   "572": 4.6,
-  "496": 4.5,
   "79": 6.7,
-  "243": 4.7,
-  "213": 4.8,
-  "46": 4.8
+  "456": 4.8,
+  "47": 5.0,
+  "184": 4.7,
+  "564": 4.3
  },
  "bank": 8.6,
  "chips": {
