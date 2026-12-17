@@ -2,61 +2,33 @@
  "gameweek": 16,
  "model_version": 13,
  "ai_version": 4,
- "transfers": [
-  {
-   "out": 109,
-   "in": 250,
-   "out_name": "Verbruggen",
-   "in_name": "Leno"
-  },
-  {
-   "out": 173,
-   "in": 115,
-   "out_name": "Thomas",
-   "in_name": "De Cuyper"
-  },
-  {
-   "out": 279,
-   "in": 598,
-   "out_name": "Ajayi",
-   "in_name": "Elvedi"
-  },
-  {
-   "out": 277,
-   "in": 334,
-   "out_name": "Egan",
-   "in_name": "Muharemovi\u0107"
-  },
-  {
-   "out": 4,
-   "in": 566,
-   "out_name": "Gabriel",
-   "in_name": "Silva"
-  },
-  {
-   "out": 68,
-   "in": 47,
-   "out_name": "Tavernier",
-   "in_name": "Kamara"
-  },
-  {
-   "out": 453,
-   "in": 243,
-   "out_name": "Barnes",
-   "in_name": "Alcaraz"
-  },
-  {
-   "out": 166,
-   "in": 79,
-   "out_name": "N.Jackson",
-   "in_name": "Evanilson"
-  }
- ],
+ "transfers": [],
  "hits": 0,
- "chip": "freehit",
+ "chip": null,
  "ft_before": 1,
- "chip_why": "a one-week team gains 2.0 pts on yours. Expires after GW19: use it or lose it",
- "squad_kept": {
+ "xi": [
+  572,
+  60,
+  4,
+  279,
+  124,
+  366,
+  453,
+  127,
+  68,
+  411,
+  166
+ ],
+ "bench": [
+  346,
+  173,
+  277,
+  109
+ ],
+ "captain": 411,
+ "vice": 60,
+ "predicted": 55.4,
+ "squad": {
   "173": 4.0,
   "411": 15.5,
   "279": 4.0,
@@ -73,51 +45,11 @@
   "453": 6.1,
   "346": 6.3
  },
- "bank_kept": 5.5,
- "xi": [
-  572,
-  60,
-  115,
-  566,
-  334,
-  598,
-  124,
-  366,
-  411,
-  346,
-  79
- ],
- "bench": [
-  127,
-  47,
-  243,
-  250
- ],
- "captain": 411,
- "vice": 346,
- "predicted": 58.5,
- "squad": {
-  "366": 7.3,
-  "115": 5.7,
-  "124": 5.9,
-  "127": 5.0,
-  "598": 4.5,
-  "346": 6.3,
-  "60": 5.7,
-  "334": 5.4,
-  "566": 5.2,
-  "411": 15.5,
-  "572": 4.6,
-  "79": 6.7,
-  "47": 5.0,
-  "250": 4.5,
-  "243": 4.7
- },
- "bank": 8.2,
+ "bank": 5.5,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
-  "freehit1": "used GW16",
+  "freehit1": "available",
   "freehit2": "available",
   "bboost1": "used GW5",
   "bboost2": "available",
