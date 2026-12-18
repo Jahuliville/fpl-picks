@@ -62,8 +62,8 @@
   ],
   "bench": [
     40,
-    8,
     112,
+    8,
     1
   ],
   "captain": 411,
@@ -73,17 +73,6 @@
   "transfers": [
     {
       "kind": "needed",
-      "out": 112,
-      "in": 279,
-      "gain": 2.17,
-      "real_gain": 2.17,
-      "replacing": true,
-      "out_name": "Van Hecke",
-      "in_name": "Ajayi",
-      "alt_in": 586
-    },
-    {
-      "kind": "needed",
       "out": 8,
       "in": 334,
       "gain": 1.66,
@@ -91,7 +80,18 @@
       "replacing": false,
       "out_name": "Calafiori",
       "in_name": "Muharemovi\u0107",
-      "alt_in": 362
+      "alt_in": 279
+    },
+    {
+      "kind": "needed",
+      "out": 112,
+      "in": 279,
+      "gain": 1.42,
+      "real_gain": 1.42,
+      "replacing": false,
+      "out_name": "Van Hecke",
+      "in_name": "Ajayi",
+      "alt_in": 586
     }
   ]
 }
