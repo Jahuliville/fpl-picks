@@ -3,30 +3,30 @@
   "source": "live",
   "model_version": 13,
   "calibration": {
-    "slope": 0.5148913544956754,
-    "intercept": 1.9786879125883463,
-    "n": 1762,
+    "slope": 0.5125506297828413,
+    "intercept": 1.980892675390052,
+    "n": 1775,
     "through_gw": 16,
     "by_pos": {
       "DEF": {
-        "slope": 0.5193663507352718,
-        "intercept": 1.9541051714589373,
-        "n": 677
+        "slope": 0.5158902394120609,
+        "intercept": 1.952752057425484,
+        "n": 682
       },
       "FWD": {
-        "slope": 0.633752087670005,
-        "intercept": 1.9802892714470544,
-        "n": 148
+        "slope": 0.6486550384883022,
+        "intercept": 1.885543314878196,
+        "n": 150
       },
       "GKP": {
-        "slope": 0.3638081168805219,
-        "intercept": 2.3417476685640994,
-        "n": 235
+        "slope": 0.3589073542572322,
+        "intercept": 2.3481044856244693,
+        "n": 237
       },
       "MID": {
-        "slope": 0.4156092718050189,
-        "intercept": 2.308410017997986,
-        "n": 702
+        "slope": 0.4125298909019814,
+        "intercept": 2.327078045952022,
+        "n": 706
       }
     }
   },
@@ -54,55 +54,44 @@
     598,
     115,
     95,
+    366,
     98,
-    68,
     411,
-    79,
-    379
+    379,
+    79
   ],
   "bench": [
-    366,
+    68,
     124,
     87,
     109
   ],
   "captain": 411,
   "vice": 95,
-  "xi_pts": 53.7,
+  "xi_pts": 55.2,
   "formation": "4-3-3",
   "transfers": [
-    {
-      "kind": "needed",
-      "out": 379,
-      "in": 346,
-      "gain": 1.47,
-      "real_gain": 1.47,
-      "replacing": false,
-      "out_name": "Isak",
-      "in_name": "Calvert-Lewin",
-      "alt_in": null
-    },
-    {
-      "kind": "optional",
-      "out": 366,
-      "in": 453,
-      "gain": 1.31,
-      "real_gain": 1.31,
-      "replacing": false,
-      "out_name": "Wirtz",
-      "in_name": "Barnes",
-      "alt_in": null
-    },
     {
       "kind": "optional",
       "out": 87,
       "in": 279,
-      "gain": 1.06,
-      "real_gain": 1.06,
+      "gain": 1.05,
+      "real_gain": 1.05,
       "replacing": false,
       "out_name": "Ajer",
       "in_name": "Ajayi",
       "alt_in": 586
+    },
+    {
+      "kind": "optional",
+      "out": 79,
+      "in": 346,
+      "gain": 0.93,
+      "real_gain": 0.93,
+      "replacing": false,
+      "out_name": "Evanilson",
+      "in_name": "Calvert-Lewin",
+      "alt_in": null
     }
   ]
 }

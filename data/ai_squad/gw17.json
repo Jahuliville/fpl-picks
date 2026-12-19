@@ -10,7 +10,7 @@
    "in_name": "Muharemovi\u0107",
    "sell": 8.1,
    "buy": 5.4,
-   "real_total": 5.7,
+   "real_total": 5.6,
    "kind": "free"
   },
   {
@@ -34,9 +34,9 @@
   279,
   173,
   453,
+  366,
   183,
   68,
-  366,
   411,
   346
  ],
@@ -48,7 +48,7 @@
  ],
  "captain": 411,
  "vice": 346,
- "predicted": 54.7,
+ "predicted": 55.5,
  "squad": {
   "173": 4.0,
   "411": 15.5,
