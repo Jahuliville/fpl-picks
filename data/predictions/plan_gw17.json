@@ -3,30 +3,30 @@
   "source": "live",
   "model_version": 13,
   "calibration": {
-    "slope": 0.4909624122589782,
-    "intercept": 2.0719388348369963,
-    "n": 1698,
+    "slope": 0.5148913544956754,
+    "intercept": 1.9786879125883463,
+    "n": 1762,
     "through_gw": 16,
     "by_pos": {
       "DEF": {
-        "slope": 0.5099049699982949,
-        "intercept": 2.001463560277274,
-        "n": 651
+        "slope": 0.5193663507352718,
+        "intercept": 1.9541051714589373,
+        "n": 677
       },
       "FWD": {
-        "slope": 0.5280322058148322,
-        "intercept": 2.40315015571409,
-        "n": 143
+        "slope": 0.633752087670005,
+        "intercept": 1.9802892714470544,
+        "n": 148
       },
       "GKP": {
-        "slope": 0.40895676534748293,
-        "intercept": 2.18981933928089,
-        "n": 228
+        "slope": 0.3638081168805219,
+        "intercept": 2.3417476685640994,
+        "n": 235
       },
       "MID": {
-        "slope": 0.3828061198268466,
-        "intercept": 2.4349886238545717,
-        "n": 676
+        "slope": 0.4156092718050189,
+        "intercept": 2.308410017997986,
+        "n": 702
       }
     }
   },
@@ -48,27 +48,61 @@
     87
   ],
   "xi": [
-    109,
-    115,
+    572,
     334,
-    598,
     60,
+    598,
+    115,
     95,
-    366,
-    124,
-    411,
-    379,
-    79
-  ],
-  "bench": [
     98,
     68,
+    411,
+    79,
+    379
+  ],
+  "bench": [
+    366,
+    124,
     87,
-    572
+    109
   ],
   "captain": 411,
-  "vice": 115,
-  "xi_pts": 45.0,
+  "vice": 95,
+  "xi_pts": 53.7,
   "formation": "4-3-3",
-  "transfers": []
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 379,
+      "in": 346,
+      "gain": 1.47,
+      "real_gain": 1.47,
+      "replacing": false,
+      "out_name": "Isak",
+      "in_name": "Calvert-Lewin",
+      "alt_in": null
+    },
+    {
+      "kind": "optional",
+      "out": 366,
+      "in": 453,
+      "gain": 1.31,
+      "real_gain": 1.31,
+      "replacing": false,
+      "out_name": "Wirtz",
+      "in_name": "Barnes",
+      "alt_in": null
+    },
+    {
+      "kind": "optional",
+      "out": 87,
+      "in": 279,
+      "gain": 1.06,
+      "real_gain": 1.06,
+      "replacing": false,
+      "out_name": "Ajer",
+      "in_name": "Ajayi",
+      "alt_in": 586
+    }
+  ]
 }
