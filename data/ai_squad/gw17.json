@@ -1,0 +1,153 @@
+{
+ "gameweek": 17,
+ "model_version": 13,
+ "ai_version": 4,
+ "transfers": [
+  {
+   "out": 572,
+   "in": 57,
+   "out_name": "Tzolakis",
+   "in_name": "Petrovi\u0107"
+  },
+  {
+   "out": 173,
+   "in": 115,
+   "out_name": "Thomas",
+   "in_name": "De Cuyper"
+  },
+  {
+   "out": 279,
+   "in": 334,
+   "out_name": "Ajayi",
+   "in_name": "Muharemovi\u0107"
+  },
+  {
+   "out": 277,
+   "in": 586,
+   "out_name": "Egan",
+   "in_name": "Mendy"
+  },
+  {
+   "out": 4,
+   "in": 650,
+   "out_name": "Gabriel",
+   "in_name": "Affengruber"
+  },
+  {
+   "out": 68,
+   "in": 156,
+   "out_name": "Tavernier",
+   "in_name": "Neto"
+  },
+  {
+   "out": 124,
+   "in": 95,
+   "out_name": "Gro\u00df",
+   "in_name": "O.Dango"
+  },
+  {
+   "out": 127,
+   "in": 480,
+   "out_name": "Gomez",
+   "in_name": "Gibbs-White"
+  },
+  {
+   "out": 366,
+   "in": 214,
+   "out_name": "Wirtz",
+   "in_name": "Kamada"
+  },
+  {
+   "out": 453,
+   "in": 617,
+   "out_name": "Barnes",
+   "in_name": "Cho"
+  },
+  {
+   "out": 166,
+   "in": 379,
+   "out_name": "N.Jackson",
+   "in_name": "Isak"
+  },
+  {
+   "out": 346,
+   "in": 249,
+   "out_name": "Calvert-Lewin",
+   "in_name": "Barry"
+  }
+ ],
+ "hits": 0,
+ "chip": "freehit",
+ "ft_before": 2,
+ "chip_why": "a one-week team gains 3.0 pts on yours. Expires after GW19: use it or lose it",
+ "squad_kept": {
+  "173": 4.0,
+  "411": 15.5,
+  "279": 4.0,
+  "572": 4.6,
+  "68": 6.0,
+  "109": 4.5,
+  "277": 4.0,
+  "124": 5.9,
+  "127": 5.0,
+  "166": 6.9,
+  "4": 8.0,
+  "366": 7.3,
+  "60": 5.7,
+  "453": 6.1,
+  "346": 6.3
+ },
+ "bank_kept": 5.5,
+ "xi": [
+  109,
+  115,
+  334,
+  586,
+  60,
+  480,
+  95,
+  156,
+  411,
+  249,
+  379
+ ],
+ "bench": [
+  214,
+  650,
+  617,
+  57
+ ],
+ "captain": 411,
+ "vice": 249,
+ "predicted": 45.8,
+ "squad": {
+  "156": 6.5,
+  "95": 6.3,
+  "480": 8.0,
+  "109": 4.5,
+  "115": 5.7,
+  "334": 5.4,
+  "60": 5.7,
+  "411": 15.5,
+  "379": 9.3,
+  "249": 5.7,
+  "586": 4.1,
+  "650": 4.4,
+  "57": 4.5,
+  "214": 5.0,
+  "617": 5.0
+ },
+ "bank": 5.0,
+ "chips": {
+  "wildcard1": "used GW4",
+  "wildcard2": "available",
+  "freehit1": "used GW17",
+  "freehit2": "available",
+  "bboost1": "used GW5",
+  "bboost2": "available",
+  "3xc1": "used GW7",
+  "3xc2": "available"
+ },
+ "ft_after": 3,
+ "source": "live"
+}
