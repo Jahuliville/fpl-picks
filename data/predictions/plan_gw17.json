@@ -3,14 +3,14 @@
   "source": "live",
   "model_version": 13,
   "calibration": {
-    "slope": 0.5125506297828413,
-    "intercept": 1.980892675390052,
+    "slope": 0.5131377209850395,
+    "intercept": 1.9809560585752348,
     "n": 1775,
     "through_gw": 16,
     "by_pos": {
       "DEF": {
-        "slope": 0.5158902394120609,
-        "intercept": 1.952752057425484,
+        "slope": 0.5186897513624807,
+        "intercept": 1.9455458190941943,
         "n": 682
       },
       "FWD": {
@@ -24,8 +24,8 @@
         "n": 237
       },
       "MID": {
-        "slope": 0.4125298909019814,
-        "intercept": 2.327078045952022,
+        "slope": 0.4109112034905189,
+        "intercept": 2.3359916004060763,
         "n": 706
       }
     }
@@ -74,13 +74,13 @@
     {
       "kind": "optional",
       "out": 87,
-      "in": 279,
-      "gain": 1.05,
-      "real_gain": 1.05,
+      "in": 586,
+      "gain": 1.14,
+      "real_gain": 1.14,
       "replacing": false,
       "out_name": "Ajer",
-      "in_name": "Ajayi",
-      "alt_in": 586
+      "in_name": "Mendy",
+      "alt_in": 279
     },
     {
       "kind": "optional",
