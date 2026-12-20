@@ -1,13 +1,13 @@
 {
-  "run_utc": "2026-12-20T17:20:40+00:00",
+  "run_utc": "2026-12-20T21:35:51+00:00",
   "current_gameweek": 16,
   "row_counts": {
-    "players": 683,
+    "players": 686,
     "teams": 20,
     "gameweeks": 38,
     "fixtures": 380,
-    "player_gw_history": 10633,
-    "player_history_past": 2117,
+    "player_gw_history": 10636,
+    "player_history_past": 2118,
     "cup_fixtures": 122,
     "cup_fixtures_pl": 122,
     "cup_rounds": 34,
@@ -32,12 +32,12 @@
     "ai_squad_gws": [
       17
     ],
-    "player_snapshot": 683,
+    "player_snapshot": 686,
     "months_rolled": 0,
     "daily_files_removed": 0,
     "csv_written": 60,
     "csv_skipped": 1,
     "csv_removed": 0
   },
-  "duration_s": 27.7
+  "duration_s": 30.3
 }

@@ -2,33 +2,73 @@
  "gameweek": 17,
  "model_version": 13,
  "ai_version": 4,
- "transfers": [],
+ "transfers": [
+  {
+   "out": 572,
+   "in": 29,
+   "out_name": "Tzolakis",
+   "in_name": "M.Bizot"
+  },
+  {
+   "out": 173,
+   "in": 115,
+   "out_name": "Thomas",
+   "in_name": "De Cuyper"
+  },
+  {
+   "out": 279,
+   "in": 534,
+   "out_name": "Ajayi",
+   "in_name": "Hume"
+  },
+  {
+   "out": 277,
+   "in": 334,
+   "out_name": "Egan",
+   "in_name": "Muharemovi\u0107"
+  },
+  {
+   "out": 4,
+   "in": 177,
+   "out_name": "Gabriel",
+   "in_name": "Kesler-Hayden"
+  },
+  {
+   "out": 60,
+   "in": 421,
+   "out_name": "Hill",
+   "in_name": "Heaven"
+  },
+  {
+   "out": 68,
+   "in": 95,
+   "out_name": "Tavernier",
+   "in_name": "O.Dango"
+  },
+  {
+   "out": 127,
+   "in": 426,
+   "out_name": "Gomez",
+   "in_name": "B.Fernandes"
+  },
+  {
+   "out": 366,
+   "in": 19,
+   "out_name": "Wirtz",
+   "in_name": "Zubimendi"
+  },
+  {
+   "out": 166,
+   "in": 249,
+   "out_name": "N.Jackson",
+   "in_name": "Barry"
+  }
+ ],
  "hits": 0,
- "chip": null,
+ "chip": "freehit",
  "ft_before": 2,
- "xi": [
-  109,
-  60,
-  279,
-  4,
-  453,
-  124,
-  127,
-  366,
-  68,
-  411,
-  346
- ],
- "bench": [
-  173,
-  166,
-  277,
-  572
- ],
- "captain": 411,
- "vice": 346,
- "predicted": 56.7,
- "squad": {
+ "chip_why": "a one-week team gains 3.0 pts on yours. Expires after GW19: use it or lose it",
+ "squad_kept": {
   "173": 4.0,
   "411": 15.5,
   "279": 4.0,
@@ -45,11 +85,51 @@
   "453": 6.1,
   "346": 6.3
  },
- "bank": 5.5,
+ "bank_kept": 5.5,
+ "xi": [
+  109,
+  115,
+  334,
+  534,
+  426,
+  453,
+  95,
+  124,
+  411,
+  346,
+  249
+ ],
+ "bench": [
+  421,
+  19,
+  177,
+  29
+ ],
+ "captain": 411,
+ "vice": 346,
+ "predicted": 60.3,
+ "squad": {
+  "95": 6.3,
+  "109": 4.5,
+  "453": 6.1,
+  "115": 5.8,
+  "124": 5.9,
+  "534": 4.1,
+  "346": 6.3,
+  "334": 5.4,
+  "426": 11.7,
+  "411": 15.5,
+  "249": 5.7,
+  "19": 5.2,
+  "177": 3.9,
+  "29": 4.5,
+  "421": 4.2
+ },
+ "bank": 5.2,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
-  "freehit1": "available",
+  "freehit1": "used GW17",
   "freehit2": "available",
   "bboost1": "used GW5",
   "bboost2": "available",

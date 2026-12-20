@@ -3,30 +3,30 @@
   "source": "live",
   "model_version": 13,
   "calibration": {
-    "slope": 0.5494831081878732,
-    "intercept": 1.847042736636739,
-    "n": 1811,
+    "slope": 0.5495365688796527,
+    "intercept": 1.8500965829432627,
+    "n": 1821,
     "through_gw": 16,
     "by_pos": {
       "DEF": {
-        "slope": 0.5699167460111706,
-        "intercept": 1.7628222592333296,
-        "n": 698
+        "slope": 0.5643231887711728,
+        "intercept": 1.7832803846280487,
+        "n": 701
       },
       "FWD": {
-        "slope": 0.6504715384582789,
-        "intercept": 1.8602560376097241,
-        "n": 151
+        "slope": 0.6568086422177306,
+        "intercept": 1.8525553611909322,
+        "n": 152
       },
       "GKP": {
-        "slope": 0.4192176120349423,
-        "intercept": 2.1023781754380786,
-        "n": 243
+        "slope": 0.42289261217747137,
+        "intercept": 2.0784864666489855,
+        "n": 245
       },
       "MID": {
-        "slope": 0.43810508232751694,
-        "intercept": 2.250894859985901,
-        "n": 719
+        "slope": 0.43687910900979393,
+        "intercept": 2.2631309266414976,
+        "n": 723
       }
     }
   },
@@ -68,15 +68,15 @@
   ],
   "captain": 411,
   "vice": 115,
-  "xi_pts": 57.8,
+  "xi_pts": 57.9,
   "formation": "4-3-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 79,
       "in": 346,
-      "gain": 0.93,
-      "real_gain": 0.93,
+      "gain": 0.94,
+      "real_gain": 0.94,
       "replacing": false,
       "out_name": "Evanilson",
       "in_name": "Calvert-Lewin",
