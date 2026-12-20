@@ -3,30 +3,30 @@
   "source": "live",
   "model_version": 13,
   "calibration": {
-    "slope": 0.5131377209850395,
-    "intercept": 1.9809560585752348,
-    "n": 1775,
+    "slope": 0.5494831081878732,
+    "intercept": 1.847042736636739,
+    "n": 1811,
     "through_gw": 16,
     "by_pos": {
       "DEF": {
-        "slope": 0.5186897513624807,
-        "intercept": 1.9455458190941943,
-        "n": 682
+        "slope": 0.5699167460111706,
+        "intercept": 1.7628222592333296,
+        "n": 698
       },
       "FWD": {
-        "slope": 0.6486550384883023,
-        "intercept": 1.8855433148781962,
-        "n": 150
+        "slope": 0.6504715384582789,
+        "intercept": 1.8602560376097241,
+        "n": 151
       },
       "GKP": {
-        "slope": 0.35890735425723247,
-        "intercept": 2.3481044856244697,
-        "n": 237
+        "slope": 0.4192176120349423,
+        "intercept": 2.1023781754380786,
+        "n": 243
       },
       "MID": {
-        "slope": 0.4109112034905188,
-        "intercept": 2.3359916004060763,
-        "n": 706
+        "slope": 0.43810508232751694,
+        "intercept": 2.250894859985901,
+        "n": 719
       }
     }
   },
@@ -48,42 +48,31 @@
     87
   ],
   "xi": [
-    572,
+    109,
+    115,
     334,
     60,
     598,
-    115,
     95,
+    124,
     366,
-    98,
     411,
     379,
     79
   ],
   "bench": [
+    98,
     68,
-    124,
     87,
-    109
+    572
   ],
   "captain": 411,
-  "vice": 95,
-  "xi_pts": 55.2,
+  "vice": 115,
+  "xi_pts": 57.8,
   "formation": "4-3-3",
   "transfers": [
     {
-      "kind": "optional",
-      "out": 87,
-      "in": 586,
-      "gain": 1.14,
-      "real_gain": 1.14,
-      "replacing": false,
-      "out_name": "Ajer",
-      "in_name": "Mendy",
-      "alt_in": 279
-    },
-    {
-      "kind": "optional",
+      "kind": "needed",
       "out": 79,
       "in": 346,
       "gain": 0.93,
@@ -92,6 +81,17 @@
       "out_name": "Evanilson",
       "in_name": "Calvert-Lewin",
       "alt_in": null
+    },
+    {
+      "kind": "optional",
+      "out": 87,
+      "in": 534,
+      "gain": 1.32,
+      "real_gain": 1.32,
+      "replacing": false,
+      "out_name": "Ajer",
+      "in_name": "Hume",
+      "alt_in": 586
     }
   ]
 }

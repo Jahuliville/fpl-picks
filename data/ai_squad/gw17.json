@@ -2,53 +2,32 @@
  "gameweek": 17,
  "model_version": 13,
  "ai_version": 4,
- "transfers": [
-  {
-   "out": 4,
-   "in": 334,
-   "out_name": "Gabriel",
-   "in_name": "Muharemovi\u0107",
-   "sell": 8.1,
-   "buy": 5.4,
-   "real_total": 5.7,
-   "kind": "free"
-  },
-  {
-   "out": 127,
-   "in": 183,
-   "out_name": "Gomez",
-   "in_name": "Rudoni",
-   "sell": 5.0,
-   "buy": 5.1,
-   "real_total": 4.3,
-   "kind": "free"
-  }
- ],
+ "transfers": [],
  "hits": 0,
  "chip": null,
  "ft_before": 2,
  "xi": [
-  572,
-  334,
+  109,
   60,
   279,
-  173,
+  4,
   453,
+  124,
+  127,
   366,
-  183,
   68,
   411,
   346
  ],
  "bench": [
-  124,
+  173,
   166,
   277,
-  109
+  572
  ],
  "captain": 411,
  "vice": 346,
- "predicted": 55.5,
+ "predicted": 56.7,
  "squad": {
   "173": 4.0,
   "411": 15.5,
@@ -58,15 +37,15 @@
   "109": 4.5,
   "277": 4.0,
   "124": 5.9,
+  "127": 5.0,
   "166": 6.9,
+  "4": 8.0,
   "366": 7.3,
   "60": 5.7,
   "453": 6.1,
-  "346": 6.3,
-  "334": 5.4,
-  "183": 5.1
+  "346": 6.3
  },
- "bank": 8.1,
+ "bank": 5.5,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
@@ -77,6 +56,6 @@
   "3xc1": "used GW7",
   "3xc2": "available"
  },
- "ft_after": 1,
+ "ft_after": 3,
  "source": "live"
 }
