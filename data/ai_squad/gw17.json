@@ -5,33 +5,27 @@
  "transfers": [
   {
    "out": 572,
-   "in": 29,
+   "in": 496,
    "out_name": "Tzolakis",
-   "in_name": "M.Bizot"
-  },
-  {
-   "out": 173,
-   "in": 115,
-   "out_name": "Thomas",
-   "in_name": "De Cuyper"
+   "in_name": "Kinsky"
   },
   {
    "out": 279,
-   "in": 534,
+   "in": 115,
    "out_name": "Ajayi",
-   "in_name": "Hume"
+   "in_name": "De Cuyper"
   },
   {
    "out": 277,
-   "in": 334,
+   "in": 534,
    "out_name": "Egan",
-   "in_name": "Muharemovi\u0107"
+   "in_name": "Hume"
   },
   {
    "out": 4,
-   "in": 177,
+   "in": 334,
    "out_name": "Gabriel",
-   "in_name": "Kesler-Hayden"
+   "in_name": "Muharemovi\u0107"
   },
   {
    "out": 60,
@@ -53,9 +47,9 @@
   },
   {
    "out": 366,
-   "in": 19,
+   "in": 71,
    "out_name": "Wirtz",
-   "in_name": "Zubimendi"
+   "in_name": "Cook"
   },
   {
    "out": 166,
@@ -100,10 +94,10 @@
   249
  ],
  "bench": [
+  173,
   421,
-  19,
-  177,
-  29
+  71,
+  496
  ],
  "captain": 411,
  "vice": 346,
@@ -119,13 +113,13 @@
   "334": 5.4,
   "426": 11.7,
   "411": 15.5,
+  "496": 4.5,
+  "173": 4.0,
   "249": 5.7,
-  "19": 5.2,
-  "177": 3.9,
-  "29": 4.5,
+  "71": 4.8,
   "421": 4.2
  },
- "bank": 5.2,
+ "bank": 5.6,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
