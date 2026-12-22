@@ -23,21 +23,21 @@
   },
   {
    "out": 277,
-   "in": 539,
-   "out_name": "Egan",
-   "in_name": "O'Nien"
-  },
-  {
-   "out": 4,
    "in": 334,
-   "out_name": "Gabriel",
+   "out_name": "Egan",
    "in_name": "Muharemovi\u0107"
   },
   {
+   "out": 4,
+   "in": 304,
+   "out_name": "Gabriel",
+   "in_name": "O'Shea"
+  },
+  {
    "out": 60,
-   "in": 182,
+   "in": 577,
    "out_name": "Hill",
-   "in_name": "Amenda"
+   "in_name": "Tomiyasu"
   },
   {
    "out": 68,
@@ -100,9 +100,9 @@
   249
  ],
  "bench": [
-  539,
+  304,
   75,
-  182,
+  577,
   172
  ],
  "captain": 411,
@@ -116,16 +116,16 @@
   "124": 5.9,
   "534": 4.1,
   "426": 11.7,
-  "539": 3.9,
   "346": 6.3,
   "334": 5.4,
   "411": 15.5,
+  "304": 3.9,
   "249": 5.7,
   "172": 4.3,
-  "182": 3.8,
-  "75": 5.0
+  "75": 5.0,
+  "577": 4.3
  },
- "bank": 6.0,
+ "bank": 5.5,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",

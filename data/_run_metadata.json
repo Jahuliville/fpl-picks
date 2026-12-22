@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-22T13:58:33+00:00",
+  "run_utc": "2026-12-22T23:04:20+00:00",
   "current_gameweek": 16,
   "row_counts": {
     "players": 686,
@@ -39,5 +39,5 @@
     "csv_skipped": 1,
     "csv_removed": 0
   },
-  "duration_s": 21.7
+  "duration_s": 20.9
 }
