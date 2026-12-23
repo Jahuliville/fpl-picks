@@ -5,9 +5,9 @@
  "transfers": [
   {
    "out": 572,
-   "in": 172,
+   "in": 564,
    "out_name": "Tzolakis",
-   "in_name": "Wilson"
+   "in_name": "Scherpen"
   },
   {
    "out": 173,
@@ -29,9 +29,9 @@
   },
   {
    "out": 4,
-   "in": 255,
+   "in": 421,
    "out_name": "Gabriel",
-   "in_name": "J.Cuenca"
+   "in_name": "Heaven"
   },
   {
    "out": 60,
@@ -53,9 +53,9 @@
   },
   {
    "out": 366,
-   "in": 75,
+   "in": 47,
    "out_name": "Wirtz",
-   "in_name": "Christie"
+   "in_name": "Kamara"
   },
   {
    "out": 166,
@@ -67,7 +67,7 @@
  "hits": 0,
  "chip": "freehit",
  "ft_before": 2,
- "chip_why": "a one-week team gains 2.8 pts on yours. Expires after GW19: use it or lose it",
+ "chip_why": "a one-week team gains 2.7 pts on yours. Expires after GW19: use it or lose it",
  "squad_kept": {
   "173": 4.0,
   "411": 15.5,
@@ -100,10 +100,10 @@
   249
  ],
  "bench": [
-  75,
-  255,
+  47,
+  421,
   577,
-  172
+  564
  ],
  "captain": 411,
  "vice": 346,
@@ -120,12 +120,12 @@
   "334": 5.5,
   "411": 15.5,
   "249": 5.7,
-  "172": 4.3,
-  "255": 4.4,
-  "75": 5.0,
+  "47": 4.9,
+  "564": 4.3,
+  "421": 4.2,
   "577": 4.3
  },
- "bank": 4.7,
+ "bank": 5.0,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
