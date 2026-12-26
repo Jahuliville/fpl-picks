@@ -1,0 +1,108 @@
+{
+  "gameweek": 18,
+  "source": "live",
+  "model_version": 13,
+  "calibration": {
+    "slope": 0.5455557239141251,
+    "intercept": 1.8620129907658676,
+    "n": 1835,
+    "through_gw": 17,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.5618497356445171,
+        "intercept": 1.7980975800427876,
+        "n": 707
+      },
+      "FWD": {
+        "slope": 0.6521835338415846,
+        "intercept": 1.8536096261918833,
+        "n": 153
+      },
+      "GKP": {
+        "slope": 0.42819585119994436,
+        "intercept": 2.065007645837995,
+        "n": 247
+      },
+      "MID": {
+        "slope": 0.4309390814546336,
+        "intercept": 2.274722936497401,
+        "n": 728
+      }
+    }
+  },
+  "squad": [
+    1,
+    87,
+    504,
+    8,
+    453,
+    366,
+    40,
+    124,
+    79,
+    411,
+    346,
+    572,
+    368,
+    330,
+    449
+  ],
+  "xi": [
+    572,
+    504,
+    449,
+    330,
+    453,
+    124,
+    366,
+    40,
+    411,
+    346,
+    79
+  ],
+  "bench": [
+    368,
+    87,
+    8,
+    1
+  ],
+  "captain": 411,
+  "vice": 346,
+  "xi_pts": 45.8,
+  "formation": "3-4-3",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 8,
+      "in": 115,
+      "gain": 3.21,
+      "real_gain": 3.21,
+      "replacing": true,
+      "out_name": "Calafiori",
+      "in_name": "De Cuyper",
+      "alt_in": 334
+    },
+    {
+      "kind": "needed",
+      "out": 87,
+      "in": 534,
+      "gain": 1.37,
+      "real_gain": 1.37,
+      "replacing": false,
+      "out_name": "Ajer",
+      "in_name": "Hume",
+      "alt_in": 113
+    },
+    {
+      "kind": "needed",
+      "out": 368,
+      "in": 127,
+      "gain": 0.54,
+      "real_gain": 0.54,
+      "replacing": false,
+      "out_name": "Szoboszlai",
+      "in_name": "Gomez",
+      "alt_in": null
+    }
+  ]
+}
