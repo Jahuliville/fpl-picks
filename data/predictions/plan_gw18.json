@@ -3,30 +3,30 @@
   "source": "live",
   "model_version": 13,
   "calibration": {
-    "slope": 0.5502831375069518,
-    "intercept": 1.8519823147279926,
-    "n": 1940,
+    "slope": 0.5456692730892986,
+    "intercept": 1.8651203526459845,
+    "n": 1977,
     "through_gw": 17,
     "by_pos": {
       "DEF": {
-        "slope": 0.5552609753752925,
-        "intercept": 1.8486346217901546,
-        "n": 750
+        "slope": 0.5499822291569345,
+        "intercept": 1.8548486281019327,
+        "n": 764
       },
       "FWD": {
-        "slope": 0.6877557556044017,
-        "intercept": 1.7173964363512402,
-        "n": 161
+        "slope": 0.6959509325843368,
+        "intercept": 1.7061664839967958,
+        "n": 162
       },
       "GKP": {
-        "slope": 0.4219425298739915,
-        "intercept": 2.1262195551908603,
-        "n": 260
+        "slope": 0.4072624571057763,
+        "intercept": 2.172068046947502,
+        "n": 266
       },
       "MID": {
-        "slope": 0.4494629904286921,
-        "intercept": 2.1797817089114857,
-        "n": 769
+        "slope": 0.43911126493884967,
+        "intercept": 2.2192041104679516,
+        "n": 785
       }
     }
   },
@@ -54,30 +54,30 @@
     330,
     453,
     124,
+    40,
     368,
-    366,
     411,
     346,
     79
   ],
   "bench": [
+    366,
     87,
-    40,
     8,
     1
   ],
   "captain": 411,
   "vice": 346,
-  "xi_pts": 56.0,
+  "xi_pts": 56.2,
   "formation": "3-4-3",
   "transfers": [
     {
       "kind": "needed",
       "out": 8,
       "in": 115,
-      "gain": 4.45,
-      "real_gain": 4.45,
-      "replacing": true,
+      "gain": 3.24,
+      "real_gain": 3.24,
+      "replacing": false,
       "out_name": "Calafiori",
       "in_name": "De Cuyper",
       "alt_in": null
@@ -86,8 +86,8 @@
       "kind": "needed",
       "out": 87,
       "in": 113,
-      "gain": 1.37,
-      "real_gain": 1.37,
+      "gain": 1.35,
+      "real_gain": 1.35,
       "replacing": false,
       "out_name": "Ajer",
       "in_name": "F.Kad\u0131o\u011flu",
@@ -102,17 +102,6 @@
       "replacing": false,
       "out_name": "Evanilson",
       "in_name": "N.Jackson",
-      "alt_in": null
-    },
-    {
-      "kind": "optional",
-      "out": 40,
-      "in": 127,
-      "gain": 1.28,
-      "real_gain": 1.28,
-      "replacing": false,
-      "out_name": "Rogers",
-      "in_name": "Gomez",
       "alt_in": null
     }
   ]

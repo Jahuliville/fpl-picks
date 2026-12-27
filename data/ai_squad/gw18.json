@@ -4,13 +4,13 @@
  "ai_version": 4,
  "transfers": [
   {
-   "out": 4,
-   "in": 334,
-   "out_name": "Gabriel",
-   "in_name": "Muharemovi\u0107",
-   "sell": 8.2,
-   "buy": 5.5,
-   "real_total": 4.5,
+   "out": 68,
+   "in": 426,
+   "out_name": "Tavernier",
+   "in_name": "B.Fernandes",
+   "sell": 6.3,
+   "buy": 11.7,
+   "real_total": 5.4,
    "kind": "free"
   }
  ],
@@ -21,11 +21,11 @@
   109,
   60,
   279,
-  334,
+  4,
+  426,
   453,
   124,
   127,
-  68,
   411,
   346,
   166
@@ -37,26 +37,26 @@
   572
  ],
  "captain": 411,
- "vice": 346,
- "predicted": 57.7,
+ "vice": 426,
+ "predicted": 59.0,
  "squad": {
   "173": 4.0,
   "411": 15.5,
   "279": 4.0,
   "572": 4.6,
-  "68": 6.0,
   "109": 4.5,
   "277": 4.0,
   "124": 5.9,
   "127": 5.0,
   "166": 6.9,
+  "4": 8.0,
   "366": 7.3,
   "60": 5.7,
   "453": 6.1,
   "346": 6.3,
-  "334": 5.5
+  "426": 11.7
  },
- "bank": 8.2,
+ "bank": 0.1,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
