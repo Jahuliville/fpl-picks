@@ -3,14 +3,14 @@
   "source": "live",
   "model_version": 13,
   "calibration": {
-    "slope": 0.5529422544922834,
-    "intercept": 1.8379620278942341,
+    "slope": 0.5502831375069518,
+    "intercept": 1.8519823147279926,
     "n": 1940,
     "through_gw": 17,
     "by_pos": {
       "DEF": {
-        "slope": 0.5551101228935369,
-        "intercept": 1.8451796176135082,
+        "slope": 0.5552609753752925,
+        "intercept": 1.8486346217901546,
         "n": 750
       },
       "FWD": {
@@ -19,13 +19,13 @@
         "n": 161
       },
       "GKP": {
-        "slope": 0.4230995225772531,
-        "intercept": 2.114412224950526,
+        "slope": 0.4219425298739915,
+        "intercept": 2.1262195551908603,
         "n": 260
       },
       "MID": {
-        "slope": 0.4570523886196255,
-        "intercept": 2.147428881529589,
+        "slope": 0.4494629904286921,
+        "intercept": 2.1797817089114857,
         "n": 769
       }
     }
@@ -86,8 +86,8 @@
       "kind": "needed",
       "out": 87,
       "in": 113,
-      "gain": 1.39,
-      "real_gain": 1.39,
+      "gain": 1.37,
+      "real_gain": 1.37,
       "replacing": false,
       "out_name": "Ajer",
       "in_name": "F.Kad\u0131o\u011flu",
@@ -97,8 +97,8 @@
       "kind": "needed",
       "out": 79,
       "in": 166,
-      "gain": 0.74,
-      "real_gain": 0.74,
+      "gain": 0.75,
+      "real_gain": 0.75,
       "replacing": false,
       "out_name": "Evanilson",
       "in_name": "N.Jackson",
@@ -108,8 +108,8 @@
       "kind": "optional",
       "out": 40,
       "in": 127,
-      "gain": 1.29,
-      "real_gain": 1.29,
+      "gain": 1.28,
+      "real_gain": 1.28,
       "replacing": false,
       "out_name": "Rogers",
       "in_name": "Gomez",

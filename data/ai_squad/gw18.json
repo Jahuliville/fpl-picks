@@ -8,7 +8,7 @@
    "in": 334,
    "out_name": "Gabriel",
    "in_name": "Muharemovi\u0107",
-   "sell": 8.1,
+   "sell": 8.2,
    "buy": 5.5,
    "real_total": 4.5,
    "kind": "free"
@@ -56,7 +56,7 @@
   "346": 6.3,
   "334": 5.5
  },
- "bank": 8.1,
+ "bank": 8.2,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
