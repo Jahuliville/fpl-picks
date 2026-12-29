@@ -1,0 +1,72 @@
+{
+ "gameweek": 19,
+ "model_version": 13,
+ "ai_version": 4,
+ "transfers": [
+  {
+   "out": 4,
+   "in": 334,
+   "out_name": "Gabriel",
+   "in_name": "Muharemovi\u0107",
+   "sell": 8.2,
+   "buy": 5.5,
+   "real_total": 2.9,
+   "kind": "free"
+  }
+ ],
+ "hits": 0,
+ "chip": null,
+ "ft_before": 3,
+ "xi": [
+  109,
+  334,
+  277,
+  279,
+  60,
+  124,
+  127,
+  426,
+  346,
+  411,
+  166
+ ],
+ "bench": [
+  453,
+  366,
+  173,
+  572
+ ],
+ "captain": 346,
+ "vice": 411,
+ "predicted": 51.3,
+ "squad": {
+  "173": 4.0,
+  "411": 15.5,
+  "279": 4.0,
+  "572": 4.6,
+  "109": 4.5,
+  "277": 4.0,
+  "124": 5.9,
+  "127": 5.0,
+  "166": 6.9,
+  "366": 7.3,
+  "60": 5.7,
+  "453": 6.1,
+  "346": 6.3,
+  "426": 11.7,
+  "334": 5.5
+ },
+ "bank": 2.8,
+ "chips": {
+  "wildcard1": "used GW4",
+  "wildcard2": "available",
+  "freehit1": "used GW17",
+  "freehit2": "available",
+  "bboost1": "used GW5",
+  "bboost2": "available",
+  "3xc1": "used GW7",
+  "3xc2": "available"
+ },
+ "ft_after": 3,
+ "source": "live"
+}

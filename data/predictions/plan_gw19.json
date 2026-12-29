@@ -1,0 +1,119 @@
+{
+  "gameweek": 19,
+  "source": "live",
+  "model_version": 13,
+  "calibration": {
+    "slope": 0.5456692730892986,
+    "intercept": 1.8651203526459845,
+    "n": 1977,
+    "through_gw": 18,
+    "by_pos": {
+      "DEF": {
+        "slope": 0.5499822291569346,
+        "intercept": 1.854848628101933,
+        "n": 764
+      },
+      "FWD": {
+        "slope": 0.6959509325843365,
+        "intercept": 1.7061664839967956,
+        "n": 162
+      },
+      "GKP": {
+        "slope": 0.4072624571057764,
+        "intercept": 2.172068046947502,
+        "n": 266
+      },
+      "MID": {
+        "slope": 0.4391112649388495,
+        "intercept": 2.2192041104679516,
+        "n": 785
+      }
+    }
+  },
+  "squad": [
+    1,
+    87,
+    504,
+    330,
+    453,
+    368,
+    40,
+    124,
+    79,
+    411,
+    346,
+    572,
+    366,
+    8,
+    449
+  ],
+  "xi": [
+    572,
+    504,
+    330,
+    449,
+    124,
+    453,
+    368,
+    40,
+    346,
+    411,
+    79
+  ],
+  "bench": [
+    366,
+    87,
+    8,
+    1
+  ],
+  "captain": 346,
+  "vice": 411,
+  "xi_pts": 49.2,
+  "formation": "3-4-3",
+  "transfers": [
+    {
+      "kind": "needed",
+      "out": 8,
+      "in": 115,
+      "gain": 2.63,
+      "real_gain": 2.63,
+      "replacing": false,
+      "out_name": "Calafiori",
+      "in_name": "De Cuyper",
+      "alt_in": null
+    },
+    {
+      "kind": "needed",
+      "out": 87,
+      "in": 334,
+      "gain": 1.44,
+      "real_gain": 1.44,
+      "replacing": false,
+      "out_name": "Ajer",
+      "in_name": "Muharemovi\u0107",
+      "alt_in": 279
+    },
+    {
+      "kind": "needed",
+      "out": 366,
+      "in": 127,
+      "gain": 1.02,
+      "real_gain": 1.02,
+      "replacing": false,
+      "out_name": "Wirtz",
+      "in_name": "Gomez",
+      "alt_in": null
+    },
+    {
+      "kind": "needed",
+      "out": 79,
+      "in": 166,
+      "gain": 0.77,
+      "real_gain": 0.77,
+      "replacing": false,
+      "out_name": "Evanilson",
+      "in_name": "N.Jackson",
+      "alt_in": null
+    }
+  ]
+}

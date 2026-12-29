@@ -51,6 +51,7 @@
   "predictions/players_gw16.parquet": "2026-12-29",
   "predictions/players_gw17.parquet": "2026-12-29",
   "predictions/players_gw18.parquet": "2026-12-29",
+  "predictions/players_gw19.parquet": "2026-12-29",
   "predictions/teams_gw02.parquet": "2026-12-29",
   "predictions/teams_gw03.parquet": "2026-12-29",
   "predictions/teams_gw04.parquet": "2026-12-29",
@@ -68,6 +69,7 @@
   "predictions/teams_gw16.parquet": "2026-12-29",
   "predictions/teams_gw17.parquet": "2026-12-29",
   "predictions/teams_gw18.parquet": "2026-12-29",
+  "predictions/teams_gw19.parquet": "2026-12-29",
   "rivals/chips.parquet": "2026-12-29",
   "rivals/history.parquet": "2026-12-29",
   "teams.parquet": "2026-12-29"
