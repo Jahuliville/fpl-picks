@@ -1,12 +1,12 @@
 {
-  "run_utc": "2026-12-30T19:30:24+00:00",
+  "run_utc": "2026-12-31T06:21:07+00:00",
   "current_gameweek": 18,
   "row_counts": {
-    "players": 692,
+    "players": 695,
     "teams": 20,
     "gameweeks": 38,
     "fixtures": 380,
-    "player_gw_history": 12019,
+    "player_gw_history": 12022,
     "player_history_past": 2120,
     "cup_fixtures": 122,
     "cup_fixtures_pl": 122,
@@ -28,16 +28,16 @@
     "rival_history": 18,
     "predictions_backtest_gws": [],
     "predictions_live_gw": 19,
-    "tuned_through_gw": null,
+    "tuned_through_gw": 18,
     "ai_squad_gws": [
       19
     ],
-    "player_snapshot": 692,
+    "player_snapshot": 695,
     "months_rolled": 0,
     "daily_files_removed": 0,
-    "csv_written": 74,
-    "csv_skipped": 1,
+    "csv_written": 76,
+    "csv_skipped": 0,
     "csv_removed": 0
   },
-  "duration_s": 33.3
+  "duration_s": 237.2
 }

@@ -2,53 +2,32 @@
  "gameweek": 19,
  "model_version": 13,
  "ai_version": 4,
- "transfers": [
-  {
-   "out": 60,
-   "in": 598,
-   "out_name": "Hill",
-   "in_name": "Elvedi",
-   "sell": 5.8,
-   "buy": 4.5,
-   "real_total": 5.6,
-   "kind": "free"
-  },
-  {
-   "out": 4,
-   "in": 330,
-   "out_name": "Gabriel",
-   "in_name": "Bogle",
-   "sell": 8.2,
-   "buy": 4.9,
-   "real_total": 5.9,
-   "kind": "free"
-  }
- ],
+ "transfers": [],
  "hits": 0,
  "chip": null,
  "ft_before": 3,
  "xi": [
   109,
-  598,
-  330,
   277,
+  4,
   279,
-  124,
-  127,
   426,
+  124,
+  453,
+  127,
   411,
   346,
   166
  ],
  "bench": [
-  453,
   366,
   173,
+  60,
   572
  ],
  "captain": 411,
  "vice": 346,
- "predicted": 57.6,
+ "predicted": 59.6,
  "squad": {
   "173": 4.0,
   "411": 15.5,
@@ -59,14 +38,14 @@
   "124": 5.9,
   "127": 5.0,
   "166": 6.9,
+  "4": 8.0,
   "366": 7.3,
+  "60": 5.7,
   "453": 6.1,
   "346": 6.3,
-  "426": 11.7,
-  "598": 4.5,
-  "330": 4.9
+  "426": 11.7
  },
- "bank": 4.7,
+ "bank": 0.1,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "available",
@@ -77,6 +56,6 @@
   "3xc1": "used GW7",
   "3xc2": "available"
  },
- "ft_after": 2,
+ "ft_after": 4,
  "source": "live"
 }
