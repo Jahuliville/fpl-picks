@@ -68,15 +68,15 @@
   ],
   "captain": 411,
   "vice": 346,
-  "xi_pts": 59.2,
+  "xi_pts": 59.3,
   "formation": "3-5-2",
   "transfers": [
     {
       "kind": "needed",
       "out": 8,
       "in": 115,
-      "gain": 3.12,
-      "real_gain": 3.12,
+      "gain": 3.1,
+      "real_gain": 3.1,
       "replacing": false,
       "out_name": "Calafiori",
       "in_name": "De Cuyper",
@@ -86,8 +86,8 @@
       "kind": "needed",
       "out": 87,
       "in": 598,
-      "gain": 1.41,
-      "real_gain": 1.41,
+      "gain": 1.46,
+      "real_gain": 1.46,
       "replacing": false,
       "out_name": "Ajer",
       "in_name": "Elvedi",
@@ -97,12 +97,12 @@
       "kind": "needed",
       "out": 79,
       "in": 166,
-      "gain": 0.74,
-      "real_gain": 0.74,
+      "gain": 0.76,
+      "real_gain": 0.76,
       "replacing": false,
       "out_name": "Evanilson",
       "in_name": "N.Jackson",
-      "alt_in": null
+      "alt_in": 138
     }
   ]
 }
