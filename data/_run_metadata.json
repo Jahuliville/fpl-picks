@@ -1,5 +1,5 @@
 {
-  "run_utc": "2026-12-31T23:36:04+00:00",
+  "run_utc": "2027-01-01T06:51:31+00:00",
   "current_gameweek": 18,
   "row_counts": {
     "players": 695,
@@ -33,11 +33,11 @@
       19
     ],
     "player_snapshot": 695,
-    "months_rolled": 0,
-    "daily_files_removed": 0,
-    "csv_written": 75,
-    "csv_skipped": 1,
-    "csv_removed": 0
+    "months_rolled": 1,
+    "daily_files_removed": 25,
+    "csv_written": 53,
+    "csv_skipped": 0,
+    "csv_removed": 25
   },
-  "duration_s": 32.4
+  "duration_s": 34.7
 }
