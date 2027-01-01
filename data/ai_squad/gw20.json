@@ -1,0 +1,123 @@
+{
+ "gameweek": 20,
+ "model_version": 13,
+ "ai_version": 4,
+ "transfers": [
+  {
+   "out": 572,
+   "in": 597,
+   "out_name": "Tzolakis",
+   "in_name": "Suzuki"
+  },
+  {
+   "out": 109,
+   "in": 385,
+   "out_name": "Verbruggen",
+   "in_name": "Trafford"
+  },
+  {
+   "out": 173,
+   "in": 115,
+   "out_name": "Thomas",
+   "in_name": "De Cuyper"
+  },
+  {
+   "out": 279,
+   "in": 330,
+   "out_name": "Ajayi",
+   "in_name": "Bogle"
+  },
+  {
+   "out": 277,
+   "in": 334,
+   "out_name": "Egan",
+   "in_name": "Muharemovi\u0107"
+  },
+  {
+   "out": 4,
+   "in": 534,
+   "out_name": "Gabriel",
+   "in_name": "Hume"
+  },
+  {
+   "out": 60,
+   "in": 566,
+   "out_name": "Hill",
+   "in_name": "Silva"
+  },
+  {
+   "out": 127,
+   "in": 45,
+   "out_name": "Gomez",
+   "in_name": "McGinn"
+  },
+  {
+   "out": 366,
+   "in": 15,
+   "out_name": "Wirtz",
+   "in_name": "\u00d8degaard"
+  },
+  {
+   "out": 346,
+   "in": 138,
+   "out_name": "Calvert-Lewin",
+   "in_name": "Kostoulas"
+  }
+ ],
+ "hits": 0,
+ "chip": "wildcard",
+ "ft_before": 4,
+ "chip_why": "the week before your best Bench Boost week (GW21), to set up a full 15 for it",
+ "xi": [
+  385,
+  115,
+  330,
+  334,
+  453,
+  426,
+  124,
+  15,
+  411,
+  138,
+  166
+ ],
+ "bench": [
+  45,
+  534,
+  566,
+  597
+ ],
+ "captain": 411,
+ "vice": 138,
+ "predicted": 49.1,
+ "squad": {
+  "597": 5.1,
+  "115": 5.9,
+  "45": 5.3,
+  "124": 5.9,
+  "166": 6.9,
+  "330": 5.0,
+  "385": 5.3,
+  "453": 6.1,
+  "426": 11.7,
+  "334": 5.6,
+  "534": 4.2,
+  "138": 5.4,
+  "15": 6.9,
+  "411": 15.5,
+  "566": 5.3
+ },
+ "bank": 0.5,
+ "chips": {
+  "wildcard1": "used GW4",
+  "wildcard2": "used GW20",
+  "freehit1": "used GW17",
+  "freehit2": "available",
+  "bboost1": "used GW5",
+  "bboost2": "available",
+  "3xc1": "used GW7",
+  "3xc2": "available"
+ },
+ "ft_after": 5,
+ "source": "live"
+}

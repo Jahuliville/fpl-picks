@@ -56,6 +56,7 @@
   "predictions/players_gw17.parquet": "2027-01-01",
   "predictions/players_gw18.parquet": "2027-01-01",
   "predictions/players_gw19.parquet": "2027-01-01",
+  "predictions/players_gw20.parquet": "2027-01-01",
   "predictions/teams_gw02.parquet": "2027-01-01",
   "predictions/teams_gw03.parquet": "2027-01-01",
   "predictions/teams_gw04.parquet": "2027-01-01",
@@ -74,6 +75,7 @@
   "predictions/teams_gw17.parquet": "2027-01-01",
   "predictions/teams_gw18.parquet": "2027-01-01",
   "predictions/teams_gw19.parquet": "2027-01-01",
+  "predictions/teams_gw20.parquet": "2027-01-01",
   "rivals/chips.parquet": "2027-01-01",
   "rivals/history.parquet": "2027-01-01",
   "teams.parquet": "2027-01-01"

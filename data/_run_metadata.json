@@ -1,12 +1,12 @@
 {
-  "run_utc": "2027-01-01T06:51:31+00:00",
-  "current_gameweek": 18,
+  "run_utc": "2027-01-01T19:50:47+00:00",
+  "current_gameweek": 19,
   "row_counts": {
     "players": 695,
     "teams": 20,
     "gameweeks": 38,
     "fixtures": 380,
-    "player_gw_history": 12022,
+    "player_gw_history": 12717,
     "player_history_past": 2120,
     "cup_fixtures": 122,
     "cup_fixtures_pl": 122,
@@ -21,23 +21,23 @@
       "Conference League": 6
     },
     "cup_errors": {},
-    "my_history": 18,
-    "my_picks": 270,
+    "my_history": 19,
+    "my_picks": 285,
     "my_transfers": 35,
     "my_chips": 4,
-    "rival_history": 18,
+    "rival_history": 19,
     "predictions_backtest_gws": [],
-    "predictions_live_gw": 19,
+    "predictions_live_gw": 20,
     "tuned_through_gw": null,
     "ai_squad_gws": [
-      19
+      20
     ],
     "player_snapshot": 695,
-    "months_rolled": 1,
-    "daily_files_removed": 25,
-    "csv_written": 53,
-    "csv_skipped": 0,
-    "csv_removed": 25
+    "months_rolled": 0,
+    "daily_files_removed": 0,
+    "csv_written": 54,
+    "csv_skipped": 1,
+    "csv_removed": 0
   },
-  "duration_s": 34.7
+  "duration_s": 27.5
 }
