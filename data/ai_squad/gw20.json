@@ -11,9 +11,9 @@
   },
   {
    "out": 109,
-   "in": 385,
+   "in": 226,
    "out_name": "Verbruggen",
-   "in_name": "Trafford"
+   "in_name": "Pickford"
   },
   {
    "out": 173,
@@ -46,22 +46,10 @@
    "in_name": "Silva"
   },
   {
-   "out": 127,
-   "in": 45,
-   "out_name": "Gomez",
-   "in_name": "McGinn"
-  },
-  {
    "out": 366,
-   "in": 15,
+   "in": 236,
    "out_name": "Wirtz",
-   "in_name": "\u00d8degaard"
-  },
-  {
-   "out": 346,
-   "in": 138,
-   "out_name": "Calvert-Lewin",
-   "in_name": "Kostoulas"
+   "in_name": "Dewsbury-Hall"
   }
  ],
  "hits": 0,
@@ -69,45 +57,45 @@
  "ft_before": 4,
  "chip_why": "the week before your best Bench Boost week (GW21), to set up a full 15 for it",
  "xi": [
-  385,
-  115,
+  226,
   330,
   334,
+  115,
   453,
   426,
   124,
-  15,
+  236,
+  346,
   411,
-  138,
   166
  ],
  "bench": [
-  45,
+  127,
   534,
   566,
   597
  ],
- "captain": 411,
- "vice": 138,
- "predicted": 49.1,
+ "captain": 346,
+ "vice": 411,
+ "predicted": 52.7,
  "squad": {
+  "346": 6.3,
   "597": 5.1,
-  "115": 5.9,
-  "45": 5.3,
   "124": 5.9,
-  "166": 6.9,
+  "115": 5.9,
   "330": 5.0,
-  "385": 5.3,
+  "166": 6.9,
+  "127": 5.0,
   "453": 6.1,
-  "426": 11.7,
   "334": 5.6,
+  "426": 11.7,
   "534": 4.2,
-  "138": 5.4,
-  "15": 6.9,
+  "226": 5.4,
   "411": 15.5,
-  "566": 5.3
+  "566": 5.3,
+  "236": 6.5
  },
- "bank": 0.5,
+ "bank": 0.1,
  "chips": {
   "wildcard1": "used GW4",
   "wildcard2": "used GW20",
